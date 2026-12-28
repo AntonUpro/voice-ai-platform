@@ -1,0 +1,49 @@
+# Инструменты проекта устанавливаются и закрепляются через mise.
+[tools]
+go = "1.27.4"
+node = "26"
+
+# Запускает весь стек в Docker Compose, включая пересборку образов.
+[tasks.dev]
+description = "Запустить платформу и frontend через Docker Compose"
+run = "docker compose up --build"
+
+# Останавливает Compose и сохраняет volume PostgreSQL.
+[tasks.down]
+description = "Остановить сервисы Docker Compose"
+run = "docker compose down"
+
+# Устанавливает npm-пакеты строго по package-lock.json.
+[tasks.install]
+description = "Установить frontend-зависимости из lockfile"
+run = "npm --prefix web ci"
+
+# Пересоздаёт Go vendor/ из workspace-зависимостей.
+[tasks.vendor]
+description = "Обновить закоммиченные Go-зависимости в vendor/"
+run = "go work vendor"
+
+# Генерирует Go-код и OpenAPI из protobuf, затем клиент TypeScript.
+[tasks.generate]
+description = "Сгенерировать код protobuf и TypeScript API"
+run = ["web/node_modules/.bin/buf generate", "npm --prefix web run generate:api"]
+
+# Проверяет стиль и правила protobuf-контрактов.
+[tasks.proto-lint]
+description = "Проверить protobuf-контракты через Buf"
+run = "web/node_modules/.bin/buf lint"
+
+# Сравнивает текущие контракты с веткой main.
+[tasks.proto-breaking]
+description = "Найти несовместимые изменения protobuf относительно main"
+run = "web/node_modules/.bin/buf breaking --against '.git#branch=main'"
+
+# Форматирует Go-файлы сервисов и сгенерированный код, затем frontend.
+[tasks.format]
+description = "Отформатировать Go и frontend-код"
+run = ["gofmt -w $(find services proto/gen/go -name '*.go' -type f)", "npm --prefix web run format"]
+
+# Запускает статическую проверку Go и проверку типов frontend.
+[tasks.lint]
+description = "Проверить Go и frontend-код"
+run = ["go vet ./...", "npm --prefix web run lint"]

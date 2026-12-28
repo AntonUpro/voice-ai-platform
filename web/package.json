@@ -1,0 +1,30 @@
+{
+  "name": "voice-ai-platform-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc -b && vite build",
+    "lint": "vue-tsc --noEmit",
+    "format": "prettier --write .",
+    "generate:api": "swagger-typescript-api generate --path ../api/openapi/openapi.swagger.json --output src/api/generated --name Api.ts"
+  },
+  "dependencies": {
+    "vue": "^3.5.0",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+	"@bufbuild/buf": "1.76.0",
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "prettier": "^3.6.0",
+    "swagger-typescript-api": "^13.14.0",
+    "typescript": "~5.9.0",
+    "vite": "^7.0.0",
+    "vue-tsc": "^3.0.0"
+  }
+}

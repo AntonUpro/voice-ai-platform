@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-voice_ai}
+      POSTGRES_USER: ${POSTGRES_USER:-voice_ai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-voice_ai_dev}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  platform:
+    build:
+      context: .
+      dockerfile: services/platform/Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://voice_ai:voice_ai_dev@postgres:5432/voice_ai?sslmode=disable}
+      PLATFORM_GRPC_PORT: 9000
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    environment:
+      GATEWAY_PORT: 8080
+      SYSTEM_SERVICE_ADDR: platform:9000
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      - platform
+
+  swagger-ui:
+    image: swaggerapi/swagger-ui:v5
+    environment:
+      URL: http://localhost:${GATEWAY_PORT:-8080}/openapi/openapi.swagger.json
+      VALIDATOR_URL: ""
+    ports:
+      - "${SWAGGER_PORT:-8081}:8080"
+    depends_on:
+      - api-gateway
+
+  web:
+    image: node:26-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      VITE_API_PROXY_TARGET: http://api-gateway:8080
+    volumes:
+      - ./web:/app
+      - web-node-modules:/app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api-gateway
+
+volumes:
+  postgres-data:
+  web-node-modules:

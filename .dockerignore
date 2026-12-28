@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+.idea
+.scratch
+**/node_modules
+web/dist
+web/.vite
+npm-debug.log*
