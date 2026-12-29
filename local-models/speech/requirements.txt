@@ -1,0 +1,13 @@
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+python-multipart==0.0.9
+websockets==12.0
+numpy==1.26.4
+torch==2.4.0
+torchaudio==2.4.0
+faster-whisper==1.0.3
+silero-vad==5.1.2
+omegaconf==2.3.0
+scipy==1.13.1
+requests==2.32.3
+huggingface_hub==0.24.7

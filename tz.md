@@ -1,4 +1,7 @@
-Техническая архитектура универсальной Voice AI Platform на Go
+# Техническая архитектура универсальной Voice AI Platform на Go
+
+[Предлагаемые границы сервисов и пошаговый план MVP](.scratch/mvp-1/spec.md) · [Словарь](GLOSSARY.md)
+
 С учётом твоих ответов я бы проектировал продукт как мультитенантную SaaS-платформу для малого и среднего бизнеса, в которой пользователь самостоятельно создаёт голосовых AI-агентов, настраивает сценарии, подключает телефонию и запускает входящие или исходящие звонки.
 
 И сразу мой главный совет: начинай с Monorepo и модульного монолита, а не с набора микросервисов.
@@ -1057,11 +1060,41 @@ Receive() <-chan LLMEvent
   Но не нужно позволять произвольно менять всех провайдеров на уровне каждого звонка. Лучше иметь настройки организации и возможность переопределения на уровне агента.
 8. Как организовать сам процесс звонка
    Теперь рассмотрим наиболее сложную часть — от момента набора номера до завершения разговора.
-   TTSTool ExecutorLLMDialogue EngineASRVoice GatewayTelephonyWorkerRabbitMQSchedulerTTSTool ExecutorLLMDialogue EngineASRVoice GatewayTelephonyWorkerRabbitMQScheduler#chatgpt-mermaid-_r_15s_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(13, 13, 13);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_15s_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_15s_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_15s_ .error-icon{fill:rgb(243, 243, 243);}#chatgpt-mermaid-_r_15s_ .error-text{fill:rgb(13, 13, 13);stroke:rgb(13, 13, 13);}#chatgpt-mermaid-_r_15s_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_15s_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_15s_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_15s_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_15s_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_15s_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_15s_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_15s_ .marker.cross{stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_15s_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-_r_15s_ p{margin:0;}#chatgpt-mermaid-_r_15s_ .actor{stroke:rgb(83, 154, 248);fill:rgb(222, 234, 251);stroke-width:1;}#chatgpt-mermaid-_r_15s_ rect.actor.outer-path[data-look="neo"]{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_15s_ rect.note[data-look="neo"]{stroke:rgb(107, 198, 127);fill:rgb(243, 243, 243);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_15s_ text.actor>tspan{fill:rgb(13, 13, 13);stroke:none;}#chatgpt-mermaid-_r_15s_ .actor-line{stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_15s_ .innerArc{stroke-width:1.5;stroke-dasharray:none;}#chatgpt-mermaid-_r_15s_ .messageLine0{stroke-width:1.5;stroke-dasharray:none;stroke:rgb(97, 97, 97);}#chatgpt-mermaid-_r_15s_ .messageLine1{stroke-width:1.5;stroke-dasharray:2,2;stroke:rgb(97, 97, 97);}#chatgpt-mermaid-_r_15s_ [id$="-arrowhead"] path{fill:rgb(97, 97, 97);stroke:rgb(97, 97, 97);}#chatgpt-mermaid-_r_15s_ .sequenceNumber{fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_15s_ [id$="-sequencenumber"]{fill:rgb(97, 97, 97);}#chatgpt-mermaid-_r_15s_ [id$="-crosshead"] path{fill:rgb(97, 97, 97);stroke:rgb(97, 97, 97);}#chatgpt-mermaid-_r_15s_ .messageText{fill:rgb(13, 13, 13);stroke:none;}#chatgpt-mermaid-_r_15s_ .labelBox{stroke:rgba(0, 0, 0, 0.1);fill:rgb(252, 252, 252);filter:none;}#chatgpt-mermaid-_r_15s_ .labelText,#chatgpt-mermaid-_r_15s_ .labelText>tspan{fill:rgb(13, 13, 13);stroke:none;}#chatgpt-mermaid-_r_15s_ .loopText,#chatgpt-mermaid-_r_15s_ .loopText>tspan{fill:rgb(13, 13, 13);stroke:none;}#chatgpt-mermaid-_r_15s_ .sectionTitle,#chatgpt-mermaid-_r_15s_ .sectionTitle>tspan{fill:rgb(13, 13, 13);stroke:none;}#chatgpt-mermaid-_r_15s_ .loopLine{stroke-width:2px;stroke-dasharray:2,2;stroke:rgba(0, 0, 0, 0.1);fill:rgba(0, 0, 0, 0.1);}#chatgpt-mermaid-_r_15s_ .note{stroke:rgb(107, 198, 127);fill:rgb(243, 243, 243);}#chatgpt-mermaid-_r_15s_ .noteText,#chatgpt-mermaid-_r_15s_ .noteText>tspan{fill:rgb(13, 13, 13);stroke:none;font-weight:normal;}#chatgpt-mermaid-_r_15s_ .activation0{fill:rgb(243, 243, 243);stroke:hsl(0, 0%, 85.2941176471%);}#chatgpt-mermaid-_r_15s_ .activation1{fill:rgb(243, 243, 243);stroke:hsl(0, 0%, 85.2941176471%);}#chatgpt-mermaid-_r_15s_ .activation2{fill:rgb(243, 243, 243);stroke:hsl(0, 0%, 85.2941176471%);}#chatgpt-mermaid-_r_15s_ .actorPopupMenu{position:absolute;}#chatgpt-mermaid-_r_15s_ .actorPopupMenuPanel{position:absolute;fill:rgb(222, 234, 251);box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);filter:drop-shadow(3px 5px 2px rgb(0 0 0 / 0.4));}#chatgpt-mermaid-_r_15s_ .actor-man circle,#chatgpt-mermaid-_r_15s_ line{fill:rgb(222, 234, 251);stroke-width:2px;}#chatgpt-mermaid-_r_15s_ g rect.rect{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));stroke:rgb(83, 154, 248);}#chatgpt-mermaid-_r_15s_ .node .neo-node{stroke:rgb(83, 154, 248);}#chatgpt-mermaid-_r_15s_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_15s_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_15s_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_15s_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_15s_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_15s_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_15s_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_15s_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_15s_ [data-look="neo"].node .neo-line path{stroke:rgb(83, 154, 248);filter:none;}#chatgpt-mermaid-_r_15s_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_15s_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_15s_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_15s_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_15s_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_15s_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_15s_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_15s_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}call.requestedПолучить заданиеCreateCall()Call Connected + AudioAudio StreamRecognized TextProcess(text)Generate / UnderstandResponse + Tool CallExecute ToolTool ResultDialogue ResponseSynthesizeStream()Audio ChunksAudio OutputCall Endedcall.finishedProcess ResultSave Result + Billing
+Предлагаемый поток исходящего звонка
 
-
-
-
+```mermaid
+sequenceDiagram
+    participant S as Scheduler
+    participant Q as RabbitMQ
+    participant W as Worker
+    participant T as Телефония
+    participant V as Voice Gateway
+    participant P as Platform
+    S->>W: Задание через outbox в PostgreSQL
+    W->>Q: call.requested
+    Q->>W: Задание на набор
+    W->>T: Создать вызов с call_id
+    T->>P: Статус через API Gateway
+    T->>V: Подключить медиапоток
+    V->>P: Открыть сессию и получить конфигурацию
+    loop До окончания разговора
+        T->>V: Аудио абонента
+        V->>V: ASR и обработка реплики по сценарию
+        opt Требуется действие
+            V->>P: Выполнить разрешённый инструмент
+            P-->>V: Результат действия
+        end
+        V->>T: Синтезированная речь
+    end
+    par Завершение соединения
+        T->>P: Финальный статус через API Gateway
+    and Завершение диалога
+        V->>P: Итог диалога
+    end
+    P->>W: call.finished через outbox
+    W->>Q: call.finished
+    Q->>W: Обработать результат и расходы
+```
 
 Это концептуальная схема. В реальной реализации ASR, Dialogue Engine и TTS должны работать асинхронно, а не блокировать один поток обработки на каждом этапе.
 8.1 Жизненный цикл звонка

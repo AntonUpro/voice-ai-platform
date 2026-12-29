@@ -1,0 +1,43 @@
+name: voice-ai-models
+services:
+  speech:
+    build: ./speech
+    ports:
+      - "127.0.0.1:18089:8000"
+    environment:
+      OMP_NUM_THREADS: "4"
+      HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
+    volumes:
+      - ./.cache/huggingface:/root/.cache/huggingface
+      - ./.cache/torch:/root/.cache/torch
+
+  download:
+    build: ./llm
+    volumes:
+      - ./.cache/models:/models
+
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    depends_on:
+      download:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:18091:8080"
+    volumes:
+      - ./.cache/models:/models:ro
+    command:
+      - --model
+      - /models/v4.7/RusMind-Vspyshka-4.7-Q4_K_M.gguf
+      - --alias
+      - rusmind
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --ctx-size
+      - "4096"
+      - --threads
+      - "10"
+      - --parallel
+      - "1"
+    stop_grace_period: 30s

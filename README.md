@@ -2,6 +2,10 @@
 
 Монорепозиторий для Go-сервисов, PostgreSQL и Vue 3. Межсервисные контракты описываются в Protobuf: gRPC используется внутри, `grpc-gateway` публикует REST/JSON API и спецификацию OpenAPI.
 
+[Voice Gateway](services/voice-gateway/README.md) — локальный симулятор разговора и подключение локальной модели. Запускается отдельно через `mise run voice`.
+
+[Локальные модели](local-models/README.md) — RusMind, Faster Whisper, Silero VAD и TTS.
+
 ## Требования
 
 - [mise](https://mise.jdx.dev/) для версий Go и Node.js и команд разработки

@@ -41,9 +41,38 @@ run = "web/node_modules/.bin/buf breaking --against '.git#branch=main'"
 # Форматирует Go-файлы сервисов и сгенерированный код, затем frontend.
 [tasks.format]
 description = "Отформатировать Go и frontend-код"
-run = ["gofmt -w $(find services proto/gen/go -name '*.go' -type f)", "npm --prefix web run format"]
+run = ["gofmt -w $(find internal services proto/gen/go -name '*.go' -type f)", "npm --prefix web run format"]
 
 # Запускает статическую проверку Go и проверку типов frontend.
 [tasks.lint]
 description = "Проверить Go и frontend-код"
 run = ["go vet ./...", "npm --prefix web run lint"]
+
+[tasks.voice]
+description = "Запустить локальный симулятор Voice Gateway"
+run = "go run ./services/voice-gateway"
+
+[tasks.voice-test]
+description = "Проверить Voice Gateway и сценарии"
+run = "go test ./services/voice-gateway/... ./internal/dialogue/..."
+
+[tasks.voice-race]
+description = "Проверить конкурентное выполнение голосовых сессий"
+run = "go test -race -shuffle=on ./services/voice-gateway/... ./internal/dialogue/..."
+
+[tasks.models-up]
+description = "Запустить локальные Whisper, Silero и RusMind"
+run = "docker compose -f local-models/compose.yaml up -d"
+
+[tasks.models-down]
+description = "Остановить локальные модели с сохранением весов"
+run = "docker compose -f local-models/compose.yaml down"
+
+[tasks.voice-local]
+description = "Запустить симулятор с локальной RusMind"
+env = { VOICE_MODEL_URL = "http://127.0.0.1:18091", VOICE_MODEL = "rusmind" }
+run = "go run ./services/voice-gateway"
+
+[tasks.models-check]
+description = "Проверить синтез, распознавание, классификацию и голосовой ответ"
+run = "python3 local-models/check.py"
