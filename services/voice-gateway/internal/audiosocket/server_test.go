@@ -1,0 +1,131 @@
+package audiosocket_test
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/audiosocket"
+	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/session"
+)
+
+type listener struct {
+	connections chan net.Conn
+	done        chan struct{}
+}
+
+func (l listener) Accept() (net.Conn, error) {
+	select {
+	case c := <-l.connections:
+		return c, nil
+	case <-l.done:
+		return nil, net.ErrClosed
+	}
+}
+
+func (l listener) Close() error {
+	select {
+	case <-l.done:
+	default:
+		close(l.done)
+	}
+	return nil
+}
+
+func (l listener) Addr() net.Addr { return &net.TCPAddr{} }
+
+func TestAdmissionRequired(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	l := listener{make(chan net.Conn), make(chan struct{})}
+	if err := audiosocket.Serve(ctx, l, session.Session{}, nil); err == nil {
+		t.Fatal("missing admission accepted")
+	}
+	if err := audiosocket.ServeLocalDialer(ctx, l, session.Session{}); err == nil {
+		t.Fatal("wildcard listener accepted")
+	}
+}
+
+func TestAdmission(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := listener{make(chan net.Conn), make(chan struct{})}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var started int
+		s := session.Session{
+			Listen: func(ctx context.Context, r session.Read, _ session.Report) error {
+				_, err := r(ctx)
+				return err
+			},
+			Speak: func(_ context.Context, _ string, send session.Send) error {
+				started++
+				return send(make([]byte, 320))
+			},
+		}
+		var ids [][16]byte
+		admit := func(ctx context.Context, id [16]byte) error {
+			ids = append(ids, id)
+			switch id[15] {
+			case 1:
+				return nil
+			case 2:
+				<-ctx.Done()
+				return nil // late approval
+			default:
+				return errors.New("unknown call")
+			}
+		}
+		done := make(chan error, 1)
+		go func() { done <- audiosocket.Serve(ctx, l, s, admit) }()
+		connect := func(hello []byte) net.Conn {
+			c, p := net.Pipe()
+			l.connections <- c
+			p.SetDeadline(time.Now().Add(5 * time.Second))
+			if _, err := p.Write(hello); err != nil {
+				t.Fatal(err)
+			}
+			return p
+		}
+		reject := func(p net.Conn) {
+			defer p.Close()
+			if n, err := p.Read(make([]byte, 1)); n != 0 || err != io.EOF {
+				t.Fatalf("expected rejection, got %d bytes, %v", n, err)
+			}
+			synctest.Wait()
+		}
+		reject(connect([]byte{1, 0, 16, 42}))
+		reject(connect([]byte{1, 0, 15}))
+		reject(connect([]byte{16, 0, 16}))
+		if len(ids) != 0 {
+			t.Fatal("invalid handshake reached admission")
+		}
+		for i, last := range []byte{0, 2, 1, 1} {
+			id := [16]byte{0: 7, 8: 42, 15: last}
+			p := connect(append([]byte{1, 0, 16}, id[:]...))
+			if last != 1 {
+				reject(p)
+				if started != 0 {
+					t.Fatal("synthesis before admission")
+				}
+			} else {
+				var frame [323]byte
+				if _, err := io.ReadFull(p, frame[:]); err != nil || frame[0] != 16 || frame[1] != 1 || frame[2] != 64 {
+					t.Fatal("missing audio", err)
+				}
+				p.Close()
+				synctest.Wait()
+			}
+			if len(ids) != i+1 || ids[i] != id {
+				t.Fatalf("unexpected admission requests %v", ids)
+			}
+		}
+		cancel()
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	})
+}

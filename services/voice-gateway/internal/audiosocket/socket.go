@@ -10,24 +10,48 @@ import (
 	"time"
 )
 
-type Media struct{ net.Conn }
+type Media struct {
+	net.Conn
+	uuid [16]byte
+}
 
 func Open(c net.Conn) (*Media, error) {
-	var hello [19]byte
+	var hello [3]byte
 	if _, err := io.ReadFull(c, hello[:3]); err != nil {
 		return nil, err
 	}
 	if hello[0] != 1 || binary.BigEndian.Uint16(hello[1:]) != 16 {
 		return nil, errors.New("expected AudioSocket UUID")
 	}
-	if _, err := io.ReadFull(c, hello[3:]); err != nil {
+	m := &Media{Conn: c}
+	if _, err := io.ReadFull(c, m.uuid[:]); err != nil {
 		return nil, err
 	}
-	return &Media{c}, nil
+	return m, nil
 }
 
-// Run closes the connection to unblock a pending read on shutdown.
+// ASR can fail while the subscriber is silent. Interrupt the blocked read
+// before Listen returns, even if Run has not closed the transport yet.
 func (m *Media) Read(ctx context.Context) ([]byte, error) {
+	interrupted := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		m.SetReadDeadline(time.Now())
+		close(interrupted)
+	})
+	defer func() {
+		if !stop() {
+			<-interrupted
+			m.SetReadDeadline(time.Time{})
+		}
+	}()
+	b, err := m.read(ctx)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return b, err
+}
+
+func (m *Media) read(ctx context.Context) ([]byte, error) {
 	var h [3]byte
 	for ctx.Err() == nil {
 		if _, err := io.ReadFull(m.Conn, h[:]); err != nil {

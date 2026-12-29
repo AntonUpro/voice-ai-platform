@@ -1,9 +1,11 @@
 module github.com/AntonUpro/voice-ai-platform
 
 go 1.27.0
+
 toolchain go1.27.4
 
 require (
+	github.com/gorilla/websocket v1.5.3
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0
 	github.com/jackc/pgx/v5 v5.9.2
 	google.golang.org/genproto/googleapis/api v0.0.0-20261110000943-09e21b237f2c

@@ -2,6 +2,7 @@ package audiosocket
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	"sync"
@@ -10,9 +11,53 @@ import (
 	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/session"
 )
 
-// Serve owns a private listener shared only with the local PBX.
+// Admit checks the AudioSocket UUID against an outstanding call.
+// Implementations must honor cancellation and deadlines.
+type Admit func(context.Context, [16]byte) error
+
+func Serve(ctx context.Context, listener net.Listener, s session.Session, admit Admit) error {
+	if admit == nil {
+		listener.Close()
+		return errors.New("AudioSocket admission required")
+	}
+	return serve(ctx, listener, s, admit)
+}
+
+// ServeLocalDialer trusts the isolated loopback shared with the development PBX.
+// The dialplan uses a constant UUID and has no platform integration.
+func ServeLocalDialer(ctx context.Context, listener net.Listener, s session.Session) error {
+	addr, ok := listener.Addr().(*net.TCPAddr)
+	if !ok || !addr.IP.IsLoopback() {
+		listener.Close()
+		return errors.New("local dialer requires a loopback listener")
+	}
+	return serve(ctx, listener, s, nil)
+}
+
+func handshake(ctx context.Context, c net.Conn, admit Admit) (*Media, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	deadline, _ := ctx.Deadline()
+	if err := c.SetReadDeadline(deadline); err != nil {
+		return nil, err
+	}
+	media, err := Open(c)
+	if err != nil {
+		return nil, err
+	}
+	if admit != nil {
+		if err := admit(ctx, media.uuid); err != nil {
+			return nil, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return media, c.SetReadDeadline(time.Time{})
+}
+
 // The CPU model stack is configured for one simultaneous conversation.
-func Serve(ctx context.Context, listener net.Listener, s session.Session) error {
+func serve(ctx context.Context, listener net.Listener, s session.Session, admit Admit) error {
 	defer listener.Close()
 	stop := context.AfterFunc(ctx, func() { listener.Close() })
 	defer stop()
@@ -33,13 +78,11 @@ func Serve(ctx context.Context, listener net.Listener, s session.Session) error 
 			calls.Go(func() {
 				defer func() { <-slot }()
 				defer c.Close()
-				c.SetReadDeadline(time.Now().Add(3 * time.Second))
-				media, err := Open(c)
+				media, err := handshake(ctx, c, admit)
 				if err != nil {
-					slog.Warn("handshake", "error", err)
+					slog.Warn("AudioSocket handshake rejected")
 					return
 				}
-				c.SetReadDeadline(time.Time{})
 				call, cancel := context.WithTimeout(ctx, 90*time.Second)
 				defer cancel()
 				slog.Info("call started")

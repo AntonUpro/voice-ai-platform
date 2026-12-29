@@ -2,14 +2,18 @@ package speech_test
 
 import (
 	"context"
-	"encoding/binary"
+	"encoding/json"
 	"errors"
-	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/session"
-	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/speech"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
+	"time"
+
+	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/session"
+	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/speech"
+	"github.com/gorilla/websocket"
 )
 
 func TestConversation(t *testing.T) {
@@ -17,18 +21,39 @@ func TestConversation(t *testing.T) {
 		switch r.URL.Path {
 		case "/tts":
 			w.Write(make([]byte, 1920*2))
-		case "/stt":
-			f, _, err := r.FormFile("file")
+		case "/ws/stt":
+			ws, err := new(websocket.Upgrader).Upgrade(w, r, nil)
 			if err != nil {
 				t.Error(err)
 				return
 			}
-			defer f.Close()
-			b, _ := io.ReadAll(f)
-			if len(b) < 44 || string(b[:4]) != "RIFF" || binary.LittleEndian.Uint32(b[24:]) != 16000 || int(binary.LittleEndian.Uint32(b[40:])) != len(b)-44 {
-				t.Error("invalid WAV")
+			defer ws.Close()
+			ws.SetReadDeadline(time.Now().Add(3 * time.Second))
+			total := 0
+			for {
+				kind, b, err := ws.ReadMessage()
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				if kind == websocket.TextMessage {
+					var end struct{ Type string }
+					if json.Unmarshal(b, &end) != nil || end.Type != "end" || total != 45*640 {
+						t.Error("bad end", total)
+					}
+					ws.WriteJSON(map[string]string{"type": "final", "text": "да"})
+					ws.WriteJSON(map[string]string{"type": "final", "text": "нет"})
+					ws.WriteJSON(map[string]string{"type": "partial", "text": "поздно"})
+					return
+				}
+				if total == 0 {
+					if len(b) < 4 || string(b[:4]) != "\x00\x08\x00\x08" {
+						t.Error("invalid upsampling")
+					}
+					ws.WriteJSON(map[string]string{"type": "partial", "text": "д"})
+				}
+				total += len(b)
 			}
-			io.WriteString(w, `{"text":"да"}`)
 		default:
 			t.Error(r.URL.Path)
 		}
@@ -49,18 +74,22 @@ func TestConversation(t *testing.T) {
 	i := 0
 	err := c.Listen(t.Context(), func(ctx context.Context) ([]byte, error) {
 		i++
-		if i > 60 {
+		if i > 90 {
 			return nil, io.EOF
 		}
 		b := make([]byte, 320)
-		if i <= 15 {
+		if (i-1)%45 < 15 {
 			for j := 1; j < len(b); j += 2 {
 				b[j] = 8
 			}
 		}
 		return b, nil
 	}, func(e session.Speech) error { events = append(events, e); return nil })
-	if err != io.EOF || len(events) != 2 || events[0].Final || events[0].ID != events[1].ID || !events[1].Final || events[1].Text != "да" {
+	want := []session.Speech{
+		{ID: 1}, {ID: 1, Text: "д"}, {ID: 1, Text: "да", Final: true},
+		{ID: 2}, {ID: 2, Text: "д"}, {ID: 2, Text: "да", Final: true},
+	}
+	if err != io.EOF || !slices.Equal(events, want) {
 		t.Fatal(events, err)
 	}
 }

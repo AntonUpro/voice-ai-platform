@@ -2,11 +2,14 @@ package audiosocket_test
 
 import (
 	"context"
-	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/audiosocket"
+	"errors"
 	"io"
 	"net"
 	"testing"
+	"testing/synctest"
 	"time"
+
+	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/audiosocket"
 )
 
 func TestMedia(t *testing.T) {
@@ -87,4 +90,28 @@ func TestCloseSignalsHangup(t *testing.T) {
 	if err := <-closed; err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestCancelMediaRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, p := net.Pipe()
+		defer c.Close()
+		defer p.Close()
+		m := &audiosocket.Media{Conn: c}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { _, err := m.Read(ctx); done <- err }()
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+		select {
+		case err := <-done:
+			if !errors.Is(err, context.Canceled) {
+				t.Fatal(err)
+			}
+		default:
+			t.Fatal("ASR cancellation did not release Read")
+		}
+	})
 }

@@ -1,5 +1,3 @@
-import asyncio
-import json
 import io
 import wave
 
@@ -7,7 +5,8 @@ from fastapi import FastAPI, UploadFile, File, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response, JSONResponse
 from pydantic import BaseModel
 
-from .stt import transcribe_pcm, has_speech
+from .stt import transcribe_pcm
+from .stream import ProtocolError, recognize
 from .tts import synthesize, SAMPLE_RATE as TTS_SR
 
 app = FastAPI(title="Speech Service (RU)")
@@ -49,67 +48,16 @@ def tts_endpoint(req: TTSRequest):
     return Response(content=wav_bytes, media_type="audio/wav")
 
 
-# ---------- WebSocket стриминговое распознавание ----------
-#
-# Протокол:
-#   Клиент -> сервер: бинарные чанки PCM16 mono 16kHz.
-#   Сервер -> клиент: JSON {"type": "partial"|"final", "text": "..."}
-#
-# Буферизуем аудио; при обнаружении паузы (silero-vad) отправляем
-# накопленный буфер в Whisper и возвращаем финальный текст.
-
-WS_CHUNK_SECONDS = 0.5          # размер накапливаемого окна для VAD
-WS_SILENCE_PACKETS = 3          # кол-во "тихих" окон подряд = конец фразы
-WS_MAX_BUFFER_SECONDS = 15.0    # принудительная обработка при переполнении
-
-
 @app.websocket("/ws/stt")
 async def ws_stt(ws: WebSocket):
     await ws.accept()
-    sr = 16000
-    bytes_per_window = int(sr * WS_CHUNK_SECONDS) * 2
-
-    buffer = bytearray()
-    window = bytearray()
-    silent_count = 0
-    loop = asyncio.get_event_loop()
-
-    async def flush():
-        nonlocal buffer, silent_count
-        if not buffer:
-            return
-        pcm = bytes(buffer)
-        buffer.clear()
-        silent_count = 0
-        text = await loop.run_in_executor(None, transcribe_pcm, pcm)
-        if text:
-            await ws.send_text(json.dumps({"type": "final", "text": text}, ensure_ascii=False))
-
     try:
-        while True:
-            chunk = await ws.receive_bytes()
-            window.extend(chunk)
-
-            if len(window) < bytes_per_window:
-                continue
-
-            speech = await loop.run_in_executor(None, has_speech, bytes(window))
-
-            if speech:
-                buffer.extend(window)
-                silent_count = 0
-            else:
-                if buffer:
-                    silent_count += 1
-                    buffer.extend(window)
-                    if silent_count >= WS_SILENCE_PACKETS:
-                        await flush()
-            window.clear()
-
-            if len(buffer) > int(sr * WS_MAX_BUFFER_SECONDS) * 2:
-                await flush()
+        if await recognize(ws.receive, ws.send_json, transcribe_pcm):
+            await ws.close()
+    except ProtocolError:
+        await ws.close(code=1002)
     except WebSocketDisconnect:
-        await flush()
+        return
 
 
 # ---------- helpers ----------

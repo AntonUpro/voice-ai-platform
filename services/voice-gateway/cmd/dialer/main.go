@@ -27,7 +27,7 @@ func main() {
 
 	client := speech.New("http://speech:8000")
 	s := session.Session{Listen: client.Listen, Speak: client.Speak, Classify: llm.Compose().Classify, ModelTimeout: 20 * time.Second}
-	if err := audiosocket.Serve(ctx, listener, s); err != nil {
+	if err := audiosocket.ServeLocalDialer(ctx, listener, s); err != nil {
 		slog.Error("serve", "error", err)
 		os.Exit(1)
 	}
