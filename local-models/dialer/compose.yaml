@@ -1,0 +1,35 @@
+name: voice-sip
+services:
+  gateway:
+    image: alpine:3.21
+    user: "65534:65534"
+    read_only: true
+    command: ["/dialer"]
+    volumes:
+      - ../.cache/sip/dialer:/dialer:ro
+    ports:
+      - "${SIP_HOST:?Set SIP_HOST}:5062:5062/udp"
+      - "${SIP_HOST}:12000-12009:12000-12009/udp"
+    networks: [models]
+    cap_drop: [ALL]
+  asterisk:
+    build: .
+    network_mode: service:gateway
+    depends_on: [gateway]
+    user: "${SIP_UID:-1000}:${SIP_GID:-1000}"
+    command: ["asterisk", "-fnvv"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - ../.cache/sip/config:/run/sip:ro
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD-SHELL", "asterisk -rx 'pjsip show endpoint 1001' | grep -q 'test-auth/1001' && asterisk -rx 'core show channeltypes' | grep -q PJSIP && asterisk -rx 'core show application AudioSocket' | grep -q 'AudioSocket'"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+networks:
+  models:
+    external: true
+    name: voice-ai-models_default

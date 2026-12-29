@@ -76,3 +76,11 @@ run = "go run ./services/voice-gateway"
 [tasks.models-check]
 description = "Проверить синтез, распознавание, классификацию и голосовой ответ"
 run = "python3 local-models/check.py"
+
+[tasks.sip-up]
+description = "Запустить локальный SIP-стенд на частном IPv4"
+run = "local-models/dialer/run.sh up"
+
+[tasks.sip-down]
+description = "Остановить SIP-стенд без остановки моделей"
+run = "local-models/dialer/run.sh down"

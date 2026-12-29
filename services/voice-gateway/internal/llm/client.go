@@ -31,14 +31,21 @@ func New(base, model string) (*Client, error) {
 	if err != nil || !ip.IsLoopback() || u.Scheme != "http" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.Trim(u.Path, "/") != "" || strings.TrimSpace(model) == "" {
 		return nil, errors.New("expected a local model name and http://127.0.0.1:port")
 	}
+	return newClient("http://"+u.Host, model), nil
+}
+
+// Compose uses the fixed service address on the private local-models network.
+func Compose() *Client { return newClient("http://llm:8080", "rusmind") }
+
+func newClient(base, model string) *Client {
 	return &Client{
 		http: &http.Client{
 			Timeout:       30 * time.Second,
 			Transport:     &http.Transport{IdleConnTimeout: time.Minute},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		endpoint: "http://" + u.Host + "/v1/chat/completions", model: model,
-	}, nil
+		endpoint: base + "/v1/chat/completions", model: model,
+	}
 }
 
 func (c *Client) Classify(ctx context.Context, text string) (dialogue.Intent, error) {
