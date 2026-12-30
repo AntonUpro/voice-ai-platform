@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,13 +14,54 @@ import (
 	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/session"
 )
 
-type classifier func(context.Context, string) (dialogue.Intent, error)
+type classifier func(context.Context, dialogue.Question, string) (dialogue.Intent, error)
+
+type simulationEvent struct {
+	Type string `json:"type"`
+	Text string `json:"text,omitempty"`
+}
+
+// Keep the raw fields until we can distinguish an omitted list from null.
+func parseEvents(answers, events json.RawMessage) ([]simulationEvent, error) {
+	if answers != nil && events != nil {
+		return nil, errors.New("use either answers or events")
+	}
+	var result []simulationEvent
+	switch {
+	case answers != nil:
+		var texts []string
+		if json.Unmarshal(answers, &texts) != nil || texts == nil {
+			return nil, errors.New("expected an array of answers")
+		}
+		for _, text := range texts {
+			result = append(result, simulationEvent{Type: "text", Text: text})
+		}
+	case events != nil:
+		d := json.NewDecoder(bytes.NewReader(events))
+		d.DisallowUnknownFields()
+		if d.Decode(&result) != nil || result == nil {
+			return nil, errors.New("expected an array of events")
+		}
+	}
+	if len(result) > dialogue.MaxSteps {
+		return nil, errors.New("too many simulation events")
+	}
+	for _, e := range result {
+		if e.Type == "text" && strings.TrimSpace(e.Text) != "" || e.Type == "silence" && e.Text == "" {
+			continue
+		}
+		return nil, errors.New("expected nonempty text or silence")
+	}
+	return result, nil
+}
 
 type simulation struct {
-	Replies     []string        `json:"replies"`
-	Intent      dialogue.Intent `json:"intent,omitempty"`
-	Node        string          `json:"node,omitempty"`
-	ModelFailed bool            `json:"model_failed,omitempty"`
+	Reason      string           `json:"reason,omitempty"`
+	Replies     []string         `json:"replies"`
+	Intent      dialogue.Intent  `json:"intent,omitempty"`
+	Node        string           `json:"node,omitempty"`
+	Outcome     dialogue.Outcome `json:"outcome,omitempty"`
+	ModelFailed bool             `json:"model_failed,omitempty"`
 }
 
 func routes(model classifier) http.Handler {
@@ -27,41 +69,41 @@ func routes(model classifier) http.Handler {
 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("POST /simulate", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
-			Answers   []string          `json:"answers"`
+			Answers   json.RawMessage   `json:"answers"`
+			Events    json.RawMessage   `json:"events"`
 			Scenario  json.RawMessage   `json:"scenario"`
 			Variables map[string]string `json:"variables"`
 		}
 		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
 		d.DisallowUnknownFields()
-		if d.Decode(&input) != nil || d.Decode(new(any)) != io.EOF || len(input.Answers) > dialogue.MaxSteps {
-			http.Error(w, "invalid simulation request or too many answers", http.StatusBadRequest)
+		if d.Decode(&input) != nil || d.Decode(new(any)) != io.EOF {
+			http.Error(w, "invalid simulation request", http.StatusBadRequest)
+			return
+		}
+		events, err := parseEvents(input.Answers, input.Events)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 		var scenario *dialogue.Scenario
 		if input.Scenario != nil {
-			var err error
 			scenario, err = dialogue.Load(input.Scenario, input.Variables)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
-		} else if len(input.Answers) < 1 || len(input.Answers) > 2 || len(input.Variables) > 0 {
-			http.Error(w, "expected one or two answers for the default scenario", http.StatusBadRequest)
+		} else if len(events) < 1 || len(events) > 2 || len(input.Variables) > 0 {
+			http.Error(w, "expected one or two events for the default scenario", http.StatusBadRequest)
 			return
-		}
-		for _, answer := range input.Answers {
-			if strings.TrimSpace(answer) == "" {
-				http.Error(w, "empty answer", http.StatusBadRequest)
-				return
-			}
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 		defer cancel()
-		phone := &textPhone{answers: input.Answers, ready: make(chan struct{}, 1)}
+		phone := &textPhone{events: events, answers: make(chan string, 1), silence: make(chan time.Time, 1)}
 		s := session.Session{
 			Scenario:     scenario,
 			ModelTimeout: 20 * time.Second, // CPU inference can be slow on a cold model.
-			OnQuestion:   func() { phone.ready <- struct{}{} },
+			OnQuestion:   phone.onQuestion,
+			SilenceTimer: func() <-chan time.Time { return phone.silence },
 			Classify:     model,
 			Listen:       listen,
 			Speak: func(_ context.Context, text string, send session.Send) error {
@@ -69,14 +111,17 @@ func routes(model classifier) http.Handler {
 			},
 		}
 		result, err := s.Run(ctx, phone)
-		if err != nil && !errors.Is(err, errNoAnswer) {
+		response := simulation{Replies: phone.replies, Intent: result.Intent, ModelFailed: result.ModelFailed}
+		if errors.Is(err, session.ErrSilence) {
+			response.Reason = "silence"
+		} else if err != nil && !errors.Is(err, errNoAnswer) {
 			http.Error(w, "simulation failed", http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		response := simulation{Replies: phone.replies, Intent: result.Intent, ModelFailed: result.ModelFailed}
 		if scenario != nil {
 			response.Node = result.Node
+			response.Outcome = result.Outcome
 		}
 		json.NewEncoder(w).Encode(response)
 	})
@@ -85,24 +130,37 @@ func routes(model classifier) http.Handler {
 
 var errNoAnswer = errors.New("no more simulated answers")
 
-// A text frame stands in for audio. Release each answer only when the
-// session starts listening for a new utterance.
+// Each finished question releases exactly one event. Silence reaches the
+// session timer directly, without creating an utterance or a transcript.
 type textPhone struct {
-	answers []string
+	events  []simulationEvent
 	replies []string
-	ready   chan struct{}
+	answers chan string
+	silence chan time.Time
+}
+
+func (p *textPhone) onQuestion() {
+	if len(p.events) == 0 {
+		close(p.answers)
+		return
+	}
+	event := p.events[0]
+	p.events = p.events[1:]
+	if event.Type == "silence" {
+		p.silence <- time.Time{}
+		return
+	}
+	p.answers <- event.Text
 }
 
 func (p *textPhone) Read(ctx context.Context) ([]byte, error) {
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
-	case <-p.ready:
-		if len(p.answers) == 0 {
+	case text, ok := <-p.answers:
+		if !ok {
 			return nil, errNoAnswer
 		}
-		text := p.answers[0]
-		p.answers = p.answers[1:]
 		return []byte(text), nil
 	}
 }

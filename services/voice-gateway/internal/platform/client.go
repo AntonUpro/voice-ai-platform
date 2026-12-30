@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
 	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/session"
 	"google.golang.org/grpc"
@@ -46,7 +47,7 @@ func (c *Client) deliver(ctx context.Context, call func(context.Context) error) 
 	return err
 }
 
-func (c *Client) Open(ctx context.Context, id [16]byte) (session.History, error) {
+func (c *Client) Open(ctx context.Context, id [16]byte) (*session.Admission, error) {
 	req := &pb.OpenRequest{OrganizationId: c.org, Admission: id[:], OwnerId: rand.Text()}
 	var opened *pb.OpenResponse
 	err := c.deliver(ctx, func(ctx context.Context) error {
@@ -57,7 +58,7 @@ func (c *Client) Open(ctx context.Context, id [16]byte) (session.History, error)
 	if err != nil {
 		return nil, err
 	}
-	if opened.SessionId == "" || opened.CallId == "" {
+	if opened.GetSessionId() == "" {
 		return nil, errors.New("invalid session identity")
 	}
 	h := &history{
@@ -74,11 +75,24 @@ func (c *Client) Open(ctx context.Context, id [16]byte) (session.History, error)
 		defer close(h.done)
 		h.writeErr = h.write(worker)
 	}()
-	if opened.ScenarioVersion != "order-v1" {
-		err := errors.New("unsupported scenario version")
+	scenario, err := bindScenario(opened)
+	if err != nil {
 		return nil, errors.Join(err, h.Finish(session.Result{}, err))
 	}
-	return h, nil
+	return &session.Admission{History: h, Scenario: scenario}, nil
+}
+
+func bindScenario(opened *pb.OpenResponse) (*dialogue.Scenario, error) {
+	if opened.CallId == "" || opened.ScenarioVersion == "" {
+		return nil, errors.New("incomplete voice admission")
+	}
+	if len(opened.ScenarioJson) == 0 {
+		if opened.ScenarioVersion == "order-v1" {
+			return dialogue.Order(), nil
+		}
+		return nil, errors.New("missing scenario graph")
+	}
+	return dialogue.Load(opened.ScenarioJson, opened.Variables)
 }
 
 type history struct {
@@ -153,7 +167,14 @@ func (h *history) Finish(result session.Result, cause error) error {
 	h.stop()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	req := &pb.FinishRequest{Key: h.key, Intent: string(result.Intent), Reason: reason(cause), ModelFailed: result.ModelFailed}
+	req := &pb.FinishRequest{
+		Key: h.key, Intent: string(result.Intent), Reason: reason(cause),
+		ModelFailed: result.ModelFailed, DialogueOutcome: string(result.Outcome),
+	}
+	// Before a decision Node identifies the pending question.
+	if result.Outcome == dialogue.Finished {
+		req.TerminalNode = result.Node
+	}
 	err := h.client.deliver(ctx, func(ctx context.Context) error {
 		_, err := h.client.rpc.Finish(ctx, req)
 		return err

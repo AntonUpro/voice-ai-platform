@@ -127,7 +127,7 @@ func TestIndependentCalls(t *testing.T) {
 func TestModelTimeoutAndClarification(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := voice()
-		s.Classify = func(ctx context.Context, text string) (dialogue.Intent, error) {
+		s.Classify = func(ctx context.Context, _ dialogue.Question, text string) (dialogue.Intent, error) {
 			<-ctx.Done()
 			return dialogue.Yes, ctx.Err()
 		}
@@ -154,7 +154,7 @@ func TestCorrectionDuringModelRequest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := voice()
 		started := make(chan struct{})
-		s.Classify = func(ctx context.Context, text string) (dialogue.Intent, error) {
+		s.Classify = func(ctx context.Context, _ dialogue.Question, text string) (dialogue.Intent, error) {
 			close(started)
 			<-ctx.Done()
 			return dialogue.Yes, nil
@@ -208,10 +208,116 @@ func TestScriptedSilence(t *testing.T) {
 		s := voice()
 		s.Scenario = g
 		p := newPhone()
+		s.OnTurn = func(turn session.Turn) error {
+			if !turn.Agent {
+				t.Errorf("silence created a caller transcript: %v", turn)
+			}
+			return nil
+		}
+		start := time.Now()
 		result, err := s.Run(t.Context(), p)
-		if err != nil || result.Intent != dialogue.Unknown || len(p.out) != 2 || <-p.out != "Алло?" || <-p.out != "Не слышу вас" {
+		if elapsed := time.Since(start); elapsed != 15*time.Second {
+			t.Fatalf("silence after %s", elapsed)
+		}
+		if err != nil || result.Intent != dialogue.Unknown || result.Outcome != dialogue.Finished || result.Node != "bye" || len(p.out) != 2 || <-p.out != "Алло?" || <-p.out != "Не слышу вас" {
 			t.Fatal(result, err)
 		}
 		<-p.closed
+	})
+}
+
+func TestSessionOutcome(t *testing.T) {
+	g, err := dialogue.Load([]byte(`{"start_node":"q","max_steps":1,"nodes":{
+ "q":{"type":"question","text":"Заказ?","transitions":{"yes":"end","no":"end","unknown":"end"}},
+ "end":{"type":"finish","text":"Спасибо"}}}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		s := voice()
+		s.Scenario = g
+		p := newPhone()
+		s.OnQuestion = func() { p.in <- []byte("да") }
+		result, err := s.Run(t.Context(), p)
+		if err != nil || result.Outcome != dialogue.MaxStepsReached || result.Node != "" || result.Intent != dialogue.Unknown {
+			t.Fatal(result, err)
+		}
+	})
+}
+
+func TestModelIntentValidation(t *testing.T) {
+	for _, tc := range []struct {
+		reply  dialogue.Intent
+		err    error
+		failed bool
+	}{
+		{dialogue.Unknown, nil, false},
+		{"accepted", nil, true},
+		{"silence", nil, true},
+		{dialogue.Repeat, nil, true},
+		{dialogue.Yes, errors.New("offline"), true},
+	} {
+		t.Run(string(tc.reply), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := voice()
+				s.Classify = func(context.Context, dialogue.Question, string) (dialogue.Intent, error) { return tc.reply, tc.err }
+				s.Listen = func(ctx context.Context, _ session.Read, report session.Report) error {
+					synctest.Wait()
+					report(session.Speech{ID: 1, Text: "не уверен", Final: true})
+					synctest.Wait()
+					report(session.Speech{ID: 2, Text: "не уверен", Final: true})
+					<-ctx.Done()
+					return ctx.Err()
+				}
+				result, err := s.Run(t.Context(), newPhone())
+				if err != nil || result.Node != "unresolved" || result.Intent != dialogue.Unknown || result.ModelFailed != tc.failed {
+					t.Fatal(result, err)
+				}
+			})
+		})
+	}
+}
+
+func TestLatePredictionAfterNextQuestion(t *testing.T) {
+	g, err := dialogue.Load([]byte(`{"mode":"hybrid","start_node":"order","nodes":{
+ "order":{"type":"question","text":"Заказ?","transitions":{"yes":"date","no":"other","unknown":"other"}},
+ "date":{"type":"question","text":"Завтра?","transitions":{"yes":"other","no":"later","unknown":"other"}},
+ "later":{"type":"finish","text":"Перенос"},
+ "other":{"type":"finish","text":"Конец"}}}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		s := voice()
+		s.Scenario = g
+		started, canceled, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
+		s.Classify = func(ctx context.Context, q dialogue.Question, _ string) (dialogue.Intent, error) {
+			if q.Template != "Заказ?" {
+				t.Error("wrong question")
+			}
+			close(started)
+			<-ctx.Done()
+			close(canceled)
+			<-release
+			return dialogue.Yes, nil
+		}
+		s.Listen = func(ctx context.Context, _ session.Read, report session.Report) error {
+			synctest.Wait()
+			report(session.Speech{ID: 1, Text: "кажется", Final: true})
+			<-started
+			report(session.Speech{ID: 2, Text: "да", Final: true})
+			<-canceled
+			synctest.Wait()
+			close(release)
+			synctest.Wait()
+			report(session.Speech{ID: 3, Text: "нет", Final: true})
+			<-ctx.Done()
+			return ctx.Err()
+		}
+		p := newPhone()
+		result, err := s.Run(t.Context(), p)
+		if err != nil || result.ModelFailed || result.Node != "later" || len(p.out) != 3 || <-p.out != "Заказ?" || <-p.out != "Завтра?" || <-p.out != "Перенос" {
+			t.Fatal(result, err)
+		}
 	})
 }

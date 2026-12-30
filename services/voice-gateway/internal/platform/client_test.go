@@ -81,13 +81,16 @@ func TestDelivery(t *testing.T) {
 				t.Fatal(err)
 			}
 			cancel()
+			if h.Scenario == nil || h.Scenario.Start().Text != "Подтверждаете заказ?" {
+				t.Fatal("expected legacy order-v1")
+			}
 			for _, turn := range []session.Turn{{Agent: true, Text: "secret question"}, {Text: "secret answer"}} {
 				if err := h.Append(turn); err != nil {
 					t.Fatal(err)
 				}
 			}
 			start := time.Now()
-			err = h.Finish(session.Result{}, context.Canceled)
+			err = h.Finish(session.Result{Intent: "yes", Node: "accepted", Outcome: "finish"}, context.Canceled)
 			if hang {
 				if err == nil || time.Since(start) > 3*time.Second {
 					t.Fatal("unbounded finish", err)
@@ -125,8 +128,84 @@ func TestDelivery(t *testing.T) {
 					t.Fatal("wrong turn")
 				}
 			}
-			if e.requests[6].(*pb.FinishRequest).Reason != "canceled" {
-				t.Fatal("wrong reason")
+			if f := e.requests[6].(*pb.FinishRequest); f.Reason != "canceled" || f.TerminalNode != "accepted" || f.DialogueOutcome != "finish" {
+				t.Fatal("wrong retried outcome")
+			}
+		})
+	}
+}
+
+type configRPC struct {
+	pb.VoiceServiceClient
+	response *pb.OpenResponse
+	finished *pb.FinishRequest
+}
+
+func (c *configRPC) Open(context.Context, *pb.OpenRequest, ...grpc.CallOption) (*pb.OpenResponse, error) {
+	return c.response, nil
+}
+func (c *configRPC) Finish(_ context.Context, r *pb.FinishRequest, _ ...grpc.CallOption) (*pb.FinishResponse, error) {
+	c.finished = r
+	return &pb.FinishResponse{}, nil
+}
+
+func TestAdmissionConfiguration(t *testing.T) {
+	const graph = `{"start_node":"bye","nodes":{"bye":{"type":"finish","text":"Спасибо, {{name}}!"}}}`
+	for _, tc := range []struct {
+		name, version, graph string
+		valid                bool
+	}{
+		{"delivery", "delivery-v1", graph, true},
+		{"missing graph", "other", "", false},
+		{"missing version", "", graph, false},
+		{"bad graph", "other", "{", false},
+		{"no fallback on corruption", "order-v1", "{", false},
+		{"missing variable", "delivery-v1", strings.Replace(graph, "name", "missing", 1), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rpc := &configRPC{response: &pb.OpenResponse{CallId: "c", SessionId: "s", ScenarioVersion: tc.version, ScenarioJson: []byte(tc.graph), Variables: map[string]string{"name": "Ира"}}}
+			client := Client{rpc: rpc, org: "shop", log: slog.Default()}
+			admission, err := client.Open(t.Context(), [16]byte{1})
+			if tc.valid {
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer admission.Finish(session.Result{}, nil)
+				if admission.Scenario.Start().Text != "Спасибо, Ира!" || rpc.finished != nil {
+					t.Fatal("wrong bound scenario")
+				}
+			} else if err == nil || admission != nil || rpc.finished.GetReason() != "failed" || rpc.finished.GetKey().GetSessionId() != "s" {
+				t.Fatal("bad admission did not close the opened session", err)
+			}
+		})
+	}
+}
+
+func TestFinishDialogue(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		result           session.Result
+		cause            error
+		reason, terminal string
+	}{
+		{"before decision", session.Result{Node: "order"}, session.ErrDisconnected, "disconnected", ""},
+		{"last reply", session.Result{Node: "accepted", Intent: "no", Outcome: "finish"}, session.ErrDisconnected, "disconnected", "accepted"},
+		{"step limit", session.Result{Intent: "unknown", Outcome: "max_steps"}, nil, "completed", ""},
+		{"clarification limit", session.Result{Intent: "unknown", Outcome: "max_clarifications"}, nil, "completed", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rpc := &configRPC{response: &pb.OpenResponse{CallId: "c", SessionId: "s", ScenarioVersion: "order-v1"}}
+			client := Client{rpc: rpc, org: "shop", log: slog.Default()}
+			admission, err := client.Open(t.Context(), [16]byte{1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := admission.Finish(tc.result, tc.cause); err != nil {
+				t.Fatal(err)
+			}
+			f := rpc.finished
+			if f == nil || f.Reason != tc.reason || f.TerminalNode != tc.terminal || f.DialogueOutcome != string(tc.result.Outcome) || f.Intent != string(tc.result.Intent) {
+				t.Fatalf("unexpected Finish: %v", f)
 			}
 		})
 	}

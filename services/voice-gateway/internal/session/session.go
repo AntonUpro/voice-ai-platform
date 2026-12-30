@@ -45,6 +45,12 @@ type History interface {
 	Finish(Result, error) error
 }
 
+// Admission binds one connection to its own scenario and transcript.
+type Admission struct {
+	History
+	Scenario *dialogue.Scenario
+}
+
 // Listen and Speak own their streams until return and honor cancellation.
 // Speak sends fixed-duration frames. Classify is optional.
 type Session struct {
@@ -54,17 +60,20 @@ type Session struct {
 	OnTurn func(Turn) error
 	// OnQuestion optionally signals that a question finished playing.
 	OnQuestion func()
+	// SilenceTimer optionally supplies the next timeout for simulated media.
+	SilenceTimer func() <-chan time.Time
 	// Called synchronously after a successful local stop and before the next response.
 	OnInterrupt  func(time.Duration)
 	OnFinal      func(time.Time)
 	ModelTimeout time.Duration // Zero uses the realtime default.
 	Listen       func(context.Context, Read, Report) error
 	Speak        func(context.Context, string, Send) error
-	Classify     func(context.Context, string) (dialogue.Intent, error)
+	Classify     func(context.Context, dialogue.Question, string) (dialogue.Intent, error)
 }
 
 type Result struct {
 	Node        string
+	Outcome     dialogue.Outcome
 	Intent      dialogue.Intent
 	ModelFailed bool
 }
@@ -83,6 +92,9 @@ const (
 
 // Run owns media. Only this loop advances the script and changes the active response.
 func (s Session) Run(parent context.Context, m Media) (result Result, err error) {
+	if s.SilenceTimer == nil {
+		s.SilenceTimer = func() <-chan time.Time { return time.After(silenceLimit) }
+	}
 	ctx, cancel := context.WithCancel(parent)
 	var tasks sync.WaitGroup
 	defer func() {
@@ -118,7 +130,7 @@ func (s Session) Run(parent context.Context, m Media) (result Result, err error)
 	if !step.Hybrid() {
 		s.Classify = nil
 	}
-	result.Intent, result.Node = step.Intent, step.NodeID()
+	result.Intent, result.Node, result.Outcome = step.Intent, step.NodeID(), step.Outcome
 	if err := record(Turn{Agent: true, Text: step.Text}); err != nil {
 		return result, err
 	}
@@ -156,7 +168,7 @@ func (s Session) Run(parent context.Context, m Media) (result Result, err error)
 				s.OnQuestion()
 			}
 			active = playback{}
-			silence = time.After(silenceLimit)
+			silence = s.SilenceTimer()
 			continue
 		case event := <-speech:
 			if event.ID <= last || step.Done() {
@@ -167,7 +179,7 @@ func (s Session) Run(parent context.Context, m Media) (result Result, err error)
 			if pending.done != nil {
 				pending.cancel()
 				pending = inference{}
-				silence = time.After(silenceLimit)
+				silence = s.SilenceTimer()
 			}
 			if active.done != nil {
 				if err := active.interrupt(ctx, m); err != nil {
@@ -177,7 +189,7 @@ func (s Session) Run(parent context.Context, m Media) (result Result, err error)
 					s.OnInterrupt(time.Since(received))
 				}
 				active = playback{}
-				silence = time.After(silenceLimit)
+				silence = s.SilenceTimer()
 			}
 			if !event.Final {
 				continue
@@ -190,14 +202,14 @@ func (s Session) Run(parent context.Context, m Media) (result Result, err error)
 			}
 			last = event.ID
 			silence = nil
-			pending = s.predict(ctx, &tasks, event.Text)
+			pending = s.predict(ctx, &tasks, step, event.Text)
 			continue
 		case p := <-pending.done:
 			pending = inference{}
 			result.ModelFailed = result.ModelFailed || p.failed
 			step = step.Advance(p.intent)
 		}
-		result.Intent, result.Node = step.Intent, step.NodeID()
+		result.Intent, result.Node, result.Outcome = step.Intent, step.NodeID(), step.Outcome
 		if err := record(Turn{Agent: true, Text: step.Text}); err != nil {
 			return result, err
 		}

@@ -13,7 +13,7 @@ import (
 
 // Admit checks the AudioSocket UUID against an outstanding call.
 // Implementations must honor cancellation and deadlines.
-type Admit func(context.Context, [16]byte) (session.History, error)
+type Admit func(context.Context, [16]byte) (*session.Admission, error)
 
 // Server serves one listener. Zero values allow one call and 10 seconds to drain.
 type Server struct {
@@ -49,7 +49,7 @@ func (srv *Server) ServeLocalDialer(ctx context.Context, listener net.Listener, 
 	return srv.serve(ctx, listener, s, nil)
 }
 
-func handshake(ctx context.Context, c net.Conn, admit Admit) (*Media, session.History, error) {
+func handshake(ctx context.Context, c net.Conn, admit Admit) (*Media, *session.Admission, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	deadline, _ := ctx.Deadline()
@@ -63,23 +63,27 @@ func handshake(ctx context.Context, c net.Conn, admit Admit) (*Media, session.Hi
 	if err := c.SetReadDeadline(time.Time{}); err != nil {
 		return nil, nil, err
 	}
-	var history session.History
+	var admission *session.Admission
 	if admit != nil {
-		history, err = admit(ctx, media.uuid)
+		admission, err = admit(ctx, media.uuid)
 		if err != nil {
 			return nil, nil, err
 		}
-		if history == nil {
+		if admission == nil || admission.History == nil {
 			return nil, nil, errors.New("missing platform session")
+		}
+		if admission.Scenario == nil {
+			err := errors.New("missing admitted scenario")
+			return nil, nil, errors.Join(err, admission.Finish(session.Result{}, err))
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		if history != nil {
-			history.Finish(session.Result{}, err)
+		if admission != nil {
+			admission.Finish(session.Result{}, err)
 		}
 		return nil, nil, err
 	}
-	return media, history, nil
+	return media, admission, nil
 }
 
 func (srv *Server) serve(ctx context.Context, listener net.Listener, s session.Session, admit Admit) error {
@@ -115,7 +119,7 @@ func (srv *Server) serve(ctx context.Context, listener net.Listener, s session.S
 			calls.Go(func() {
 				defer func() { <-slot }()
 				defer c.Close()
-				media, history, err := handshake(ctx, c, admit)
+				media, admission, err := handshake(ctx, c, admit)
 				if err != nil {
 					srv.reject()
 					slog.Warn("AudioSocket handshake rejected")
@@ -125,14 +129,15 @@ func (srv *Server) serve(ctx context.Context, listener net.Listener, s session.S
 				defer cancel()
 				slog.Info("call started")
 				conversation := s
-				if history != nil {
-					conversation.OnTurn = history.Append
+				if admission != nil {
+					conversation.Scenario = admission.Scenario
+					conversation.OnTurn = admission.Append
 				}
 				srv.begin()
 				result, err := srv.run(call, conversation, media)
-				if history != nil {
+				if admission != nil {
 					// Finish reports its own structured reconciliation error.
-					err = errors.Join(err, history.Finish(result, err))
+					err = errors.Join(err, admission.Finish(result, err))
 				}
 				srv.end(err, result.ModelFailed)
 				slog.Info("call ended", "intent", result.Intent, "model_failed", result.ModelFailed, "failed", err != nil)

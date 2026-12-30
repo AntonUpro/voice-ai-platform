@@ -5,9 +5,10 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"strings"
 	"time"
 
+	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
+	"github.com/AntonUpro/voice-ai-platform/internal/transcript"
 	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc/codes"
@@ -19,15 +20,19 @@ type lookup struct {
 	org, session string
 	admission    [16]byte
 	sequence     uint32
+	loadScenario bool
 }
 
 type turn struct{ speaker, text string }
 type outcome struct {
-	intent, reason string
-	modelFailed    bool
+	intent, reason                string
+	modelFailed                   bool
+	dialogueOutcome, terminalNode string
 }
 type record struct {
 	callID, version        string
+	graph                  []byte
+	variables              map[string]string
 	expires                time.Time
 	revoked                bool
 	session, owner, pinned string
@@ -77,7 +82,7 @@ func (s *server) Open(ctx context.Context, r *pb.OpenRequest) (*pb.OpenResponse,
 		return nil, invalid
 	}
 	var reply *pb.OpenResponse
-	err := s.db.update(ctx, lookup{org: r.OrganizationId, admission: [16]byte(r.Admission)}, func(c *record) error {
+	err := s.db.update(ctx, lookup{org: r.OrganizationId, admission: [16]byte(r.Admission), loadScenario: true}, func(c *record) error {
 		if c.revoked || !time.Now().Before(c.expires) {
 			return denied
 		}
@@ -91,20 +96,27 @@ func (s *server) Open(ctx context.Context, r *pb.OpenRequest) (*pb.OpenResponse,
 		} else if c.owner != r.OwnerId {
 			return conflict
 		}
-		reply = &pb.OpenResponse{CallId: c.callID, SessionId: c.session, ScenarioVersion: c.pinned}
+		reply = &pb.OpenResponse{
+			CallId: c.callID, SessionId: c.session, ScenarioVersion: c.pinned,
+			ScenarioJson: c.graph, Variables: c.variables,
+		}
 		return nil
 	})
-	return reply, err
+	if err != nil {
+		return nil, err
+	}
+	return reply, nil
 }
 
-func (s *server) owned(ctx context.Context, key *pb.SessionKey, seq uint32, change func(*record) error) error {
+func (s *server) owned(ctx context.Context, key *pb.SessionKey, k lookup, change func(*record) error) error {
 	if err := s.authorize(ctx, key.GetOrganizationId()); err != nil {
 		return err
 	}
 	if key.SessionId == "" || key.OwnerId == "" {
 		return invalid
 	}
-	return s.db.update(ctx, lookup{org: key.OrganizationId, session: key.SessionId, sequence: seq}, func(c *record) error {
+	k.org, k.session = key.OrganizationId, key.SessionId
+	return s.db.update(ctx, k, func(c *record) error {
 		if key.OwnerId != c.owner {
 			return denied
 		}
@@ -113,8 +125,8 @@ func (s *server) owned(ctx context.Context, key *pb.SessionKey, seq uint32, chan
 }
 
 func (s *server) Append(ctx context.Context, r *pb.AppendRequest) (*pb.AppendResponse, error) {
-	err := s.owned(ctx, r.Key, r.Sequence, func(c *record) error {
-		if r.Sequence == 0 || len(r.Text) > 8192 || strings.ContainsRune(r.Text, 0) {
+	err := s.owned(ctx, r.Key, lookup{sequence: r.Sequence}, func(c *record) error {
+		if r.Sequence == 0 || !transcript.ValidText(r.Text) {
 			return invalid
 		}
 		t := turn{text: r.Text}
@@ -148,7 +160,7 @@ func (s *server) Append(ctx context.Context, r *pb.AppendRequest) (*pb.AppendRes
 }
 
 func (s *server) Finish(ctx context.Context, r *pb.FinishRequest) (*pb.FinishResponse, error) {
-	err := s.owned(ctx, r.Key, 0, func(c *record) error {
+	err := s.owned(ctx, r.Key, lookup{loadScenario: r.TerminalNode != ""}, func(c *record) error {
 		switch r.Intent {
 		case "", "yes", "no", "unknown":
 		default:
@@ -159,9 +171,29 @@ func (s *server) Finish(ctx context.Context, r *pb.FinishRequest) (*pb.FinishRes
 		default:
 			return invalid
 		}
-		next := outcome{r.Intent, r.Reason, r.ModelFailed}
-		if c.outcome.reason != "" && c.outcome != next {
-			return conflict
+		next := outcome{intent: r.Intent, reason: r.Reason, modelFailed: r.ModelFailed,
+			dialogueOutcome: r.DialogueOutcome, terminalNode: r.TerminalNode}
+		if c.outcome.reason != "" {
+			if c.outcome != next {
+				return conflict
+			}
+			return nil
+		}
+		switch dialogue.Outcome(r.DialogueOutcome) {
+		case "": // Older gateways, or a call interrupted before any decision.
+			if r.TerminalNode != "" {
+				return invalid
+			}
+		case dialogue.Finished:
+			if r.Intent == "" || !c.isTerminal(r.TerminalNode) {
+				return invalid
+			}
+		case dialogue.MaxStepsReached, dialogue.MaxClarificationsReached:
+			if r.TerminalNode != "" || r.Intent != "unknown" {
+				return invalid
+			}
+		default:
+			return invalid
 		}
 		c.outcome = next
 		return nil
@@ -170,4 +202,14 @@ func (s *server) Finish(ctx context.Context, r *pb.FinishRequest) (*pb.FinishRes
 		return nil, err
 	}
 	return &pb.FinishResponse{}, nil
+}
+
+// The caller cannot select a version at Finish. The database binds the graph
+// to the immutable version pinned during Open.
+func (c *record) isTerminal(node string) bool {
+	if c.pinned == "order-v1" {
+		return dialogue.Order().IsTerminal(node)
+	}
+	scenario, err := dialogue.Load(c.graph, c.variables)
+	return err == nil && scenario.IsTerminal(node)
 }

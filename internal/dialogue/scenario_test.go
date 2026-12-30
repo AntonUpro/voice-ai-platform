@@ -1,8 +1,10 @@
 package dialogue_test
 
 import (
-	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
+	"strings"
 	"testing"
+
+	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
 )
 
 func TestOrderConfirmation(t *testing.T) {
@@ -28,5 +30,35 @@ func TestOrderConfirmation(t *testing.T) {
 				t.Fatal(s)
 			}
 		})
+	}
+}
+
+func TestRepeat(t *testing.T) {
+	const raw = `{"start_node":"ask","nodes":{
+ "ask":{"type":"question","text":"Заказ?","transitions":{"yes":"done","no":"done","unknown":"other","repeat":"ask"}},
+ "other":{"type":"finish","text":"Не понял"},
+ "done":{"type":"finish","text":"Спасибо"}}}`
+	g, err := dialogue.Load([]byte(raw), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{" Повторите! ", "ПОВТОРИТЕ,   пожалуйста.", "повторите пожалуйста"} {
+		question := g.Start().Next(text)
+		if question.Done() || question.NodeID() != "ask" || question.Text != "Заказ?" {
+			t.Fatal(question)
+		}
+		if end := question.Next(text); end.Outcome != dialogue.MaxClarificationsReached || end.Intent != dialogue.Unknown {
+			t.Fatal(end)
+		}
+	}
+	if end := g.Start().Next("да, повторите"); end.NodeID() != "other" {
+		t.Fatal(end)
+	}
+	limited, err := dialogue.Load([]byte(strings.Replace(raw, `"nodes"`, `"max_steps":1,"nodes"`, 1)), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if end := limited.Start().Next("повторите"); end.Outcome != dialogue.MaxStepsReached {
+		t.Fatal(end)
 	}
 }

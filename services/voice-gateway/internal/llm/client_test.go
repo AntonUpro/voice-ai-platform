@@ -35,7 +35,7 @@ func TestLocalModel(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			intent, err := c.Classify(t.Context(), "конечно")
+			intent, err := c.Classify(t.Context(), dialogue.Start().Question(), "конечно")
 			if (err != nil) != tc.fail || intent != tc.want {
 				t.Fatal(intent, err)
 			}

@@ -21,6 +21,8 @@ message OpenResponse {
   string call_id = 1;
   string session_id = 2;
   string scenario_version = 3;
+  bytes scenario_json = 4; // Omitted only for the built-in order-v1.
+  map<string, string> variables = 5;
 }
 
 message SessionKey {
@@ -49,6 +51,8 @@ message FinishRequest {
   string intent = 2; // yes, no, unknown or empty before a decision.
   string reason = 3; // completed, disconnected, silence, canceled or failed.
   bool model_failed = 4;
+  string dialogue_outcome = 5; // finish, max_steps, max_clarifications or empty.
+  string terminal_node = 6; // Only for finish, in the version pinned by Open.
 }
 
 message FinishResponse {}

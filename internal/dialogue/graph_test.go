@@ -27,9 +27,10 @@ func TestGraphLimits(t *testing.T) {
 		t.Fatal(start)
 	}
 	for _, test := range []struct {
-		intent dialogue.Intent
-		count  int
-	}{{dialogue.Yes, 4}, {dialogue.Unknown, 2}, {"invented", 2}} {
+		intent  dialogue.Intent
+		count   int
+		outcome dialogue.Outcome
+	}{{dialogue.Yes, 4, dialogue.MaxStepsReached}, {dialogue.Unknown, 2, dialogue.MaxClarificationsReached}, {"invented", 2, dialogue.MaxClarificationsReached}} {
 		step := g.Start()
 		for i := 0; i < test.count; i++ {
 			if step.Done() {
@@ -37,11 +38,11 @@ func TestGraphLimits(t *testing.T) {
 			}
 			step = step.Advance(test.intent)
 		}
-		if !step.Done() || step.Intent != dialogue.Unknown {
+		if !step.Done() || step.Intent != dialogue.Unknown || step.Outcome != test.outcome || step.NodeID() != "" || step.Next("нет") != step {
 			t.Fatal(step)
 		}
 	}
-	if end := start.Next("нет"); end.Intent != dialogue.No || end.Text != "До свидания!" {
+	if end := start.Next("нет"); end.Outcome != dialogue.Finished || end.NodeID() != "end" || end.Intent != dialogue.No || end.Text != "До свидания!" {
 		t.Fatal(end)
 	}
 }
@@ -60,6 +61,61 @@ func TestInvalidGraph(t *testing.T) {
 		raw := strings.Replace(script, tc.from, tc.to, 1)
 		if _, err := dialogue.Load([]byte(raw), map[string]string{"id": "7"}); err == nil {
 			t.Errorf("accepted %s", raw)
+		}
+	}
+}
+
+func TestCombinedReply(t *testing.T) {
+	const raw = `{"start_node":"ask","nodes":{
+ "ask":{"type":"question","text":"Да?","transitions":{"yes":"first","no":"end","unknown":"end"}},
+ "first":{"type":"message","text":"{{prefix}}","next":"second"},
+ "second":{"type":"message","text":"А","next":"end"},
+ "end":{"type":"finish","text":"Б"}
+ }}`
+	prefix := strings.Repeat("я", 4093)
+	g, err := dialogue.Load([]byte(raw), map[string]string{"prefix": prefix})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := g.Start().Next("да").Text; len(got) != 8192 || got != prefix+" А Б" {
+		t.Fatal(len(got))
+	}
+	for _, value := range []string{prefix + "!", "private\x00value"} {
+		_, err := dialogue.Load([]byte(raw), map[string]string{"prefix": value})
+		if err == nil || strings.Contains(err.Error(), value) || strings.Contains(err.Error(), "private") {
+			t.Errorf("expected safe error for invalid text, got %v", err)
+		}
+	}
+}
+
+func TestTemplateBindings(t *testing.T) {
+	template, err := dialogue.Compile([]byte(script))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := template.Bind(nil); err == nil || !strings.Contains(err.Error(), `"ask"`) || !strings.Contains(err.Error(), `"id"`) {
+		t.Fatalf("missing node or variable: %v", err)
+	}
+	vars := map[string]string{"id": "{{literal}}"}
+	a, err := template.Bind(vars)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vars["id"] = "42"
+	b, err := template.Bind(vars)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Start().Text != "Заказ {{literal}}?" || b.Start().Text != "Заказ 42?" {
+		t.Fatal("bindings changed")
+	}
+}
+
+func TestCompileRejectsInvalidTemplate(t *testing.T) {
+	for _, replacement := range []string{`"text":"{{bad-name}}"`, `"text":"ok","text":"duplicate"`, `"text":"a\u0000b"`, `"text":" "`} {
+		raw := strings.Replace(script, `"text":"Заказ {{id}}?"`, replacement, 1)
+		if _, err := dialogue.Compile([]byte(raw)); err == nil {
+			t.Errorf("accepted %s", replacement)
 		}
 	}
 }

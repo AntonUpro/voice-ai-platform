@@ -19,13 +19,14 @@ while [ "$(sql "SELECT count(*) FROM voice_calls WHERE call_id LIKE '$batch-%' A
     if [ "$attempt" -ge 6 ]; then status=1; break; fi
     sleep 1
 done
-sql "SELECT reason,intent,model_failed,count(*),sum(turns) FROM voice_calls c
+sql "SELECT reason,intent,model_failed,dialogue_outcome,terminal_node,count(*),sum(turns) FROM voice_calls c
 CROSS JOIN LATERAL (SELECT count(*) turns FROM voice_turns t WHERE t.session_id=c.session_id) h
-WHERE call_id LIKE '$batch-%' GROUP BY 1,2,3"
+WHERE call_id LIKE '$batch-%' GROUP BY 1,2,3,4,5"
 ./compose.sh exec -T gateway wget -qO- http://127.0.0.1:9093/metrics
 
 ok=$(sql "SELECT count(*) FROM voice_calls c
 WHERE call_id LIKE '$batch-%' AND reason='completed' AND intent='yes' AND NOT model_failed
+AND pinned_version='order-v1' AND dialogue_outcome='finish' AND terminal_node='accepted'
 AND (SELECT string_agg(speaker,',' ORDER BY sequence) FROM voice_turns t
 WHERE t.session_id=c.session_id)='agent,caller,agent'")
 echo "Verified histories: $ok/$count"

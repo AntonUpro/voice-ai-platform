@@ -5,11 +5,14 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/AntonUpro/voice-ai-platform/internal/transcript"
 )
 
 const MaxSteps = 64
 
 type node struct {
+	template    string
 	Type        string            `json:"type"`
 	Text        string            `json:"text"`
 	Next        string            `json:"next"`
@@ -24,11 +27,29 @@ type graph struct {
 	Nodes             map[string]node `json:"nodes"`
 }
 
+// Template is a validated graph that can be bound independently for each call.
+type Template struct {
+	g     graph
+	texts map[string][]textPart
+}
+
 // Scenario contains a validated graph with variables bound for one call.
 type Scenario struct{ g graph }
 
+// IsTerminal checks the node type in this scenario, independent of playback.
+func (s *Scenario) IsTerminal(id string) bool { return s.g.Nodes[id].Type == "finish" }
+
 // Load binds literal values once. No model output or variable can select a node.
 func Load(data []byte, variables map[string]string) (*Scenario, error) {
+	t, err := Compile(data)
+	if err != nil {
+		return nil, err
+	}
+	return t.Bind(variables)
+}
+
+// Compile checks all paths and placeholders without requiring caller data.
+func Compile(data []byte) (*Template, error) {
 	g := graph{Mode: "scripted", MaxSteps: MaxSteps, MaxClarifications: 1}
 	if err := json.Unmarshal(data, &g, json.RejectUnknownMembers(true)); err != nil {
 		return nil, err
@@ -45,24 +66,59 @@ func Load(data []byte, variables map[string]string) (*Scenario, error) {
 	if _, ok := g.Nodes[g.Start]; !ok {
 		return nil, fmt.Errorf("missing start_node %q", g.Start)
 	}
+	texts := make(map[string][]textPart, len(g.Nodes))
 	for id, n := range g.Nodes {
-		if strings.TrimSpace(id) == "" {
-			return nil, fmt.Errorf("empty node ID")
+		if strings.TrimSpace(id) == "" || strings.ContainsRune(id, 0) {
+			return nil, fmt.Errorf("invalid node ID")
 		}
 		if err := n.validate(); err != nil {
 			return nil, fmt.Errorf("node %q: %w", id, err)
 		}
-		text, err := render(n.Text, variables)
+		parts, err := parseText(n.Text)
 		if err != nil {
 			return nil, fmt.Errorf("node %q: %w", id, err)
 		}
-		n.Text = text
-		g.Nodes[id] = n
+		texts[id] = parts
 	}
 	if err := g.validatePaths(); err != nil {
 		return nil, err
 	}
+	return &Template{g, texts}, nil
+}
+
+// Bind renders a fresh set of nodes. Transition maps are read-only.
+func (t *Template) Bind(variables map[string]string) (*Scenario, error) {
+	g := t.g
+	g.Nodes = make(map[string]node, len(t.g.Nodes))
+	for id, n := range t.g.Nodes {
+		text, err := render(t.texts[id], variables)
+		if err != nil {
+			return nil, fmt.Errorf("node %q: %w", id, err)
+		}
+		n.template = n.Text
+		n.Text = text
+		g.Nodes[id] = n
+	}
+	if err := g.validateReplies(); err != nil {
+		return nil, err
+	}
 	return &Scenario{g}, nil
+}
+
+// A message has exactly one successor. validatePaths has already ruled out
+// message-only cycles, so every chain ends at a question or finish.
+func (g graph) validateReplies() error {
+	for id, n := range g.Nodes {
+		size := len(n.Text)
+		for n.Type == "message" {
+			n = g.Nodes[n.Next]
+			size += 1 + len(n.Text) // Step.enter joins nodes with a space.
+			if size > transcript.MaxTextBytes {
+				return fmt.Errorf("node %q: combined reply exceeds %d bytes", id, transcript.MaxTextBytes)
+			}
+		}
+	}
+	return nil
 }
 
 func (n node) validate() error {
@@ -73,7 +129,7 @@ func (n node) validate() error {
 		}
 		for intent := range n.Transitions {
 			switch intent {
-			case Yes, No, Unknown, silence:
+			case Yes, No, Unknown, Repeat, silence:
 			default:
 				return fmt.Errorf("unsupported transition %q", intent)
 			}
@@ -146,33 +202,51 @@ func (g graph) validatePaths() error {
 
 var variableName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z_0-9]*$`)
 
-func render(text string, vars map[string]string) (string, error) {
-	var out strings.Builder
+type textPart struct {
+	literal  string
+	variable string
+}
+
+func parseText(text string) ([]textPart, error) {
+	if strings.TrimSpace(text) == "" || strings.ContainsRune(text, 0) {
+		return nil, fmt.Errorf("expected nonempty text without NUL")
+	}
+	var parts []textPart
 	for {
 		before, rest, found := strings.Cut(text, "{{")
 		if strings.ContainsAny(before, "{}") {
-			return "", fmt.Errorf("invalid placeholder")
+			return nil, fmt.Errorf("invalid placeholder")
 		}
-		out.WriteString(before)
 		if !found {
-			break
+			return append(parts, textPart{literal: before}), nil
 		}
 		name, tail, closed := strings.Cut(rest, "}}")
 		if !closed || !variableName.MatchString(name) {
-			return "", fmt.Errorf("invalid placeholder")
+			return nil, fmt.Errorf("invalid placeholder")
 		}
-		value, ok := vars[name]
-		if !ok || strings.TrimSpace(value) == "" {
-			return "", fmt.Errorf("missing variable %q", name)
-		}
-		if out.Len()+len(value) > 8192 {
-			return "", fmt.Errorf("text too long")
-		}
-		out.WriteString(value)
+		parts = append(parts, textPart{literal: before, variable: name})
 		text = tail
 	}
-	if out.Len() > 8192 || strings.TrimSpace(out.String()) == "" {
-		return "", fmt.Errorf("expected nonempty text up to 8192 bytes")
+}
+
+func render(parts []textPart, vars map[string]string) (string, error) {
+	var out strings.Builder
+	for _, part := range parts {
+		value := ""
+		if part.variable != "" {
+			value = vars[part.variable]
+			if strings.TrimSpace(value) == "" {
+				return "", fmt.Errorf("missing variable %q", part.variable)
+			}
+		}
+		if out.Len()+len(part.literal)+len(value) > transcript.MaxTextBytes {
+			return "", fmt.Errorf("text exceeds %d bytes", transcript.MaxTextBytes)
+		}
+		out.WriteString(part.literal)
+		out.WriteString(value)
+	}
+	if !transcript.ValidText(out.String()) {
+		return "", fmt.Errorf("invalid transcript text")
 	}
 	return out.String(), nil
 }

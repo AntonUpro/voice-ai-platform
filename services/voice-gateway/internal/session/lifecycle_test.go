@@ -95,7 +95,10 @@ func TestSessionLifecycle(t *testing.T) {
 				}
 				done := make(chan error, 1)
 				go func() {
-					_, err := s.Run(ctx, p)
+					result, err := s.Run(ctx, p)
+					if tc.name == "disconnect-synthesis" && (result.Outcome != "finish" || result.Node != "accepted" || result.Intent != "yes") {
+						t.Errorf("decision lost on disconnect: %+v", result)
+					}
 					if n := p.active.Load(); n != 0 {
 						t.Errorf("%d operations active after Run", n)
 					}

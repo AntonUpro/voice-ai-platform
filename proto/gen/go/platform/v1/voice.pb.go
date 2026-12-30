@@ -135,6 +135,8 @@ type OpenResponse struct {
 	CallId          string                 `protobuf:"bytes,1,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
 	SessionId       string                 `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	ScenarioVersion string                 `protobuf:"bytes,3,opt,name=scenario_version,json=scenarioVersion,proto3" json:"scenario_version,omitempty"`
+	ScenarioJson    []byte                 `protobuf:"bytes,4,opt,name=scenario_json,json=scenarioJson,proto3" json:"scenario_json,omitempty"` // Omitted only for the built-in order-v1.
+	Variables       map[string]string      `protobuf:"bytes,5,rep,name=variables,proto3" json:"variables,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -188,6 +190,20 @@ func (x *OpenResponse) GetScenarioVersion() string {
 		return x.ScenarioVersion
 	}
 	return ""
+}
+
+func (x *OpenResponse) GetScenarioJson() []byte {
+	if x != nil {
+		return x.ScenarioJson
+	}
+	return nil
+}
+
+func (x *OpenResponse) GetVariables() map[string]string {
+	if x != nil {
+		return x.Variables
+	}
+	return nil
 }
 
 type SessionKey struct {
@@ -355,13 +371,15 @@ func (*AppendResponse) Descriptor() ([]byte, []int) {
 }
 
 type FinishRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Key           *SessionKey            `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	Intent        string                 `protobuf:"bytes,2,opt,name=intent,proto3" json:"intent,omitempty"` // yes, no, unknown or empty before a decision.
-	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"` // completed, disconnected, silence, canceled or failed.
-	ModelFailed   bool                   `protobuf:"varint,4,opt,name=model_failed,json=modelFailed,proto3" json:"model_failed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Key             *SessionKey            `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Intent          string                 `protobuf:"bytes,2,opt,name=intent,proto3" json:"intent,omitempty"` // yes, no, unknown or empty before a decision.
+	Reason          string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"` // completed, disconnected, silence, canceled or failed.
+	ModelFailed     bool                   `protobuf:"varint,4,opt,name=model_failed,json=modelFailed,proto3" json:"model_failed,omitempty"`
+	DialogueOutcome string                 `protobuf:"bytes,5,opt,name=dialogue_outcome,json=dialogueOutcome,proto3" json:"dialogue_outcome,omitempty"` // finish, max_steps, max_clarifications or empty.
+	TerminalNode    string                 `protobuf:"bytes,6,opt,name=terminal_node,json=terminalNode,proto3" json:"terminal_node,omitempty"`          // Only for finish, in the version pinned by Open.
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *FinishRequest) Reset() {
@@ -422,6 +440,20 @@ func (x *FinishRequest) GetModelFailed() bool {
 	return false
 }
 
+func (x *FinishRequest) GetDialogueOutcome() string {
+	if x != nil {
+		return x.DialogueOutcome
+	}
+	return ""
+}
+
+func (x *FinishRequest) GetTerminalNode() string {
+	if x != nil {
+		return x.TerminalNode
+	}
+	return ""
+}
+
 type FinishResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -466,12 +498,17 @@ const file_platform_v1_voice_proto_rawDesc = "" +
 	"\vOpenRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x1c\n" +
 	"\tadmission\x18\x02 \x01(\fR\tadmission\x12\x19\n" +
-	"\bowner_id\x18\x03 \x01(\tR\aownerId\"q\n" +
+	"\bowner_id\x18\x03 \x01(\tR\aownerId\"\x9c\x02\n" +
 	"\fOpenResponse\x12\x17\n" +
 	"\acall_id\x18\x01 \x01(\tR\x06callId\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x02 \x01(\tR\tsessionId\x12)\n" +
-	"\x10scenario_version\x18\x03 \x01(\tR\x0fscenarioVersion\"o\n" +
+	"\x10scenario_version\x18\x03 \x01(\tR\x0fscenarioVersion\x12#\n" +
+	"\rscenario_json\x18\x04 \x01(\fR\fscenarioJson\x12F\n" +
+	"\tvariables\x18\x05 \x03(\v2(.platform.v1.OpenResponse.VariablesEntryR\tvariables\x1a<\n" +
+	"\x0eVariablesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"o\n" +
 	"\n" +
 	"SessionKey\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x1d\n" +
@@ -483,12 +520,14 @@ const file_platform_v1_voice_proto_rawDesc = "" +
 	"\bsequence\x18\x02 \x01(\rR\bsequence\x12.\n" +
 	"\aspeaker\x18\x03 \x01(\x0e2\x14.platform.v1.SpeakerR\aspeaker\x12\x12\n" +
 	"\x04text\x18\x04 \x01(\tR\x04text\"\x10\n" +
-	"\x0eAppendResponse\"\x8d\x01\n" +
+	"\x0eAppendResponse\"\xdd\x01\n" +
 	"\rFinishRequest\x12)\n" +
 	"\x03key\x18\x01 \x01(\v2\x17.platform.v1.SessionKeyR\x03key\x12\x16\n" +
 	"\x06intent\x18\x02 \x01(\tR\x06intent\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12!\n" +
-	"\fmodel_failed\x18\x04 \x01(\bR\vmodelFailed\"\x10\n" +
+	"\fmodel_failed\x18\x04 \x01(\bR\vmodelFailed\x12)\n" +
+	"\x10dialogue_outcome\x18\x05 \x01(\tR\x0fdialogueOutcome\x12#\n" +
+	"\rterminal_node\x18\x06 \x01(\tR\fterminalNode\"\x10\n" +
 	"\x0eFinishResponse*I\n" +
 	"\aSpeaker\x12\x17\n" +
 	"\x13SPEAKER_UNSPECIFIED\x10\x00\x12\x11\n" +
@@ -512,7 +551,7 @@ func file_platform_v1_voice_proto_rawDescGZIP() []byte {
 }
 
 var file_platform_v1_voice_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_platform_v1_voice_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_platform_v1_voice_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_platform_v1_voice_proto_goTypes = []any{
 	(Speaker)(0),           // 0: platform.v1.Speaker
 	(*OpenRequest)(nil),    // 1: platform.v1.OpenRequest
@@ -522,22 +561,24 @@ var file_platform_v1_voice_proto_goTypes = []any{
 	(*AppendResponse)(nil), // 5: platform.v1.AppendResponse
 	(*FinishRequest)(nil),  // 6: platform.v1.FinishRequest
 	(*FinishResponse)(nil), // 7: platform.v1.FinishResponse
+	nil,                    // 8: platform.v1.OpenResponse.VariablesEntry
 }
 var file_platform_v1_voice_proto_depIdxs = []int32{
-	3, // 0: platform.v1.AppendRequest.key:type_name -> platform.v1.SessionKey
-	0, // 1: platform.v1.AppendRequest.speaker:type_name -> platform.v1.Speaker
-	3, // 2: platform.v1.FinishRequest.key:type_name -> platform.v1.SessionKey
-	1, // 3: platform.v1.VoiceService.Open:input_type -> platform.v1.OpenRequest
-	4, // 4: platform.v1.VoiceService.Append:input_type -> platform.v1.AppendRequest
-	6, // 5: platform.v1.VoiceService.Finish:input_type -> platform.v1.FinishRequest
-	2, // 6: platform.v1.VoiceService.Open:output_type -> platform.v1.OpenResponse
-	5, // 7: platform.v1.VoiceService.Append:output_type -> platform.v1.AppendResponse
-	7, // 8: platform.v1.VoiceService.Finish:output_type -> platform.v1.FinishResponse
-	6, // [6:9] is the sub-list for method output_type
-	3, // [3:6] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	8, // 0: platform.v1.OpenResponse.variables:type_name -> platform.v1.OpenResponse.VariablesEntry
+	3, // 1: platform.v1.AppendRequest.key:type_name -> platform.v1.SessionKey
+	0, // 2: platform.v1.AppendRequest.speaker:type_name -> platform.v1.Speaker
+	3, // 3: platform.v1.FinishRequest.key:type_name -> platform.v1.SessionKey
+	1, // 4: platform.v1.VoiceService.Open:input_type -> platform.v1.OpenRequest
+	4, // 5: platform.v1.VoiceService.Append:input_type -> platform.v1.AppendRequest
+	6, // 6: platform.v1.VoiceService.Finish:input_type -> platform.v1.FinishRequest
+	2, // 7: platform.v1.VoiceService.Open:output_type -> platform.v1.OpenResponse
+	5, // 8: platform.v1.VoiceService.Append:output_type -> platform.v1.AppendResponse
+	7, // 9: platform.v1.VoiceService.Finish:output_type -> platform.v1.FinishResponse
+	7, // [7:10] is the sub-list for method output_type
+	4, // [4:7] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_voice_proto_init() }
@@ -551,7 +592,7 @@ func file_platform_v1_voice_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_voice_proto_rawDesc), len(file_platform_v1_voice_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

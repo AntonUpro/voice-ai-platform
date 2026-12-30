@@ -3,6 +3,7 @@ package dialogue
 
 import (
 	_ "embed"
+	"slices"
 	"strings"
 )
 
@@ -12,7 +13,17 @@ const (
 	Yes     Intent = "yes"
 	No      Intent = "no"
 	Unknown Intent = "unknown"
+	Repeat  Intent = "repeat"
 	silence Intent = "silence"
+)
+
+// Outcome records why the dialogue stopped. It is empty while awaiting input.
+type Outcome string
+
+const (
+	Finished                 Outcome = "finish"
+	MaxStepsReached          Outcome = "max_steps"
+	MaxClarificationsReached Outcome = "max_clarifications"
 )
 
 //go:embed order.json
@@ -29,10 +40,14 @@ var order = func() *Scenario {
 type Step struct {
 	Text                  string
 	Intent                Intent
+	Outcome               Outcome
 	scenario              *Scenario
 	id                    string
 	steps, clarifications int
 }
+
+// Order returns the built-in order-v1 scenario for legacy admissions.
+func Order() *Scenario { return order }
 
 func Start() Step { return order.Start() }
 
@@ -41,15 +56,42 @@ func (g *Scenario) Start() Step {
 }
 
 func (s Step) NodeID() string { return s.id }
-func (s Step) Done() bool     { return s.Intent != "" }
+func (s Step) Done() bool     { return s.Outcome != "" }
 func (s Step) Hybrid() bool   { return s.scenario.g.Mode == "hybrid" }
 
+// Question exposes only the unrendered prompt and permitted model outputs.
+// A timeout is a session event, never a classifier result.
+type Question struct {
+	Template string
+	repeat   bool
+}
+
+func (s Step) Question() Question {
+	n := s.scenario.g.Nodes[s.id]
+	return Question{Template: n.template, repeat: n.Transitions[Repeat] != ""}
+}
+
+func (q Question) Intents() []Intent {
+	intents := []Intent{Yes, No, Unknown}
+	if q.repeat {
+		intents = append(intents, Repeat)
+	}
+	return intents
+}
+
+func (q Question) Allows(intent Intent) bool {
+	return slices.Contains(q.Intents(), intent)
+}
+
 func Parse(text string) Intent {
-	switch strings.ToLower(strings.Trim(strings.TrimSpace(text), ".!?")) {
+	normalized := strings.ToLower(strings.Trim(strings.TrimSpace(text), ".!?"))
+	switch strings.Join(strings.Fields(normalized), " ") {
 	case "да":
 		return Yes
 	case "нет":
 		return No
+	case "повторите", "повторите, пожалуйста", "повторите пожалуйста":
+		return Repeat
 	default:
 		return Unknown
 	}
@@ -61,10 +103,15 @@ func (s Step) Advance(intent Intent) Step {
 	if s.Done() {
 		return s
 	}
+	transitions := s.scenario.g.Nodes[s.id].Transitions
+	if intent == Repeat && transitions[Repeat] != "" {
+		// A repeat uses the same clarification budget as an ambiguous reply.
+		return s.enter(transitions[Repeat], Unknown)
+	}
 	if intent != Yes && intent != No {
 		intent = Unknown
 	}
-	return s.enter(s.scenario.g.Nodes[s.id].Transitions[intent], intent)
+	return s.enter(transitions[intent], intent)
 }
 
 // Silence is a timer event. A classifier cannot trigger this edge.
@@ -93,10 +140,11 @@ func (s Step) enter(id string, intent Intent) Step {
 		}
 		if n.Type == "finish" {
 			s.Intent = intent
+			s.Outcome = Finished
 		} else if s.id != "" && intent == Unknown {
 			s.clarifications++
 			if s.clarifications > g.MaxClarifications {
-				break
+				return s.stopAtLimit(MaxClarificationsReached)
 			}
 		} else {
 			s.clarifications = 0
@@ -105,6 +153,11 @@ func (s Step) enter(id string, intent Intent) Step {
 		s.Text = strings.Join(parts, " ")
 		return s
 	}
+	return s.stopAtLimit(MaxStepsReached)
+}
+
+func (s Step) stopAtLimit(reason Outcome) Step {
+	s.Outcome = reason
 	s.id = "" // Limit fallback is outside the configured graph.
 	s.Text = "Не удалось уточнить ответ."
 	s.Intent = Unknown

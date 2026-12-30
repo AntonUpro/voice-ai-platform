@@ -3,16 +3,19 @@ package voice
 import (
 	"context"
 	"net"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
 	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 )
 
 type memory struct {
@@ -43,22 +46,7 @@ func (m *memory) update(ctx context.Context, k lookup, change func(*record) erro
 }
 
 func exercise(t *testing.T, db store) {
-	l, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := grpc.NewServer()
-	pb.RegisterVoiceServiceServer(srv, &server{db: db, org: "shop", token: "test"})
-	go srv.Serve(l)
-	defer srv.Stop()
-	conn, err := grpc.NewClient(l.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	c := pb.NewVoiceServiceClient(conn)
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
+	ctx, c := testVoiceClient(t, db)
 	id := [16]byte{1}
 	req := &pb.OpenRequest{OrganizationId: "shop", Admission: id[:], OwnerId: "owner"}
 	check := func(err error, code codes.Code) {
@@ -67,7 +55,7 @@ func exercise(t *testing.T, db store) {
 			t.Fatalf("expected %v, got %v", code, err)
 		}
 	}
-	_, err = c.Open(ctx, req)
+	_, err := c.Open(ctx, req)
 	check(err, codes.Unauthenticated)
 	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer test")
 	req.OrganizationId = "other"
@@ -120,6 +108,13 @@ func exercise(t *testing.T, db store) {
 	_, err = c.Append(ctx, a)
 	check(err, codes.FailedPrecondition)
 	a.Sequence = 1
+	question := strings.Repeat("я", 4096)
+	for _, text := range []string{question + "!", "a\x00b"} {
+		a.Text = text
+		_, err = c.Append(ctx, a)
+		check(err, codes.InvalidArgument)
+	}
+	a.Text = question
 	for range 2 {
 		_, err = c.Append(ctx, a)
 		check(err, codes.OK)
@@ -131,7 +126,7 @@ func exercise(t *testing.T, db store) {
 	a.Speaker = pb.Speaker_SPEAKER_CALLER
 	_, err = c.Append(ctx, a)
 	check(err, codes.OK)
-	a.Sequence, a.Text, a.Speaker = 1, "вопрос", pb.Speaker_SPEAKER_AGENT
+	a.Sequence, a.Text, a.Speaker = 1, question, pb.Speaker_SPEAKER_AGENT
 	_, err = c.Append(ctx, a)
 	check(err, codes.OK)
 	for range 2 {
@@ -182,5 +177,120 @@ func TestAdmissionLifetime(t *testing.T) {
 	r, err := s.Open(ctx, req)
 	if err != nil || r.ScenarioVersion != "order-v1" {
 		t.Fatal(r, err)
+	}
+}
+
+func TestOpenConfiguration(t *testing.T) {
+	m := &memory{call: record{
+		callID: "call", version: "delivery-v1", expires: time.Now().Add(time.Hour),
+		graph:     []byte(`{"start_node":"ask","nodes":{"ask":{"type":"finish","text":"{{name}}, заказ {{order_id}}"}}}`),
+		variables: map[string]string{"name": "Ира", "order_id": "1452"},
+	}}
+	exerciseConfig(t, m, [16]byte{1})
+}
+
+func exerciseConfig(t *testing.T, db store, id [16]byte) {
+	t.Helper()
+	ctx, c := testVoiceClient(t, db)
+	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer test")
+	req := &pb.OpenRequest{OrganizationId: "shop", Admission: id[:], OwnerId: "owner"}
+	first, err := c.Open(ctx, req)
+	if err != nil || first.ScenarioVersion != "delivery-v1" || first.Variables["name"] != "Ира" {
+		t.Fatal("missing configuration", err)
+	}
+	scenario, err := dialogue.Load(first.ScenarioJson, first.Variables)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := scenario.Start().Text; !strings.Contains(text, "Ира") || !strings.Contains(text, "1452") {
+		t.Fatal("missing call variables")
+	}
+	again, err := c.Open(ctx, req)
+	if err != nil || !proto.Equal(first, again) {
+		t.Fatal("changed admission", err)
+	}
+	req.OwnerId = "another"
+	if r, err := c.Open(ctx, req); r != nil || status.Code(err) != codes.AlreadyExists {
+		t.Fatal("different owner got admission", err)
+	}
+	req.OrganizationId = "other"
+	req.OwnerId = "owner"
+	if r, err := c.Open(ctx, req); r != nil || status.Code(err) != codes.PermissionDenied {
+		t.Fatal("foreign organization got admission", err)
+	}
+}
+
+func testVoiceClient(t *testing.T, db store) (context.Context, pb.VoiceServiceClient) {
+	t.Helper()
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := grpc.NewServer()
+	pb.RegisterVoiceServiceServer(srv, &server{db: db, org: "shop", token: "test"})
+	go srv.Serve(l)
+	t.Cleanup(srv.Stop)
+	conn, err := grpc.NewClient(l.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	c := pb.NewVoiceServiceClient(conn)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	t.Cleanup(cancel)
+	return ctx, c
+}
+
+const finishGraph = `{
+ "start_node":"order","nodes":{
+  "order":{"type":"question","text":"Заказ?","transitions":{"yes":"date","no":"declined","unknown":"order"}},
+  "date":{"type":"question","text":"Завтра?","transitions":{"yes":"agreed","no":"reschedule","unknown":"order"}},
+  "declined":{"type":"finish","text":"Отказ"},
+  "reschedule":{"type":"finish","text":"Перенос"},
+  "agreed":{"type":"finish","text":"Спасибо"}
+ }}`
+
+func TestFinishOutcome(t *testing.T) {
+	m := &memory{call: record{callID: "call", version: "shop-v1", expires: time.Now().Add(time.Hour), graph: []byte(finishGraph)}}
+	ctx, c := testVoiceClient(t, m)
+	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer test")
+	id := [16]byte{1}
+	opened, err := c.Open(ctx, &pb.OpenRequest{OrganizationId: "shop", OwnerId: "owner", Admission: id[:]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := &pb.SessionKey{OrganizationId: "shop", OwnerId: "owner", SessionId: opened.SessionId}
+	for _, tc := range []struct{ outcome, node, intent string }{
+		{"", "declined", "no"}, {"invalid", "", "unknown"}, {"finish", "", "no"}, {"finish", "order", "no"},
+		{"finish", "accepted", "no"}, {"finish", "declined", ""}, {"max_steps", "declined", "unknown"}, {"max_clarifications", "", "yes"},
+	} {
+		_, err := c.Finish(ctx, &pb.FinishRequest{Key: key, Reason: "completed", Intent: tc.intent, DialogueOutcome: tc.outcome, TerminalNode: tc.node})
+		if status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("invalid result %+v: %v", tc, err)
+		}
+	}
+	f := &pb.FinishRequest{Key: key, Reason: "completed", Intent: "no", DialogueOutcome: "finish", TerminalNode: "declined"}
+	for range 2 {
+		if _, err := c.Finish(ctx, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key.OwnerId = "other"
+	if _, err := c.Finish(ctx, f); status.Code(err) != codes.PermissionDenied {
+		t.Fatal("wrong owner", err)
+	}
+	key.OwnerId = "owner"
+	key.OrganizationId = "foreign"
+	if _, err := c.Finish(ctx, f); status.Code(err) != codes.PermissionDenied {
+		t.Fatal("wrong organization", err)
+	}
+	key.OrganizationId = "shop"
+	f.TerminalNode = "reschedule"
+	if _, err := c.Finish(ctx, f); status.Code(err) != codes.AlreadyExists {
+		t.Fatal("conflicting terminal", err)
+	}
+	f.TerminalNode = "declined"
+	if _, err := c.Finish(ctx, f); err != nil {
+		t.Fatal("first outcome was overwritten", err)
 	}
 }

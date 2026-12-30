@@ -33,6 +33,14 @@ python3 local-models/check.py
 
 Скрипт озвучивает тестовое согласие, преобразует WAV с 48 до 16 кГц, отправляет его в Whisper и передаёт распознанную фразу в `POST /simulate`. Шлюз запрашивает классификацию у RusMind. Скрипт проверяет результат yes и синтезирует последнюю реплику в `local-models/.cache/reply.wav`. Обмен WAV-файлами проверяет отдельные реплики. Для разговора с микрофоном через SIP используйте [отдельный стенд Asterisk](dialer/README.md).
 
+Для отдельной текстовой проверки Hybrid на двух вопросах оставьте запущенными RusMind и симулятор. Выполните из корня репозитория
+
+```sh
+python3 -B local-models/check_hybrid.py
+```
+
+[Скрипт](check_hybrid.py) использует [пример заказа](../services/voice-gateway/example.json) в режиме `hybrid`. Первый свободный ответ подтверждает заказ, второй отклоняет дату доставки. Ожидается `node=reschedule`, `intent=no`, `outcome=finish` без ошибки модели. Скрипт работает с текстом и не вызывает API магазина. Если симулятор запущен с другим портом, задайте тот же `VOICE_PORT` для обеих проверок.
+
 Альтернативные команды mise — `mise run models-up`, `mise run voice-local`, `mise run models-check`, `mise run models-down`.
 
 ## Речевой API

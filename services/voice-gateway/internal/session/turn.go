@@ -18,13 +18,14 @@ type inference struct {
 }
 
 // Keep exact answers offline. A model failure leads to clarification.
-func (s Session) predict(ctx context.Context, tasks *sync.WaitGroup, text string) inference {
+func (s Session) predict(ctx context.Context, tasks *sync.WaitGroup, step dialogue.Step, text string) inference {
 	out := make(chan prediction, 1)
 	intent := dialogue.Parse(text)
 	if intent != dialogue.Unknown || s.Classify == nil {
 		out <- prediction{intent: intent}
 		return inference{out, func() {}}
 	}
+	question := step.Question()
 	limit := s.ModelTimeout
 	if limit <= 0 {
 		limit = modelLimit
@@ -32,8 +33,8 @@ func (s Session) predict(ctx context.Context, tasks *sync.WaitGroup, text string
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	tasks.Go(func() {
 		defer cancel()
-		intent, err := s.Classify(ctx, text)
-		if err != nil || ctx.Err() != nil {
+		intent, err := s.Classify(ctx, question, text)
+		if err != nil || ctx.Err() != nil || !question.Allows(intent) {
 			out <- prediction{dialogue.Unknown, true}
 			return
 		}
