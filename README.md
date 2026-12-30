@@ -30,6 +30,7 @@ mise run dev
 - API readiness: http://localhost:8080/health/ready
 - OpenAPI JSON: http://localhost:8080/openapi/openapi.swagger.json
 - Swagger UI: http://localhost:8081
+- [Почта Mailpit](http://127.0.0.1:8025) и [настройки SMTP](services/platform/README.md#системные-письма)
 
 `mise run down` останавливает контейнеры. Данные PostgreSQL сохраняются в Docker volume `postgres-data`. На пустом томе Compose применяет миграции автоматически. Для существующего тома перед запуском [обновите схему и подключение Platform](services/platform/README.md#подключение-приложения).
 

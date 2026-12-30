@@ -7,12 +7,14 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	platformv1 "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
@@ -61,6 +63,14 @@ func run(logger *slog.Logger) error {
 		return errors.New("connect to PostgreSQL: " + err.Error())
 	}
 
+	queue, err := mailQueue(db)
+	if err != nil {
+		return err
+	}
+	if err := queue.Check(connectCtx); err != nil {
+		return err
+	}
+
 	address := ":" + env("PLATFORM_GRPC_PORT", "9000")
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
@@ -82,6 +92,16 @@ func run(logger *slog.Logger) error {
 	healthpb.RegisterHealthServer(grpcServer, healthServer)
 	reflection.Register(grpcServer)
 
+	mailDone := make(chan struct{})
+	go func() {
+		defer close(mailDone)
+		queue.Run(ctx, logger)
+	}()
+	defer func() {
+		stop()
+		<-mailDone
+	}()
+
 	go func() {
 		<-ctx.Done()
 		grpcServer.GracefulStop()
@@ -99,4 +119,26 @@ func env(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func mailQueue(db *pgxpool.Pool) (*mail.Queue, error) {
+	interval, err := time.ParseDuration(env("MAIL_RESEND_INTERVAL", "1m"))
+	if err != nil || interval < time.Microsecond {
+		return nil, errors.New("invalid MAIL_RESEND_INTERVAL")
+	}
+	startTLS, err := strconv.ParseBool(env("SMTP_STARTTLS", "true"))
+	if err != nil {
+		return nil, errors.New("invalid SMTP_STARTTLS")
+	}
+	sender := mail.SMTP{
+		Address:  env("SMTP_ADDR", "localhost:1025"),
+		From:     env("SMTP_FROM", "noreply@example.invalid"),
+		StartTLS: startTLS,
+		Username: os.Getenv("SMTP_USERNAME"),
+		Password: os.Getenv("SMTP_PASSWORD"),
+	}
+	if err := sender.Validate(); err != nil {
+		return nil, err
+	}
+	return mail.New(db, sender, interval), nil
 }
