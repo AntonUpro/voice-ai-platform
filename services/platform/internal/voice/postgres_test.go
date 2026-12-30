@@ -29,7 +29,10 @@ func TestPostgresVoice(t *testing.T) {
 	}
 	defer db.Close()
 	testIdentityMigration(t, db)
-	exercise(t, postgres{db})
+	app := applicationPool(t, db)
+	defer app.Close()
+	t.Run("isolation", func(t *testing.T) { testIsolation(t, db, app) })
+	exercise(t, postgres{app})
 	var id [16]byte
 	if err := db.QueryRow(ctx, `SELECT admission FROM voice_calls WHERE organization_id=$1 AND scenario_version='delivery-v1'`, shopID).Scan(&id); err != nil {
 		t.Fatal(err)
@@ -56,8 +59,8 @@ func TestPostgresVoice(t *testing.T) {
 	if _, err := db.Exec(ctx, `INSERT INTO voice_scenario_versions VALUES ('22222222-2222-4222-8222-222222222222','delivery-v1','{"start_node":"foreign"}')`); err != nil {
 		t.Fatal(err)
 	}
-	exerciseConfig(t, postgres{db}, id)
-	t.Run("history", func(t *testing.T) { exerciseHistory(t, db) })
+	exerciseConfig(t, postgres{app}, id)
+	t.Run("history", func(t *testing.T) { exerciseHistory(t, db, app) })
 	var n int
 	if err = db.QueryRow(ctx, `SELECT count(*) FROM voice_turns JOIN voice_calls USING (organization_id,session_id)
  WHERE organization_id=$1 AND intent='yes' AND finished_at IS NOT NULL`, shopID).Scan(&n); err != nil || n != 2 {
@@ -65,8 +68,8 @@ func TestPostgresVoice(t *testing.T) {
 	}
 }
 
-func exerciseHistory(t *testing.T, db *pgxpool.Pool) {
-	ctx, c := testVoiceClient(t, postgres{db})
+func exerciseHistory(t *testing.T, db, app *pgxpool.Pool) {
+	ctx, c := testVoiceClient(t, postgres{app})
 	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer test")
 	var legacy int
 	if err := db.QueryRow(ctx, `SELECT count(*) FROM voice_calls

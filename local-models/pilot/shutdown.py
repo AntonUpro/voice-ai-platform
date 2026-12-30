@@ -14,8 +14,10 @@ def compose(*args):
 
 
 def sql(query):
-    return compose("exec", "-T", "db", "psql", "-U", "postgres", "-Atq",
-                   "-v", "ON_ERROR_STOP=1", "-c", query)
+    return compose("exec", "-T", "db", "psql", "-U", "voice_app", "-d", "postgres",
+                   "-Atq", "-v", "ON_ERROR_STOP=1", "-1",
+                   "-c", "SET LOCAL app.organization_id = '11111111-1111-4111-8111-111111111111'",
+                   "-c", query)
 
 
 def main():

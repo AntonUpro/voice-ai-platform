@@ -6,13 +6,12 @@ services:
   db:
     image: postgres:18-alpine
     environment:
+      VOICE_APP_PASSWORD: ${PILOT_APP_PASSWORD:?Set PILOT_APP_PASSWORD}
       POSTGRES_PASSWORD: ${PILOT_DB_PASSWORD:?Set PILOT_DB_PASSWORD}
     tmpfs: [/var/lib/postgresql]
     volumes:
-      - ../../migrations/001_voice.sql:/docker-entrypoint-initdb.d/001_voice.sql:ro
-      - ../../migrations/002_voice_scenarios.sql:/docker-entrypoint-initdb.d/002_voice_scenarios.sql:ro
-      - ../../migrations/003_voice_outcomes.sql:/docker-entrypoint-initdb.d/003_voice_outcomes.sql:ro
-      - ../../migrations/004_identity.sql:/docker-entrypoint-initdb.d/004_identity.sql:ro
+      - ../../migrations:/migrations:ro
+      - ../../services/platform/init-local.sql:/docker-entrypoint-initdb.d/001_platform.sql:ro
       - ../../services/platform/testdata/identity.sql:/docker-entrypoint-initdb.d/005_test_identity.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
@@ -28,7 +27,7 @@ services:
       db: {condition: service_healthy}
     environment:
       <<: *auth
-      DATABASE_URL: postgres://postgres:${PILOT_DB_PASSWORD}@db:5432/postgres?sslmode=disable
+      DATABASE_URL: postgres://voice_app:${PILOT_APP_PASSWORD}@db:5432/postgres?sslmode=disable
   pilot-speech:
     image: voice-ai-models-speech
     pull_policy: never

@@ -12,6 +12,7 @@ import (
 
 	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	platformv1 "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
@@ -44,7 +45,7 @@ func main() {
 }
 
 func run(logger *slog.Logger) error {
-	databaseURL := env("DATABASE_URL", "postgres://voice_ai:voice_ai_dev@localhost:5432/voice_ai?sslmode=disable")
+	databaseURL := env("DATABASE_URL", "postgres://voice_app:voice_app_dev@localhost:5432/voice_ai?sslmode=disable")
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -56,7 +57,7 @@ func run(logger *slog.Logger) error {
 
 	connectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	if err := db.Ping(connectCtx); err != nil {
+	if err := dbscope.Check(connectCtx, db); err != nil {
 		return errors.New("connect to PostgreSQL: " + err.Error())
 	}
 

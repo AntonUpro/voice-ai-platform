@@ -31,7 +31,7 @@ mise run dev
 - OpenAPI JSON: http://localhost:8080/openapi/openapi.swagger.json
 - Swagger UI: http://localhost:8081
 
-`mise run down` останавливает контейнеры. Данные PostgreSQL сохраняются в Docker volume `postgres-data`.
+`mise run down` останавливает контейнеры. Данные PostgreSQL сохраняются в Docker volume `postgres-data`. На пустом томе Compose применяет миграции автоматически. Для существующего тома перед запуском [обновите схему и подключение Platform](services/platform/README.md#подключение-приложения).
 
 ## Структура
 
@@ -65,4 +65,4 @@ REST-маршруты задаются `google.api.http`-аннотациями 
 
 Go-команды используют `vendor/`. После изменения Go-зависимостей запустите `mise run vendor` и добавьте обновлённый каталог в коммит. После изменения frontend-зависимостей обновите lockfile и `node_modules` командой `mise run install`.
 
-Buf-конфигурация закрепляет версии генераторов. OpenAPI 2.0 генерируется из тех же protobuf-контрактов и отображается Swagger UI. Для записи голосовых сессий в PostgreSQL примените [миграцию и настройки platform](services/platform/README.md).
+Buf-конфигурация закрепляет версии генераторов. OpenAPI 2.0 генерируется из тех же protobuf-контрактов и отображается Swagger UI. Для записи голосовых сессий в PostgreSQL проверьте [настройки Platform](services/platform/README.md).

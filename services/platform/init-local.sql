@@ -1,0 +1,9 @@
+-- First start of disposable Compose environments only.
+\i /migrations/001_voice.sql
+\i /migrations/002_voice_scenarios.sql
+\i /migrations/003_voice_outcomes.sql
+\i /migrations/004_identity.sql
+\i /migrations/005_isolation.sql
+\i /migrations/006_mail.sql
+\getenv app_password VOICE_APP_PASSWORD
+ALTER ROLE voice_app PASSWORD :'app_password';

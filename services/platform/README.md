@@ -4,16 +4,26 @@
 
 ## Подготовка
 
-На новой базе PostgreSQL 16 или новее выполните миграции по порядку из корня проекта до включения голосовых RPC. В `DATABASE_URL` укажите адрес PostgreSQL, доступный процессу `psql`.
+На новой базе PostgreSQL 16 или новее выполните миграции по порядку из корня проекта до включения голосовых RPC. В `MIGRATION_DATABASE_URL` укажите подключение владельца таблиц. Для 005 нужны права создания роли или заранее созданная администратором роль `voice_app` с правом входа без привилегий и членства в других ролях. Роль общая для кластера.
 
 ```sh
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/001_voice.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/002_voice_scenarios.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/003_voice_outcomes.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/004_identity.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/001_voice.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/002_voice_scenarios.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/003_voice_outcomes.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/004_identity.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/005_isolation.sql
+psql "$MIGRATION_DATABASE_URL" -c '\password voice_app'
 ```
 
-[Первая миграция](../../migrations/001_voice.sql) создаёт таблицы `voice_calls` и `voice_turns`. [Вторая](../../migrations/002_voice_scenarios.sql) добавляет неизменяемые версии сценариев и параметры звонка. [Третья](../../migrations/003_voice_outcomes.sql) добавляет исход диалога и конечный узел. [Четвёртая](../../migrations/004_identity.sql) создаёт пользователей, организации и членства и переводит ключи организаций на UUID. На пустой базе она не создаёт учётных записей. Platform не меняет схему при старте.
+[Первая миграция](../../migrations/001_voice.sql) создаёт таблицы `voice_calls` и `voice_turns`. [Вторая](../../migrations/002_voice_scenarios.sql) добавляет неизменяемые версии сценариев и параметры звонка. [Третья](../../migrations/003_voice_outcomes.sql) добавляет исход диалога и конечный узел. [Четвёртая](../../migrations/004_identity.sql) создаёт пользователей, организации и членства и переводит ключи организаций на UUID. На пустой базе она не создаёт учётных записей. [Пятая](../../migrations/005_isolation.sql) включает RLS и выдаёт права роли приложения. При первом создании роли администратор задаёт пароль через `\password`. Для существующей роли согласуйте смену пароля со всеми её потребителями.
+
+### Подключение приложения
+
+В `DATABASE_URL` процесса Platform укажите подключение от `voice_app` с отдельным паролем. При запуске Platform проверяет роль и действие RLS на всех шести таблицах. Platform не меняет схему при старте.
+
+На пустом томе оба Compose-стенда выполняют [инициализацию](init-local.sql) от имени владельца БД. В корневом Compose пароль приложения задаёт `VOICE_APP_PASSWORD`, а пароль владельца — `POSTGRES_PASSWORD`. Используйте для пароля приложения символы, безопасные в URL, например hex. Параметр `DATABASE_URL` переопределяет автоматически собранный адрес. Удалите старое значение с владельцем БД из локального `.env`. Для существующего тома миграции и смену пароля выполняйте вручную.
+
+После авторизации вызова VoiceService [dbscope.Organization](internal/dbscope/scope.go) задаёт `app.organization_id` до конца транзакции. Фоновая операция передаёт UUID из доверенного задания и выполняет все запросы через полученную транзакцию. Без контекста строки скрыты. До выбора организации [identity.Self](internal/identity/self.go) получает проверенный UUID пользователя и в отдельной транзакции чтения задаёт `app.user_id` для профиля и собственных членств. Хеш пароля роли недоступен. Эти параметры устанавливает сама Platform, поэтому доступ к её подключению допускается только для доверенного кода.
 
 ### Обновление действующего стенда
 
@@ -32,7 +42,7 @@ SELECT (SELECT count(*) FROM voice_calls) AS calls,
 5. Примените 004 в том же соединении, в котором загрузили CSV. Подставьте путь к своему файлу.
 
 ```sh
-psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TEMP TABLE identity_owners (legacy_id text, organization_id uuid, owner_email text, owner_name text);
 \copy identity_owners FROM '/secure/owners.csv' WITH (FORMAT csv)
 \i migrations/004_identity.sql
@@ -49,7 +59,8 @@ FROM organizations o JOIN memberships m ON m.organization_id = o.id
 JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' ORDER BY o.name;
 ```
 
-7. Обновите инициатора звонков, Platform и dialer. Укажите соответствующий UUID в обоих процессах, запустите Platform, затем dialer и возобновите выдачу допусков. При необходимости возврата к текстовым ключам восстановите резервную копию и прежнюю конфигурацию до возобновления записи.
+7. На базе после 004 остановите Platform, примените только 005 и настройте подключение приложения по разделу выше. Для существующего тома без таблиц выполните весь блок подготовки. Проверьте через `psql "$DATABASE_URL"` на хосте с доступом к БД, что `SELECT current_user, row_security_active('voice_calls'), count(*) FROM voice_calls;` возвращает `voice_app`, `t` и ноль.
+8. Обновите инициатора звонков, Platform и dialer. Укажите соответствующий UUID в обоих процессах, запустите Platform, затем dialer и возобновите выдачу допусков. При необходимости возврата к текстовым ключам восстановите резервную копию и прежнюю конфигурацию до возобновления записи.
 
 ### Настройка сервисов
 
@@ -68,9 +79,12 @@ JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' ORDER BY o.name;
 Доверенный инициатор до подключения создаёт строку звонка и передаёт возвращённый UUID стороне AudioSocket по защищённому каналу. Пример для отдельной тестовой базы с тестовой организацией `shop` и новым идентификатором звонка
 
 ```sql
+BEGIN;
+SET LOCAL app.organization_id = '11111111-1111-4111-8111-111111111111';
 INSERT INTO voice_calls (organization_id, call_id, scenario_version, admission, expires_at)
 VALUES ('11111111-1111-4111-8111-111111111111', gen_random_uuid()::text, 'order-v1', gen_random_uuid(), now() + interval '2 minutes')
 RETURNING call_id, admission;
+COMMIT;
 ```
 
 Не используйте постоянный UUID локального dialplan. Внешнее создание звонков и доставка допуска провайдеру пока не реализованы.
@@ -83,11 +97,11 @@ RETURNING call_id, admission;
 
 Инициатор сначала добавляет граф в `voice_scenario_versions` с ключом организации и версии. Для изменения графа создайте новую версию. При создании звонка укажите `scenario_version` и объект `scenario_variables` со строковыми значениями. Поле `graph_version` вычисляет PostgreSQL. Связь между организациями запрещена составным внешним ключом. После вставки менять организацию, версию или переменные звонка нельзя даже до первого Open.
 
-На новой тестовой базе после 004 один раз создайте [организацию и владельца](testdata/identity.sql). Для обоих сервисов задайте `VOICE_ORGANIZATION_ID=11111111-1111-4111-8111-111111111111`. Для повторной выдачи [допусков](testdata/admissions.sql) запускайте только вторую команду.
+На новой тестовой базе после 005 от роли миграций один раз создайте [организацию и владельца](testdata/identity.sql). Для обоих сервисов задайте `VOICE_ORGANIZATION_ID=11111111-1111-4111-8111-111111111111`. Для повторной выдачи [допусков](testdata/admissions.sql) запускайте только вторую команду.
 
 ```sh
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f services/platform/testdata/identity.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f services/platform/testdata/admissions.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f services/platform/testdata/identity.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f services/platform/testdata/admissions.sql
 ```
 
 Вторая команда создаёт два новых допуска на 10 минут. У `order-v1` первый вопрос — «Подтверждаете заказ?». У `delivery-v1` — «Ира, вам удобно получить заказ 1452 завтра?». Для каждого подключения передавайте соответствующий UUID в первом пакете AudioSocket. Повторный запрос Open с тем же владельцем допустим до окончания срока, отзыва допуска или завершения сессии.
@@ -117,15 +131,18 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f services/platform/testdata/admissions
 Запрос для поиска кандидатов на сверку с учётом лимита 90 секунд на звонок и запаса на завершение
 
 ```sql
+BEGIN;
+SET LOCAL app.organization_id = '11111111-1111-4111-8111-111111111111';
 SELECT organization_id, call_id, session_id, opened_at
 FROM voice_calls
 WHERE opened_at < now() - interval '2 minutes' AND finished_at IS NULL
 ORDER BY opened_at;
+COMMIT;
 ```
 
 ## Проверки
 
-`go test ./...` запускает локальные gRPC-тесты без Docker. Для проверки самой миграции и одновременного открытия звонка укажите в `VOICE_TEST_DATABASE_URL` адрес **новой пустой тестовой базы**. Проверка оставляет таблицы и синтетические записи в этой базе.
+`go test ./...` запускает локальные gRPC-тесты без Docker. Для проверки самой миграции и одновременного открытия звонка укажите в `VOICE_TEST_DATABASE_URL` адрес **новой пустой тестовой базы**. Используйте отдельный тестовый кластер и подключение администратора с правами создания ролей и `SET ROLE voice_app`. Проверка оставляет роль в кластере, таблицы и синтетические записи в базе. Тест выполняет RPC под `voice_app`, проверяет изоляцию двух организаций, доступ к профилю и членствам, а также повторное использование одного соединения после фиксации и отката.
 
 ```sh
 go test -race -count=1 -run '^TestPostgresVoice$' -v ./services/platform/internal/voice

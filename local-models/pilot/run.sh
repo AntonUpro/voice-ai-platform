@@ -4,7 +4,8 @@ cd "$(dirname "$0")"
 case "${1:-}" in 1|5|100) count=$1 ;; *) echo 'Usage: run.sh 1|5|100' >&2; exit 2 ;; esac
 batch=$(python3 -c 'import uuid; print(uuid.uuid4())')
 sql() {
-    ./compose.sh exec -T db psql -U postgres -Atq -v ON_ERROR_STOP=1 -c "$1"
+    ./compose.sh exec -T db psql -U voice_app -d postgres -Atq -v ON_ERROR_STOP=1 \
+        -1 -c "SET LOCAL app.organization_id = '11111111-1111-4111-8111-111111111111'" -c "$1"
 }
 ids=$(sql "INSERT INTO voice_calls (organization_id,call_id,scenario_version,admission,expires_at)
 SELECT '11111111-1111-4111-8111-111111111111','$batch-'||n,'order-v1',gen_random_uuid(),now()+interval '20 minutes'

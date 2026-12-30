@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc/codes"
@@ -13,7 +14,7 @@ import (
 type postgres struct{ db *pgxpool.Pool }
 
 func (p postgres) update(ctx context.Context, k lookup, change func(*record) error) error {
-	err := pgx.BeginFunc(ctx, p.db, func(tx pgx.Tx) error {
+	err := dbscope.Organization(ctx, p.db, k.org, func(tx pgx.Tx) error {
 		const query = `
             SELECT call_id, scenario_version, expires_at, revoked,
                    coalesce(session_id,''), coalesce(owner_id,''), coalesce(pinned_version,''),
