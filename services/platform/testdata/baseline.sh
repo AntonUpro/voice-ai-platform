@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Run from the repository root with PostgreSQL binaries on PATH.
+set -euo pipefail
+tmp=$(mktemp -d /tmp/platform-bench.XXXXXXXX)
+cleanup() {
+    if [[ -f "$tmp/db/postmaster.pid" ]]; then
+        pg_ctl -D "$tmp/db" -m fast -w stop
+    fi
+    rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+initdb -D "$tmp/db" -U postgres -A trust --no-locale -E UTF8 > /dev/null
+pg_ctl -D "$tmp/db" -l "$tmp/log" -o "-k $tmp -h ''" -w start || { cat "$tmp/log"; exit 1; }
+admin="postgresql://postgres@/postgres?host=$tmp"
+app="postgresql://voice_app@/postgres?host=$tmp"
+postgres --version
+go version
+VOICE_TEST_DATABASE_URL="$admin" go test -race -count=1 -run '^TestPostgresVoice$' ./services/platform/internal/voice
+psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/006_mail.sql
+MAIL_TEST_MAILPIT=0 MAIL_TEST_DATABASE_URL="$app" go test -race -count=1 -run '^TestPostgresMail$' ./services/platform/internal/mail
+
+for run in 1 2 3; do
+    name="baseline$run"
+    psql -Xq "$admin" -v ON_ERROR_STOP=1 -c "CREATE DATABASE $name"
+    for file in migrations/*.sql services/platform/testdata/identity.sql; do
+        psql -Xq "postgresql://postgres@/$name?host=$tmp" -v ON_ERROR_STOP=1 -f "$file"
+    done
+    PLATFORM_BENCH_DATABASE_URL="postgresql://voice_app@/$name?host=$tmp" \
+        go test -run '^$' -bench '^BenchmarkPostgres$' -benchtime=2000x -cpu=4 -benchmem ./services/platform
+done
+go test -run '^$' -bench '^BenchmarkAppendMemory$' -count=3 -cpu=4 -benchmem ./services/platform/internal/voice

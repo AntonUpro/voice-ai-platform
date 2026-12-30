@@ -1,0 +1,150 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"os"
+	"runtime"
+	"slices"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
+	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/repository/postgres"
+	mail "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/application"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/domain"
+	maildb "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/repository/postgres"
+	voice "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/application"
+	voicepg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/repository/postgres"
+	voicegrpc "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/transport/grpc"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/grpc/metadata"
+)
+
+type queryCounter struct{ atomic.Uint64 }
+
+func (q *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	q.Add(1)
+	return ctx
+}
+
+func (*queryCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+type operation func() error
+
+// Run against disposable fixtures only. Each worker owns a separate voice session.
+func BenchmarkPostgres(b *testing.B) {
+	url := os.Getenv("PLATFORM_BENCH_DATABASE_URL")
+	if url == "" {
+		b.Skip("use services/platform/testdata/baseline.sh")
+	}
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		b.Fatal(err)
+	}
+	var queries queryCounter
+	cfg.ConnConfig.Tracer = &queries
+	cfg.MaxConns = int32(runtime.GOMAXPROCS(0))
+	ctx := metadata.NewIncomingContext(b.Context(), metadata.Pairs("authorization", "Bearer test"))
+	db, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer db.Close()
+	if err := dbscope.Check(ctx, db); err != nil {
+		b.Fatal(err)
+	}
+
+	b.Run("Self", func(b *testing.B) {
+		profiles := postgres.NewProfileRepository(db)
+		measure(b, &queries, func() operation {
+			return func() error {
+				p, err := identity.Self(ctx, profiles, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+				if err == nil && (p.Name != "Pilot" || len(p.Memberships) != 1) {
+					return errors.New("unexpected profile")
+				}
+				return err
+			}
+		})
+	})
+	b.Run("Append", func(b *testing.B) {
+		const org = "11111111-1111-4111-8111-111111111111"
+		server := voicegrpc.New(voice.New(voicepg.New(db), org, "test"))
+		measure(b, &queries, func() operation {
+			id := rand.Text()
+			err := dbscope.Organization(ctx, db, org, func(tx pgx.Tx) error {
+				_, err := tx.Exec(ctx, `INSERT INTO voice_calls
+ (organization_id,call_id,admission,expires_at,scenario_version,session_id,owner_id,pinned_version,opened_at)
+ VALUES ($1,$2,gen_random_uuid(),now()+interval '1 hour','order-v1',$2,'owner','order-v1',now())`, org, id)
+				return err
+			})
+			if err != nil {
+				b.Fatal(err)
+			}
+			req := &pb.AppendRequest{Key: &pb.SessionKey{OrganizationId: org, SessionId: id, OwnerId: "owner"},
+				Speaker: pb.Speaker_SPEAKER_CALLER, Text: "да"}
+			return func() error {
+				req.Sequence++
+				_, err := server.Append(ctx, req)
+				return err
+			}
+		})
+	})
+	b.Run("Enqueue", func(b *testing.B) {
+		q := mail.New(nil, nil, time.Minute, time.Now)
+		measure(b, &queries, func() operation {
+			prefix := rand.Text()
+			var n int
+			return func() error {
+				n++
+				msg := domain.Message{To: fmt.Sprintf("%s-%d@example.invalid", prefix, n), Subject: "Test", Body: "Test"}
+				return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+					return q.Enqueue(ctx, maildb.InTx(tx), domain.VerifyEmail, msg)
+				})
+			}
+		})
+	})
+}
+
+func measure(b *testing.B, queries *queryCounter, setup func() operation) {
+	ops := make([]operation, runtime.GOMAXPROCS(0))
+	for i := range ops {
+		ops[i] = setup()
+		if err := ops[i](); err != nil {
+			b.Fatal(err)
+		}
+	}
+	samples := make([]time.Duration, b.N)
+	var worker, index atomic.Int64
+	queries.Store(0)
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		op := ops[worker.Add(1)-1]
+		for pb.Next() {
+			start := time.Now()
+			err := op()
+			elapsed := time.Since(start)
+			if err != nil {
+				b.Error(err)
+				return
+			}
+			samples[index.Add(1)-1] = elapsed
+		}
+	})
+	b.StopTimer()
+	if b.Failed() {
+		return
+	}
+	slices.Sort(samples)
+	for _, p := range []int{50, 95, 99} {
+		b.ReportMetric(float64(samples[(p*b.N-1)/100])/1e3, fmt.Sprintf("p%d-us", p))
+	}
+	b.ReportMetric(float64(queries.Load())/float64(b.N), "sql/op")
+	b.ReportMetric(float64(b.N)/b.Elapsed().Seconds(), "ops/s")
+}

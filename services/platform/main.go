@@ -14,8 +14,12 @@ import (
 	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	platformv1 "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
-	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail"
-	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice"
+	mail "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/application"
+	maildb "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/repository/postgres"
+	mailsmtp "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/smtp"
+	voice "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/application"
+	voicepg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/repository/postgres"
+	voicegrpc "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/transport/grpc"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
@@ -63,11 +67,12 @@ func run(logger *slog.Logger) error {
 		return errors.New("connect to PostgreSQL: " + err.Error())
 	}
 
-	queue, err := mailQueue(db)
+	outbox := maildb.New(db)
+	queue, err := mailQueue(outbox)
 	if err != nil {
 		return err
 	}
-	if err := queue.Check(connectCtx); err != nil {
+	if err := outbox.Check(connectCtx); err != nil {
 		return err
 	}
 
@@ -84,7 +89,7 @@ func run(logger *slog.Logger) error {
 		if !organization.ValidID(org) || token == "" {
 			return errors.New("voice RPC requires a canonical UUID in VOICE_ORGANIZATION_ID and VOICE_SERVICE_TOKEN")
 		}
-		platformv1.RegisterVoiceServiceServer(grpcServer, voice.New(db, org, token))
+		platformv1.RegisterVoiceServiceServer(grpcServer, voicegrpc.New(voice.New(voicepg.New(db), org, token)))
 	}
 	healthServer := health.NewServer()
 	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
@@ -121,7 +126,7 @@ func env(key, fallback string) string {
 	return fallback
 }
 
-func mailQueue(db *pgxpool.Pool) (*mail.Queue, error) {
+func mailQueue(outbox *maildb.Outbox) (*mail.Queue, error) {
 	interval, err := time.ParseDuration(env("MAIL_RESEND_INTERVAL", "1m"))
 	if err != nil || interval < time.Microsecond {
 		return nil, errors.New("invalid MAIL_RESEND_INTERVAL")
@@ -130,7 +135,7 @@ func mailQueue(db *pgxpool.Pool) (*mail.Queue, error) {
 	if err != nil {
 		return nil, errors.New("invalid SMTP_STARTTLS")
 	}
-	sender := mail.SMTP{
+	sender := mailsmtp.Sender{
 		Address:  env("SMTP_ADDR", "localhost:1025"),
 		From:     env("SMTP_FROM", "noreply@example.invalid"),
 		StartTLS: startTLS,
@@ -140,5 +145,5 @@ func mailQueue(db *pgxpool.Pool) (*mail.Queue, error) {
 	if err := sender.Validate(); err != nil {
 		return nil, err
 	}
-	return mail.New(db, sender, interval), nil
+	return mail.New(outbox, sender, interval, time.Now), nil
 }

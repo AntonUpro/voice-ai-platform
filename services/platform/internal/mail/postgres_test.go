@@ -1,4 +1,4 @@
-package mail
+package mail_test
 
 import (
 	"bytes"
@@ -14,6 +14,10 @@ import (
 	"testing"
 	"time"
 
+	mail "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/application"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/domain"
+	maildb "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/repository/postgres"
+	mailsmtp "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/smtp"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -40,28 +44,31 @@ func TestPostgresMail(t *testing.T) {
 		t.Fatal("use voice_app", err)
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	msg := Message{rand.Text() + "@example.invalid", "Проверка очереди", "synthetic-token"}
-	q := New(db, nil, time.Minute)
-	if err := q.Check(ctx); err != nil {
+	msg := domain.Message{To: rand.Text() + "@example.invalid", Subject: "Проверка очереди", Body: "synthetic-token"}
+	var sender mail.Sender
+	interval := time.Minute
+	queue := func() *mail.Queue { return mail.New(maildb.New(db), sender, interval, func() time.Time { return now }) }
+
+	if err := maildb.New(db).Check(ctx); err != nil {
 		t.Fatal(err)
 	}
-	q.now = func() time.Time { return now }
-	enqueue := func(m Message, action Action, want error) {
+
+	enqueue := func(m domain.Message, action domain.Action, want error) {
 		t.Helper()
-		err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error { return q.Enqueue(ctx, tx, action, m) })
+		err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error { return queue().Enqueue(ctx, maildb.InTx(tx), action, m) })
 		if !errors.Is(err, want) {
 			t.Fatalf("enqueue: got %v want %v", err, want)
 		}
 	}
 	process := func(want bool) {
 		t.Helper()
-		if got, err := q.process(ctx); err != nil || got != want {
+		if got, err := queue().Process(ctx); err != nil || got != want {
 			t.Fatalf("process: got %t want %t: %v", got, want, err)
 		}
 	}
 	rollback := errors.New("rollback")
 	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
-		if err := q.Enqueue(ctx, tx, VerifyEmail, msg); err != nil {
+		if err := queue().Enqueue(ctx, maildb.InTx(tx), domain.VerifyEmail, msg); err != nil {
 			return err
 		}
 		process(false)
@@ -71,23 +78,38 @@ func TestPostgresMail(t *testing.T) {
 		t.Fatal(err)
 	}
 	process(false)
-	enqueue(msg, VerifyEmail, nil)
+	// Two callers race for the same recipient/action after rollback.
+	results := make(chan error, 2)
+	for range 2 {
+		go func() {
+			results <- pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+				return queue().Enqueue(ctx, maildb.InTx(tx), domain.VerifyEmail, msg)
+			})
+		}()
+	}
+	first, second := <-results, <-results
+	if first != nil {
+		first, second = second, first
+	}
+	if first != nil || !errors.Is(second, domain.ErrRateLimited) {
+		t.Fatalf("concurrent enqueue: %v, %v", first, second)
+	}
 	var visible bool
 	if err := db.QueryRow(ctx, "SELECT EXISTS (SELECT FROM mail_outbox)").Scan(&visible); err != nil || visible {
 		t.Fatal("outbox exposed", err)
 	}
 	db.Close()
 	db = connect()
-	q = New(db, sendFunc(func(context.Context, Message) error { return errUnavailable }), time.Minute)
-	q.now = func() time.Time { return now }
+	sender = sendFunc(func(context.Context, domain.Message) error { return errors.New("temporary") })
+
 	process(true)
 	process(false)
 	now = now.Add(time.Second)
 	started := make(chan struct{})
 	release := make(chan struct{})
-	q.sender = sendFunc(func(ctx context.Context, m Message) error {
+	sender = sendFunc(func(ctx context.Context, m domain.Message) error {
 		if m != msg {
-			return errRejected
+			return domain.ErrRejected
 		}
 		close(started)
 		select {
@@ -98,7 +120,7 @@ func TestPostgresMail(t *testing.T) {
 		}
 	})
 	done := make(chan error, 1)
-	go func() { _, err := q.process(ctx); done <- err }()
+	go func() { _, err := queue().Process(ctx); done <- err }()
 	select {
 	case <-started:
 	case err := <-done:
@@ -108,53 +130,60 @@ func TestPostgresMail(t *testing.T) {
 	}
 	process(false)
 	// An unrelated request can commit while the first SMTP response is blocked.
-	enqueue(msg, OwnershipTransfer, nil)
+	other := msg
+	other.To = "parallel-" + msg.To
+	enqueue(other, domain.OwnershipTransfer, nil)
+	var delivered domain.Message
+	sender = sendFunc(func(_ context.Context, m domain.Message) error { delivered = m; return nil })
+	process(true)
+	if delivered != other {
+		t.Fatal("second worker did not deliver the other message")
+	}
 	close(release)
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	q.sender = sendFunc(func(context.Context, Message) error { return nil })
-	process(true)
+
 	process(false)
 
 	now = now.Add(59*time.Second - time.Microsecond)
 	alias := msg
 	alias.To = strings.ToUpper(msg.To)
-	enqueue(alias, VerifyEmail, ErrRateLimited)
-	enqueue(msg, ResetPassword, nil)
-	enqueue(Message{"other-" + msg.To, msg.Subject, msg.Body}, VerifyEmail, nil)
+	enqueue(alias, domain.VerifyEmail, domain.ErrRateLimited)
+	enqueue(msg, domain.ResetPassword, nil)
+	enqueue(domain.Message{To: "other-" + msg.To, Subject: msg.Subject, Body: msg.Body}, domain.VerifyEmail, nil)
 	now = now.Add(time.Microsecond)
-	enqueue(msg, VerifyEmail, nil)
-	q.sender = sendFunc(func(context.Context, Message) error { return errRejected })
+	enqueue(msg, domain.VerifyEmail, nil)
+	sender = sendFunc(func(context.Context, domain.Message) error { return domain.ErrRejected })
 	for range 3 {
 		process(true)
 	}
 	process(false)
-	q.interval = 2 * time.Second
+	interval = 2 * time.Second
 	now = now.Add(2 * time.Second)
-	enqueue(msg, VerifyEmail, nil)
+	enqueue(msg, domain.VerifyEmail, nil)
 
 	workerCtx, stop := context.WithCancel(ctx)
 	defer stop()
 	var logs bytes.Buffer
-	q.sender = sendFunc(func(ctx context.Context, m Message) error {
+	sender = sendFunc(func(ctx context.Context, m domain.Message) error {
 		stop()
 		<-ctx.Done()
 		return errors.New(m.Body)
 	})
-	q.Run(workerCtx, slog.New(slog.NewTextHandler(&logs, nil)))
+	queue().Run(workerCtx, slog.New(slog.NewTextHandler(&logs, nil)))
 	if ctx.Err() != nil || strings.Contains(logs.String(), msg.Body) {
 		t.Fatal("worker shutdown or logging")
 	}
-	q.sender = sendFunc(func(context.Context, Message) error { return nil })
+	sender = sendFunc(func(context.Context, domain.Message) error { return nil })
 	process(true)
 	process(false)
 	if os.Getenv("MAIL_TEST_MAILPIT") == "1" {
-		checkMailpit(t, ctx, q, msg)
+		checkMailpit(t, ctx, db, msg)
 	}
 }
 
-func checkMailpit(t *testing.T, ctx context.Context, q *Queue, msg Message) {
+func checkMailpit(t *testing.T, ctx context.Context, db *pgxpool.Pool, msg domain.Message) {
 	t.Helper()
 	port := func(key, def string) string {
 		if v := os.Getenv(key); v != "" {
@@ -163,11 +192,12 @@ func checkMailpit(t *testing.T, ctx context.Context, q *Queue, msg Message) {
 		return def
 	}
 	msg.Subject = "Проверка Mailpit " + rand.Text()
-	q.sender = SMTP{Address: "127.0.0.1:" + port("MAILPIT_SMTP_PORT", "1025"), From: "platform@example.invalid"}
-	if err := pgx.BeginFunc(ctx, q.db, func(tx pgx.Tx) error { return q.Enqueue(ctx, tx, Invitation, msg) }); err != nil {
+	sender := mailsmtp.Sender{Address: "127.0.0.1:" + port("MAILPIT_SMTP_PORT", "1025"), From: "platform@example.invalid"}
+	q := mail.New(maildb.New(db), sender, time.Minute, time.Now)
+	if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error { return q.Enqueue(ctx, maildb.InTx(tx), domain.Invitation, msg) }); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := q.process(ctx); err != nil || !ok {
+	if ok, err := q.Process(ctx); err != nil || !ok {
 		t.Fatal("delivery", err)
 	}
 	endpoint := fmt.Sprintf("http://127.0.0.1:%s/api/v1/messages", port("MAILPIT_HTTP_PORT", "8025"))
@@ -193,3 +223,7 @@ func checkMailpit(t *testing.T, ctx context.Context, q *Queue, msg Message) {
 	}
 	t.Fatal("message missing in Mailpit")
 }
+
+type sendFunc func(context.Context, domain.Message) error
+
+func (f sendFunc) Send(ctx context.Context, m domain.Message) error { return f(ctx, m) }

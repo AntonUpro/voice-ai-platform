@@ -36,6 +36,8 @@ mise run dev
 
 ## Структура
 
+[Как добавить модуль Platform](docs/platform-modules.md) — пример операции, границы слоёв и проверка импортов.
+
 ```text
 api/openapi/             Сгенерированная OpenAPI-спецификация
 proto/platform/v1/       Protobuf-источник контрактов
@@ -61,7 +63,8 @@ REST-маршруты задаются `google.api.http`-аннотациями 
 | `mise run proto-lint` | Проверить protobuf-контракты |
 | `mise run proto-breaking` | Проверить совместимость с веткой `main` |
 | `mise run format` | Отформатировать Go и frontend-код |
-| `mise run lint` | Запустить `go vet` и проверку типов frontend |
+| `mise run architecture` | Проверить зависимости Go-пакетов |
+| `mise run lint` | Проверить архитектуру, запустить `go vet` и проверку типов frontend |
 | `mise run vendor` | Обновить закоммиченные Go-зависимости в `vendor/` |
 
 Go-команды используют `vendor/`. После изменения Go-зависимостей запустите `mise run vendor` и добавьте обновлённый каталог в коммит. После изменения frontend-зависимостей обновите lockfile и `node_modules` командой `mise run install`.

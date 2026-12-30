@@ -10,6 +10,9 @@ import (
 
 	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
 	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/application"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/domain"
+	voicegrpc "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/transport/grpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -23,32 +26,32 @@ const otherID = "22222222-2222-4222-8222-222222222222"
 
 type memory struct {
 	mu    sync.Mutex
-	call  record
-	turns []turn
+	call  domain.Call
+	turns []domain.Turn
 }
 
-func (m *memory) update(ctx context.Context, k lookup, change func(*record) error) error {
+func (m *memory) Update(ctx context.Context, k application.Lookup, change func(*domain.Call) error) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if k.org != shopID || k.session != "" && m.call.session != k.session || k.session == "" && k.admission != [16]byte{1} {
-		return denied
+	if k.Organization != shopID || k.Session != "" && m.call.Session != k.Session || k.Session == "" && k.Admission != [16]byte{1} {
+		return domain.ErrDenied
 	}
 	c := m.call
-	c.sequence = min(k.sequence, uint32(len(m.turns)))
-	if c.sequence > 0 {
-		c.turn = m.turns[c.sequence-1]
+	c.Sequence = min(k.Sequence, uint32(len(m.turns)))
+	if c.Sequence > 0 {
+		c.Turn = m.turns[c.Sequence-1]
 	}
 	if err := change(&c); err != nil {
 		return err
 	}
-	if c.sequence > uint32(len(m.turns)) {
-		m.turns = append(m.turns, c.turn)
+	if c.Sequence > uint32(len(m.turns)) {
+		m.turns = append(m.turns, c.Turn)
 	}
 	m.call = c
 	return nil
 }
 
-func exercise(t *testing.T, db store) {
+func exercise(t *testing.T, db application.Repository) {
 	ctx, c := testVoiceClient(t, db)
 	id := [16]byte{1}
 	req := &pb.OpenRequest{OrganizationId: shopID, Admission: id[:], OwnerId: "owner"}
@@ -118,10 +121,17 @@ func exercise(t *testing.T, db store) {
 		check(err, codes.InvalidArgument)
 	}
 	a.Text = question
+	// Both writers must observe success, with exactly one persisted turn.
+	writes := make(chan error, 2)
 	for range 2 {
-		_, err = c.Append(ctx, a)
-		check(err, codes.OK)
+		go func() {
+			_, err := c.Append(ctx, a)
+			writes <- err
+		}()
 	}
+	first, second := <-writes, <-writes
+	check(first, codes.OK)
+	check(second, codes.OK)
 	a.Text = "да"
 	_, err = c.Append(ctx, a)
 	check(err, codes.AlreadyExists)
@@ -149,34 +159,34 @@ func exercise(t *testing.T, db store) {
 }
 
 func TestVoiceRPC(t *testing.T) {
-	m := &memory{call: record{callID: "call", version: "order-v1", expires: time.Now().Add(time.Hour)}}
+	m := &memory{call: domain.Call{CallID: "call", Version: "order-v1", Expires: time.Now().Add(time.Hour)}}
 	exercise(t, m)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if len(m.turns) != 2 || m.call.outcome.intent != "yes" {
+	if len(m.turns) != 2 || m.call.Outcome.Intent != "yes" {
 		t.Fatal("missing or duplicate writes")
 	}
 }
 
 func TestAdmissionLifetime(t *testing.T) {
-	m := &memory{call: record{callID: "call", version: "order-v1", expires: time.Now().Add(-time.Minute)}}
-	s := server{db: m, org: shopID, token: "test"}
+	m := &memory{call: domain.Call{CallID: "call", Version: "order-v1", Expires: time.Now().Add(-time.Minute)}}
+	s := voicegrpc.New(application.New(m, shopID, "test"))
 	ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("authorization", "Bearer test"))
 	id := [16]byte{1}
 	req := &pb.OpenRequest{OrganizationId: shopID, OwnerId: "owner", Admission: id[:]}
 	if _, err := s.Open(ctx, req); status.Code(err) != codes.PermissionDenied {
 		t.Fatal(err)
 	}
-	m.call.expires = time.Now().Add(time.Minute)
-	m.call.revoked = true
+	m.call.Expires = time.Now().Add(time.Minute)
+	m.call.Revoked = true
 	if _, err := s.Open(ctx, req); status.Code(err) != codes.PermissionDenied {
 		t.Fatal(err)
 	}
-	m.call.revoked = false
+	m.call.Revoked = false
 	if _, err := s.Open(ctx, req); err != nil {
 		t.Fatal(err)
 	}
-	m.call.version = "changed"
+	m.call.Version = "changed"
 	r, err := s.Open(ctx, req)
 	if err != nil || r.ScenarioVersion != "order-v1" {
 		t.Fatal(r, err)
@@ -184,15 +194,15 @@ func TestAdmissionLifetime(t *testing.T) {
 }
 
 func TestOpenConfiguration(t *testing.T) {
-	m := &memory{call: record{
-		callID: "call", version: "delivery-v1", expires: time.Now().Add(time.Hour),
-		graph:     []byte(`{"start_node":"ask","nodes":{"ask":{"type":"finish","text":"{{name}}, заказ {{order_id}}"}}}`),
-		variables: map[string]string{"name": "Ира", "order_id": "1452"},
+	m := &memory{call: domain.Call{
+		CallID: "call", Version: "delivery-v1", Expires: time.Now().Add(time.Hour),
+		Graph:     []byte(`{"start_node":"ask","nodes":{"ask":{"type":"finish","text":"{{name}}, заказ {{order_id}}"}}}`),
+		Variables: map[string]string{"name": "Ира", "order_id": "1452"},
 	}}
 	exerciseConfig(t, m, [16]byte{1})
 }
 
-func exerciseConfig(t *testing.T, db store, id [16]byte) {
+func exerciseConfig(t *testing.T, db application.Repository, id [16]byte) {
 	t.Helper()
 	ctx, c := testVoiceClient(t, db)
 	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer test")
@@ -223,14 +233,14 @@ func exerciseConfig(t *testing.T, db store, id [16]byte) {
 	}
 }
 
-func testVoiceClient(t *testing.T, db store) (context.Context, pb.VoiceServiceClient) {
+func testVoiceClient(t *testing.T, db application.Repository) (context.Context, pb.VoiceServiceClient) {
 	t.Helper()
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := grpc.NewServer()
-	pb.RegisterVoiceServiceServer(srv, &server{db: db, org: shopID, token: "test"})
+	pb.RegisterVoiceServiceServer(srv, voicegrpc.New(application.New(db, shopID, "test")))
 	go srv.Serve(l)
 	t.Cleanup(srv.Stop)
 	conn, err := grpc.NewClient(l.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -254,7 +264,7 @@ const finishGraph = `{
  }}`
 
 func TestFinishOutcome(t *testing.T) {
-	m := &memory{call: record{callID: "call", version: "shop-v1", expires: time.Now().Add(time.Hour), graph: []byte(finishGraph)}}
+	m := &memory{call: domain.Call{CallID: "call", Version: "shop-v1", Expires: time.Now().Add(time.Hour), Graph: []byte(finishGraph)}}
 	ctx, c := testVoiceClient(t, m)
 	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer test")
 	id := [16]byte{1}
@@ -299,10 +309,25 @@ func TestFinishOutcome(t *testing.T) {
 }
 
 func TestRejectLegacyOrganization(t *testing.T) {
-	s := New(nil, "shop", "test")
+	s := voicegrpc.New(application.New(nil, "shop", "test"))
 	ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("authorization", "Bearer test"))
 	_, err := s.Open(ctx, &pb.OpenRequest{OrganizationId: "shop"})
 	if status.Code(err) != codes.PermissionDenied {
 		t.Fatal(err)
+	}
+}
+
+func BenchmarkAppendMemory(b *testing.B) {
+	m := &memory{call: domain.Call{Session: "session", Owner: "owner"}}
+	s := voicegrpc.New(application.New(m, shopID, "test"))
+	ctx := metadata.NewIncomingContext(b.Context(), metadata.Pairs("authorization", "Bearer test"))
+	req := &pb.AppendRequest{Key: &pb.SessionKey{OrganizationId: shopID, SessionId: "session", OwnerId: "owner"},
+		Speaker: pb.Speaker_SPEAKER_CALLER, Text: "да", Sequence: 1}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := s.Append(ctx, req); err != nil {
+			b.Fatal(err)
+		}
+		m.turns = m.turns[:0]
 	}
 }

@@ -43,8 +43,12 @@ run = "web/node_modules/.bin/buf breaking --against '.git#branch=main'"
 description = "Отформатировать Go и frontend-код"
 run = ["gofmt -w $(find internal services proto/gen/go -name '*.go' -type f)", "npm --prefix web run format"]
 
-# Запускает статическую проверку Go и проверку типов frontend.
+[tasks.architecture]
+description = "Проверить границы Go-пакетов"
+run = "go test -count=1 ./internal/architecture"
+
 [tasks.lint]
+depends = ["architecture"]
 description = "Проверить Go и frontend-код"
 run = ["go vet ./...", "npm --prefix web run lint"]
 

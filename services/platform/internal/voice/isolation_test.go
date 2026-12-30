@@ -8,7 +8,8 @@ import (
 	"testing"
 
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
-	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity"
+	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
+	identitypg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/repository/postgres"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -163,7 +164,7 @@ func testIsolation(t *testing.T, admin, rpcPool *pgxpool.Pool) {
 		t.Fatal(err)
 	}
 	closed()
-	profile, err := identity.Self(ctx, app, uid)
+	profile, err := identity.Self(ctx, identitypg.NewProfileRepository(app), uid)
 	if err != nil || profile.Email != "shop@example.invalid" || !slices.Equal(profile.Memberships, []identity.Membership{
 		{OrganizationID: shopID, Role: "owner"},
 		{OrganizationID: otherID, Role: "viewer"},
@@ -171,4 +172,21 @@ func testIsolation(t *testing.T, admin, rpcPool *pgxpool.Pool) {
 		t.Fatal(profile, err)
 	}
 	closed()
+}
+
+func testProfileWithoutMembership(t *testing.T, admin, app *pgxpool.Pool) {
+	ctx := t.Context()
+	var id string
+	if err := admin.QueryRow(ctx, `INSERT INTO users (name,email)
+ VALUES ('Solo','solo@example.invalid') RETURNING id::text`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	profiles := identitypg.NewProfileRepository(app)
+	p, err := identity.Self(ctx, profiles, id)
+	if err != nil || p.Name != "Solo" || p.Email != "solo@example.invalid" || len(p.Memberships) != 0 {
+		t.Fatal(p, err)
+	}
+	if _, err := identity.Self(ctx, profiles, "00000000-0000-4000-8000-000000000000"); !errors.Is(err, identity.ErrProfileNotFound) {
+		t.Fatalf("expected missing profile, got %v", err)
+	}
 }

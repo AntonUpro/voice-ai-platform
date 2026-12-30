@@ -8,6 +8,7 @@ import (
 	"time"
 
 	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/repository/postgres"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc/codes"
@@ -32,7 +33,8 @@ func TestPostgresVoice(t *testing.T) {
 	app := applicationPool(t, db)
 	defer app.Close()
 	t.Run("isolation", func(t *testing.T) { testIsolation(t, db, app) })
-	exercise(t, postgres{app})
+	t.Run("profile_without_membership", func(t *testing.T) { testProfileWithoutMembership(t, db, app) })
+	exercise(t, postgres.New(app))
 	var id [16]byte
 	if err := db.QueryRow(ctx, `SELECT admission FROM voice_calls WHERE organization_id=$1 AND scenario_version='delivery-v1'`, shopID).Scan(&id); err != nil {
 		t.Fatal(err)
@@ -59,7 +61,7 @@ func TestPostgresVoice(t *testing.T) {
 	if _, err := db.Exec(ctx, `INSERT INTO voice_scenario_versions VALUES ('22222222-2222-4222-8222-222222222222','delivery-v1','{"start_node":"foreign"}')`); err != nil {
 		t.Fatal(err)
 	}
-	exerciseConfig(t, postgres{app}, id)
+	exerciseConfig(t, postgres.New(app), id)
 	t.Run("history", func(t *testing.T) { exerciseHistory(t, db, app) })
 	var n int
 	if err = db.QueryRow(ctx, `SELECT count(*) FROM voice_turns JOIN voice_calls USING (organization_id,session_id)
@@ -69,7 +71,7 @@ func TestPostgresVoice(t *testing.T) {
 }
 
 func exerciseHistory(t *testing.T, db, app *pgxpool.Pool) {
-	ctx, c := testVoiceClient(t, postgres{app})
+	ctx, c := testVoiceClient(t, postgres.New(app))
 	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer test")
 	var legacy int
 	if err := db.QueryRow(ctx, `SELECT count(*) FROM voice_calls

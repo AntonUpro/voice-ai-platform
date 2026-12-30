@@ -1,4 +1,4 @@
-package mail
+package smtp
 
 import (
 	"context"
@@ -8,33 +8,26 @@ import (
 	"mime"
 	"mime/quotedprintable"
 	"net"
-	"net/mail"
 	"net/smtp"
 	"net/textproto"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/domain"
 )
 
-var (
-	errRejected    = errors.New("SMTP rejected message")
-	errUnavailable = errors.New("SMTP unavailable")
-)
+var errUnavailable = errors.New("SMTP unavailable")
 
-type SMTP struct {
+type Sender struct {
 	Address, From, Username, Password string
 	StartTLS                          bool
 }
 
-func validAddress(s string) bool {
-	addr, err := mail.ParseAddress(s)
-	return err == nil && addr.Address == s && !strings.ContainsAny(s, "\r\n")
-}
-
-func (s SMTP) Validate() error {
+func (s Sender) Validate() error {
 	host, port, err := net.SplitHostPort(s.Address)
 	n, portErr := strconv.ParseUint(port, 10, 16)
-	if err != nil || host == "" || portErr != nil || n == 0 || !validAddress(s.From) {
+	if err != nil || host == "" || portErr != nil || n == 0 || !domain.ValidAddress(s.From) {
 		return errors.New("invalid SMTP address or sender")
 	}
 	if (s.Username == "") != (s.Password == "") || s.Username != "" && !s.StartTLS {
@@ -43,12 +36,12 @@ func (s SMTP) Validate() error {
 	return nil
 }
 
-func (s SMTP) Send(ctx context.Context, m Message) error {
+func (s Sender) Send(ctx context.Context, m domain.Message) error {
 	if err := s.Validate(); err != nil {
 		return err
 	}
-	if !validAddress(m.To) || strings.ContainsAny(m.Subject, "\r\n") {
-		return errRejected
+	if !domain.ValidAddress(m.To) || strings.ContainsAny(m.Subject, "\r\n") {
+		return domain.ErrRejected
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
@@ -109,7 +102,7 @@ func (s SMTP) Send(ctx context.Context, m Message) error {
 func deliveryError(err error) error {
 	var reply *textproto.Error
 	if errors.As(err, &reply) && reply.Code >= 500 && reply.Code < 600 {
-		return errRejected
+		return domain.ErrRejected
 	}
 	return errUnavailable
 }
