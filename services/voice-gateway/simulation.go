@@ -18,6 +18,7 @@ type classifier func(context.Context, string) (dialogue.Intent, error)
 type simulation struct {
 	Replies     []string        `json:"replies"`
 	Intent      dialogue.Intent `json:"intent,omitempty"`
+	Node        string          `json:"node,omitempty"`
 	ModelFailed bool            `json:"model_failed,omitempty"`
 }
 
@@ -26,12 +27,26 @@ func routes(model classifier) http.Handler {
 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("POST /simulate", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
-			Answers []string `json:"answers"`
+			Answers   []string          `json:"answers"`
+			Scenario  json.RawMessage   `json:"scenario"`
+			Variables map[string]string `json:"variables"`
 		}
-		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
 		d.DisallowUnknownFields()
-		if d.Decode(&input) != nil || d.Decode(new(any)) != io.EOF || len(input.Answers) < 1 || len(input.Answers) > 2 {
-			http.Error(w, "expected one or two answers", http.StatusBadRequest)
+		if d.Decode(&input) != nil || d.Decode(new(any)) != io.EOF || len(input.Answers) > dialogue.MaxSteps {
+			http.Error(w, "invalid simulation request or too many answers", http.StatusBadRequest)
+			return
+		}
+		var scenario *dialogue.Scenario
+		if input.Scenario != nil {
+			var err error
+			scenario, err = dialogue.Load(input.Scenario, input.Variables)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+		} else if len(input.Answers) < 1 || len(input.Answers) > 2 || len(input.Variables) > 0 {
+			http.Error(w, "expected one or two answers for the default scenario", http.StatusBadRequest)
 			return
 		}
 		for _, answer := range input.Answers {
@@ -44,17 +59,26 @@ func routes(model classifier) http.Handler {
 		defer cancel()
 		phone := &textPhone{answers: input.Answers, ready: make(chan struct{}, 1)}
 		s := session.Session{
+			Scenario:     scenario,
 			ModelTimeout: 20 * time.Second, // CPU inference can be slow on a cold model.
-			OnQuestion:   func() { phone.ready <- struct{}{} }, Classify: model, Listen: listen, Speak: func(_ context.Context, text string, send session.Send) error {
+			OnQuestion:   func() { phone.ready <- struct{}{} },
+			Classify:     model,
+			Listen:       listen,
+			Speak: func(_ context.Context, text string, send session.Send) error {
 				return send([]byte(text))
-			}}
+			},
+		}
 		result, err := s.Run(ctx, phone)
 		if err != nil && !errors.Is(err, errNoAnswer) {
 			http.Error(w, "simulation failed", http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(simulation{phone.replies, result.Intent, result.ModelFailed})
+		response := simulation{Replies: phone.replies, Intent: result.Intent, ModelFailed: result.ModelFailed}
+		if scenario != nil {
+			response.Node = result.Node
+		}
+		json.NewEncoder(w).Encode(response)
 	})
 	return mux
 }

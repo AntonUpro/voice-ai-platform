@@ -1,0 +1,20 @@
+{
+  "start_node": "order",
+  "mode": "hybrid",
+  "max_steps": 3,
+  "max_clarifications": 1,
+  "nodes": {
+    "order": {
+      "type": "question",
+      "text": "Подтверждаете заказ?",
+      "transitions": {"yes": "accepted", "no": "accepted", "unknown": "clarify"}
+    },
+    "clarify": {
+      "type": "question",
+      "text": "Уточните, пожалуйста, да или нет?",
+      "transitions": {"yes": "accepted", "no": "accepted", "unknown": "unresolved"}
+    },
+    "accepted": {"type": "finish", "text": "Ответ принят"},
+    "unresolved": {"type": "finish", "text": "Не удалось уточнить ответ."}
+  }
+}

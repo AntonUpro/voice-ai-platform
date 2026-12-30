@@ -1,0 +1,89 @@
+name: voice-pilot
+x-auth: &auth
+  VOICE_ORGANIZATION_ID: pilot
+  VOICE_SERVICE_TOKEN: ${PILOT_TOKEN:?Set PILOT_TOKEN}
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: ${PILOT_DB_PASSWORD:?Set PILOT_DB_PASSWORD}
+    tmpfs: [/var/lib/postgresql]
+    volumes:
+      - ../../migrations/001_voice.sql:/docker-entrypoint-initdb.d/001_voice.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      retries: 20
+  platform:
+    image: alpine:3.21
+    user: "65534:65534"
+    volumes:
+      - ../.cache/pilot/platform:/platform:ro
+    command: ["/platform"]
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      <<: *auth
+      DATABASE_URL: postgres://postgres:${PILOT_DB_PASSWORD}@db:5432/postgres?sslmode=disable
+  pilot-speech:
+    image: voice-ai-models-speech
+    pull_policy: never
+    environment:
+      HF_HUB_OFFLINE: "1"
+      OMP_NUM_THREADS: "2"
+      WHISPER_WORKERS: "5"
+      WHISPER_THREADS: "1"
+    volumes:
+      - ../speech/app:/app/app:ro
+      - ../.cache/huggingface:/root/.cache/huggingface
+      - ../.cache/torch:/root/.cache/torch
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health',timeout=2)"]
+      interval: 5s
+      retries: 30
+  gateway:
+    build:
+      context: ../.cache/pilot
+      dockerfile: ../../../services/voice-gateway/Dockerfile
+    networks: [default, models]
+    environment:
+      <<: *auth
+      VOICE_PLATFORM_ADDR: platform:9000
+      VOICE_MAX_CALLS: "5"
+      VOICE_SPEECH_URL: http://pilot-speech:8000
+    depends_on:
+      platform: {condition: service_started}
+      pilot-speech: {condition: service_healthy}
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/health/ready"]
+      interval: 2s
+      retries: 10
+  pbx:
+    image: voice-sip-asterisk
+    pull_policy: never
+    network_mode: service:gateway
+    depends_on:
+      gateway: {condition: service_healthy}
+    command: ["asterisk", "-fn"]
+    user: "65534:65534"
+    volumes:
+      - ./pjsip.conf:/etc/asterisk/pjsip.conf:ro
+      - ./extensions.conf:/etc/asterisk/extensions.conf:ro
+      - ./rtp.conf:/etc/asterisk/rtp.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "asterisk -rx 'core show application AudioSocket' | grep -q AudioSocket"]
+      interval: 2s
+      retries: 10
+  caller:
+    image: voice-ai-models-speech
+    pull_policy: never
+    network_mode: service:gateway
+    command: ["sleep", "infinity"]
+    user: "65534:65534"
+    volumes:
+      - .:/pilot:ro
+networks:
+  models:
+    external: true
+    name: voice-ai-models_default

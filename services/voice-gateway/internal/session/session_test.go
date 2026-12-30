@@ -195,3 +195,23 @@ func TestTranscript(t *testing.T) {
 		}
 	})
 }
+
+func TestScriptedSilence(t *testing.T) {
+	g, err := dialogue.Load([]byte(`{"start_node":"q","nodes":{
+ "q":{"type":"question","text":"Алло?","transitions":{"yes":"end","no":"end","unknown":"end","silence":"bye"}},
+ "end":{"type":"finish","text":"Спасибо"},
+ "bye":{"type":"finish","text":"Не слышу вас"}}}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		s := voice()
+		s.Scenario = g
+		p := newPhone()
+		result, err := s.Run(t.Context(), p)
+		if err != nil || result.Intent != dialogue.Unknown || len(p.out) != 2 || <-p.out != "Алло?" || <-p.out != "Не слышу вас" {
+			t.Fatal(result, err)
+		}
+		<-p.closed
+	})
+}

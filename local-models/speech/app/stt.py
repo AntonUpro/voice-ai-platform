@@ -1,3 +1,4 @@
+import os
 import io
 import numpy as np
 import torch
@@ -20,6 +21,8 @@ whisper_model = WhisperModel(
     "small",
     device="cpu",
     compute_type="int8",
+    num_workers=int(os.getenv("WHISPER_WORKERS", "1")),
+    cpu_threads=int(os.getenv("WHISPER_THREADS", "0")),
     download_root="/root/.cache/huggingface/whisper",
 )
 

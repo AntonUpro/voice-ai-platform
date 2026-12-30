@@ -1,0 +1,36 @@
+{
+  "variables": {"customer_name": "Ирина", "order_id": "1452", "amount": "3500"},
+  "answers": ["не знаю", "да", "нет"],
+  "scenario": {
+    "start_node": "greeting",
+    "mode": "scripted",
+    "max_steps": 8,
+    "max_clarifications": 1,
+    "nodes": {
+      "greeting": {
+        "type": "message",
+        "text": "Здравствуйте, {{customer_name}}!",
+        "next": "order"
+      },
+      "order": {
+        "type": "question",
+        "text": "Подтверждаете заказ №{{order_id}} на сумму {{amount}} рублей?",
+        "transitions": {"yes": "delivery", "no": "declined", "unknown": "clarify", "silence": "unresolved"}
+      },
+      "clarify": {
+        "type": "question",
+        "text": "Уточните, пожалуйста, да или нет?",
+        "transitions": {"yes": "delivery", "no": "declined", "unknown": "unresolved"}
+      },
+      "delivery": {
+        "type": "question",
+        "text": "Подходит доставка завтра?",
+        "transitions": {"yes": "agreed", "no": "reschedule", "unknown": "unresolved"}
+      },
+      "agreed": {"type": "finish", "text": "Спасибо за ответ!"},
+      "reschedule": {"type": "finish", "text": "Понял, завтра неудобно."},
+      "declined": {"type": "finish", "text": "Понял, вы не подтверждаете заказ."},
+      "unresolved": {"type": "finish", "text": "Не удалось уточнить ответ."}
+    }
+  }
+}
