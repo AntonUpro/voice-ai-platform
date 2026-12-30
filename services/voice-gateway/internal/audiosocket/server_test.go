@@ -50,6 +50,10 @@ func TestAdmissionRequired(t *testing.T) {
 	}
 }
 
+type history struct{}
+
+func (history) Append(session.Turn) error          { return nil }
+func (history) Finish(session.Result, error) error { return nil }
 func TestAdmission(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		l := listener{make(chan net.Conn), make(chan struct{})}
@@ -67,16 +71,16 @@ func TestAdmission(t *testing.T) {
 			},
 		}
 		var ids [][16]byte
-		admit := func(ctx context.Context, id [16]byte) error {
+		admit := func(ctx context.Context, id [16]byte) (session.History, error) {
 			ids = append(ids, id)
 			switch id[15] {
 			case 1:
-				return nil
+				return history{}, nil
 			case 2:
 				<-ctx.Done()
-				return nil // late approval
+				return history{}, nil // late approval
 			default:
-				return errors.New("unknown call")
+				return nil, errors.New("unknown call")
 			}
 		}
 		done := make(chan error, 1)

@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package platform.v1;
+
+option go_package = "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1";
+
+// Internal only. The caller must authenticate for the requested organization.
+service VoiceService {
+  rpc Open(OpenRequest) returns (OpenResponse);
+  rpc Append(AppendRequest) returns (AppendResponse);
+  rpc Finish(FinishRequest) returns (FinishResponse);
+}
+
+message OpenRequest {
+  string organization_id = 1;
+  bytes admission = 2; // 16 bytes from the AudioSocket handshake.
+  string owner_id = 3; // Fresh per connection, stable across retries.
+}
+
+message OpenResponse {
+  string call_id = 1;
+  string session_id = 2;
+  string scenario_version = 3;
+}
+
+message SessionKey {
+  string organization_id = 1;
+  string session_id = 2;
+  string owner_id = 3;
+}
+
+enum Speaker {
+  SPEAKER_UNSPECIFIED = 0;
+  SPEAKER_AGENT = 1;
+  SPEAKER_CALLER = 2;
+}
+
+message AppendRequest {
+  SessionKey key = 1;
+  uint32 sequence = 2; // Starts at 1 for each session.
+  Speaker speaker = 3;
+  string text = 4;
+}
+
+message AppendResponse {}
+
+message FinishRequest {
+  SessionKey key = 1;
+  string intent = 2; // yes, no, unknown or empty before a decision.
+  string reason = 3; // completed, disconnected, silence, canceled or failed.
+  bool model_failed = 4;
+}
+
+message FinishResponse {}

@@ -173,3 +173,25 @@ func TestCorrectionDuringModelRequest(t *testing.T) {
 		}
 	})
 }
+
+func TestTranscript(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPhone()
+		s := voice()
+		var got []session.Turn
+		s.OnTurn = func(turn session.Turn) error { got = append(got, turn); return nil }
+		s.Listen = func(ctx context.Context, _ session.Read, report session.Report) error {
+			for _, e := range []session.Speech{{ID: 1, Text: "нет"}, {ID: 1, Text: "да", Final: true}, {ID: 1, Text: "нет", Final: true}} {
+				if err := report(e); err != nil {
+					return err
+				}
+			}
+			<-ctx.Done()
+			return ctx.Err()
+		}
+		_, err := s.Run(t.Context(), p)
+		if err != nil || len(got) != 3 || got[0] != (session.Turn{Agent: true, Text: "Подтверждаете заказ?"}) || got[1] != (session.Turn{Text: "да"}) || got[2] != (session.Turn{Agent: true, Text: "Ответ принят"}) {
+			t.Fatal(got, err)
+		}
+	})
+}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	platformv1 "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
@@ -66,6 +67,13 @@ func run(logger *slog.Logger) error {
 
 	grpcServer := grpc.NewServer()
 	platformv1.RegisterSystemServiceServer(grpcServer, &systemServer{db: db})
+	org, token := os.Getenv("VOICE_ORGANIZATION_ID"), os.Getenv("VOICE_SERVICE_TOKEN")
+	if org != "" || token != "" {
+		if org == "" || token == "" {
+			return errors.New("voice RPC requires organization and service token")
+		}
+		platformv1.RegisterVoiceServiceServer(grpcServer, voice.New(db, org, token))
+	}
 	healthServer := health.NewServer()
 	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus("platform.v1.SystemService", healthpb.HealthCheckResponse_SERVING)

@@ -32,9 +32,24 @@ type Speech struct {
 	Final bool
 }
 
+// Turn records what the agent attempted to say or a final caller transcript.
+// Agent text does not imply the subscriber heard the entire reply.
+type Turn struct {
+	Agent bool
+	Text  string
+}
+
+// History is scoped to one admitted connection. Finish runs after Run.
+type History interface {
+	Append(Turn) error
+	Finish(Result, error) error
+}
+
 // Listen and Speak own their streams until return and honor cancellation.
 // Speak sends fixed-duration frames. Classify is optional.
 type Session struct {
+	// OnTurn must not block media processing.
+	OnTurn func(Turn) error
 	// OnQuestion optionally signals that a question finished playing.
 	OnQuestion   func()
 	ModelTimeout time.Duration // Zero uses the realtime default.
@@ -82,7 +97,16 @@ func (s Session) Run(parent context.Context, m Media) (result Result, err error)
 		})
 	})
 
+	record := func(t Turn) error {
+		if s.OnTurn != nil {
+			return s.OnTurn(t)
+		}
+		return nil
+	}
 	step := dialogue.Start()
+	if err := record(Turn{Agent: true, Text: step.Text}); err != nil {
+		return result, err
+	}
 	active := s.play(ctx, &tasks, m, step.Text)
 	var last uint64
 	var silence <-chan time.Time
@@ -133,6 +157,9 @@ func (s Session) Run(parent context.Context, m Media) (result Result, err error)
 			if !event.Final {
 				continue
 			}
+			if err := record(Turn{Text: event.Text}); err != nil {
+				return result, err
+			}
 			last = event.ID
 			silence = nil
 			pending = s.predict(ctx, &tasks, event.Text)
@@ -141,6 +168,9 @@ func (s Session) Run(parent context.Context, m Media) (result Result, err error)
 			result.ModelFailed = result.ModelFailed || p.failed
 			step = step.Advance(p.intent)
 			result.Intent = step.Intent
+			if err := record(Turn{Agent: true, Text: step.Text}); err != nil {
+				return result, err
+			}
 			active = s.play(ctx, &tasks, m, step.Text)
 		}
 	}

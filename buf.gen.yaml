@@ -15,6 +15,7 @@ plugins:
       - paths=source_relative
   - remote: buf.build/grpc-ecosystem/openapiv2:v2.34.0
     out: api/openapi
+    exclude_types: [platform.v1.VoiceService]
     opt:
       - allow_merge=true
       - merge_file_name=openapi

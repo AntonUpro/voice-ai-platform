@@ -13,7 +13,7 @@ import (
 
 // Admit checks the AudioSocket UUID against an outstanding call.
 // Implementations must honor cancellation and deadlines.
-type Admit func(context.Context, [16]byte) error
+type Admit func(context.Context, [16]byte) (session.History, error)
 
 func Serve(ctx context.Context, listener net.Listener, s session.Session, admit Admit) error {
 	if admit == nil {
@@ -34,26 +34,37 @@ func ServeLocalDialer(ctx context.Context, listener net.Listener, s session.Sess
 	return serve(ctx, listener, s, nil)
 }
 
-func handshake(ctx context.Context, c net.Conn, admit Admit) (*Media, error) {
+func handshake(ctx context.Context, c net.Conn, admit Admit) (*Media, session.History, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	deadline, _ := ctx.Deadline()
 	if err := c.SetReadDeadline(deadline); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	media, err := Open(c)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	if err := c.SetReadDeadline(time.Time{}); err != nil {
+		return nil, nil, err
+	}
+	var history session.History
 	if admit != nil {
-		if err := admit(ctx, media.uuid); err != nil {
-			return nil, err
+		history, err = admit(ctx, media.uuid)
+		if err != nil {
+			return nil, nil, err
+		}
+		if history == nil {
+			return nil, nil, errors.New("missing platform session")
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		if history != nil {
+			history.Finish(session.Result{}, err)
+		}
+		return nil, nil, err
 	}
-	return media, c.SetReadDeadline(time.Time{})
+	return media, history, nil
 }
 
 // The CPU model stack is configured for one simultaneous conversation.
@@ -78,7 +89,7 @@ func serve(ctx context.Context, listener net.Listener, s session.Session, admit 
 			calls.Go(func() {
 				defer func() { <-slot }()
 				defer c.Close()
-				media, err := handshake(ctx, c, admit)
+				media, history, err := handshake(ctx, c, admit)
 				if err != nil {
 					slog.Warn("AudioSocket handshake rejected")
 					return
@@ -86,8 +97,16 @@ func serve(ctx context.Context, listener net.Listener, s session.Session, admit 
 				call, cancel := context.WithTimeout(ctx, 90*time.Second)
 				defer cancel()
 				slog.Info("call started")
-				result, err := s.Run(call, media)
-				slog.Info("call ended", "intent", result.Intent, "model_failed", result.ModelFailed, "error", err)
+				conversation := s
+				if history != nil {
+					conversation.OnTurn = history.Append
+				}
+				result, err := conversation.Run(call, media)
+				if history != nil {
+					// Finish reports its own structured reconciliation error.
+					err = errors.Join(err, history.Finish(result, err))
+				}
+				slog.Info("call ended", "intent", result.Intent, "model_failed", result.ModelFailed, "failed", err != nil)
 			})
 		default:
 			(&Media{Conn: c}).Close()
