@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/audiosocket"
 	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/llm"
 	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/platform"
@@ -92,8 +93,8 @@ func serve(ctx context.Context, listener net.Listener, s session.Session, server
 	if addr == "" && org == "" && token == "" {
 		return server.ServeLocalDialer(ctx, listener, s)
 	}
-	if addr == "" || org == "" || token == "" {
-		return errors.New("platform requires VOICE_PLATFORM_ADDR, VOICE_ORGANIZATION_ID and VOICE_SERVICE_TOKEN")
+	if addr == "" || !organization.ValidID(org) || token == "" {
+		return errors.New("platform requires VOICE_PLATFORM_ADDR, a canonical UUID in VOICE_ORGANIZATION_ID and VOICE_SERVICE_TOKEN")
 	}
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {

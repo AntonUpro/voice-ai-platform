@@ -22,7 +22,7 @@ def main():
     batch = uuid.uuid4()
     ids = sql(f"""
         INSERT INTO voice_calls (organization_id,call_id,scenario_version,admission,expires_at)
-        SELECT 'pilot','{batch}-'||n,'order-v1',gen_random_uuid(),now()+interval '2 minutes'
+        SELECT '11111111-1111-4111-8111-111111111111','{batch}-'||n,'order-v1',gen_random_uuid(),now()+interval '2 minutes'
         FROM generate_series(1,5) n RETURNING admission
     """)
     command = [str(root / "compose.sh"), "exec", "-T", "caller", "python",

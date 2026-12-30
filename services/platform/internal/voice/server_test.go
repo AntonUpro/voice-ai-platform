@@ -18,6 +18,9 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+const shopID = "11111111-1111-4111-8111-111111111111"
+const otherID = "22222222-2222-4222-8222-222222222222"
+
 type memory struct {
 	mu    sync.Mutex
 	call  record
@@ -27,7 +30,7 @@ type memory struct {
 func (m *memory) update(ctx context.Context, k lookup, change func(*record) error) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if k.org != "shop" || k.session != "" && m.call.session != k.session || k.session == "" && k.admission != [16]byte{1} {
+	if k.org != shopID || k.session != "" && m.call.session != k.session || k.session == "" && k.admission != [16]byte{1} {
 		return denied
 	}
 	c := m.call
@@ -48,7 +51,7 @@ func (m *memory) update(ctx context.Context, k lookup, change func(*record) erro
 func exercise(t *testing.T, db store) {
 	ctx, c := testVoiceClient(t, db)
 	id := [16]byte{1}
-	req := &pb.OpenRequest{OrganizationId: "shop", Admission: id[:], OwnerId: "owner"}
+	req := &pb.OpenRequest{OrganizationId: shopID, Admission: id[:], OwnerId: "owner"}
 	check := func(err error, code codes.Code) {
 		t.Helper()
 		if status.Code(err) != code {
@@ -58,10 +61,10 @@ func exercise(t *testing.T, db store) {
 	_, err := c.Open(ctx, req)
 	check(err, codes.Unauthenticated)
 	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer test")
-	req.OrganizationId = "other"
+	req.OrganizationId = otherID
 	_, err = c.Open(ctx, req)
 	check(err, codes.PermissionDenied)
-	req.OrganizationId = "shop"
+	req.OrganizationId = shopID
 	id[0] = 2
 	_, err = c.Open(ctx, req)
 	check(err, codes.PermissionDenied)
@@ -74,7 +77,7 @@ func exercise(t *testing.T, db store) {
 	results := make(chan answer, 2)
 	for _, owner := range []string{"a", "b"} {
 		go func() {
-			r, e := c.Open(ctx, &pb.OpenRequest{OrganizationId: "shop", Admission: id[:], OwnerId: owner})
+			r, e := c.Open(ctx, &pb.OpenRequest{OrganizationId: shopID, Admission: id[:], OwnerId: owner})
 			results <- answer{owner, r, e}
 		}()
 	}
@@ -90,7 +93,7 @@ func exercise(t *testing.T, db store) {
 	if r.CallId != "call" || r.SessionId == "" || r.SessionId != winner.opened.SessionId || r.ScenarioVersion != "order-v1" {
 		t.Fatal(r)
 	}
-	key := &pb.SessionKey{OrganizationId: "shop", SessionId: r.SessionId, OwnerId: loser.owner}
+	key := &pb.SessionKey{OrganizationId: shopID, SessionId: r.SessionId, OwnerId: loser.owner}
 	a := &pb.AppendRequest{Key: key, Sequence: 1, Speaker: pb.Speaker_SPEAKER_AGENT, Text: "вопрос"}
 	f := &pb.FinishRequest{Key: key, Intent: "yes", Reason: "completed"}
 	_, err = c.Append(ctx, a)
@@ -98,12 +101,12 @@ func exercise(t *testing.T, db store) {
 	_, err = c.Finish(ctx, f)
 	check(err, codes.PermissionDenied)
 	key.OwnerId = winner.owner
-	key.OrganizationId = "other"
+	key.OrganizationId = otherID
 	_, err = c.Append(ctx, a)
 	check(err, codes.PermissionDenied)
 	_, err = c.Finish(ctx, f)
 	check(err, codes.PermissionDenied)
-	key.OrganizationId = "shop"
+	key.OrganizationId = shopID
 	a.Sequence = 2
 	_, err = c.Append(ctx, a)
 	check(err, codes.FailedPrecondition)
@@ -157,10 +160,10 @@ func TestVoiceRPC(t *testing.T) {
 
 func TestAdmissionLifetime(t *testing.T) {
 	m := &memory{call: record{callID: "call", version: "order-v1", expires: time.Now().Add(-time.Minute)}}
-	s := server{db: m, org: "shop", token: "test"}
+	s := server{db: m, org: shopID, token: "test"}
 	ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("authorization", "Bearer test"))
 	id := [16]byte{1}
-	req := &pb.OpenRequest{OrganizationId: "shop", OwnerId: "owner", Admission: id[:]}
+	req := &pb.OpenRequest{OrganizationId: shopID, OwnerId: "owner", Admission: id[:]}
 	if _, err := s.Open(ctx, req); status.Code(err) != codes.PermissionDenied {
 		t.Fatal(err)
 	}
@@ -193,7 +196,7 @@ func exerciseConfig(t *testing.T, db store, id [16]byte) {
 	t.Helper()
 	ctx, c := testVoiceClient(t, db)
 	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer test")
-	req := &pb.OpenRequest{OrganizationId: "shop", Admission: id[:], OwnerId: "owner"}
+	req := &pb.OpenRequest{OrganizationId: shopID, Admission: id[:], OwnerId: "owner"}
 	first, err := c.Open(ctx, req)
 	if err != nil || first.ScenarioVersion != "delivery-v1" || first.Variables["name"] != "Ира" {
 		t.Fatal("missing configuration", err)
@@ -213,7 +216,7 @@ func exerciseConfig(t *testing.T, db store, id [16]byte) {
 	if r, err := c.Open(ctx, req); r != nil || status.Code(err) != codes.AlreadyExists {
 		t.Fatal("different owner got admission", err)
 	}
-	req.OrganizationId = "other"
+	req.OrganizationId = otherID
 	req.OwnerId = "owner"
 	if r, err := c.Open(ctx, req); r != nil || status.Code(err) != codes.PermissionDenied {
 		t.Fatal("foreign organization got admission", err)
@@ -227,7 +230,7 @@ func testVoiceClient(t *testing.T, db store) (context.Context, pb.VoiceServiceCl
 		t.Fatal(err)
 	}
 	srv := grpc.NewServer()
-	pb.RegisterVoiceServiceServer(srv, &server{db: db, org: "shop", token: "test"})
+	pb.RegisterVoiceServiceServer(srv, &server{db: db, org: shopID, token: "test"})
 	go srv.Serve(l)
 	t.Cleanup(srv.Stop)
 	conn, err := grpc.NewClient(l.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -255,11 +258,11 @@ func TestFinishOutcome(t *testing.T) {
 	ctx, c := testVoiceClient(t, m)
 	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer test")
 	id := [16]byte{1}
-	opened, err := c.Open(ctx, &pb.OpenRequest{OrganizationId: "shop", OwnerId: "owner", Admission: id[:]})
+	opened, err := c.Open(ctx, &pb.OpenRequest{OrganizationId: shopID, OwnerId: "owner", Admission: id[:]})
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := &pb.SessionKey{OrganizationId: "shop", OwnerId: "owner", SessionId: opened.SessionId}
+	key := &pb.SessionKey{OrganizationId: shopID, OwnerId: "owner", SessionId: opened.SessionId}
 	for _, tc := range []struct{ outcome, node, intent string }{
 		{"", "declined", "no"}, {"invalid", "", "unknown"}, {"finish", "", "no"}, {"finish", "order", "no"},
 		{"finish", "accepted", "no"}, {"finish", "declined", ""}, {"max_steps", "declined", "unknown"}, {"max_clarifications", "", "yes"},
@@ -280,11 +283,11 @@ func TestFinishOutcome(t *testing.T) {
 		t.Fatal("wrong owner", err)
 	}
 	key.OwnerId = "owner"
-	key.OrganizationId = "foreign"
+	key.OrganizationId = otherID
 	if _, err := c.Finish(ctx, f); status.Code(err) != codes.PermissionDenied {
 		t.Fatal("wrong organization", err)
 	}
-	key.OrganizationId = "shop"
+	key.OrganizationId = shopID
 	f.TerminalNode = "reschedule"
 	if _, err := c.Finish(ctx, f); status.Code(err) != codes.AlreadyExists {
 		t.Fatal("conflicting terminal", err)
@@ -292,5 +295,14 @@ func TestFinishOutcome(t *testing.T) {
 	f.TerminalNode = "declined"
 	if _, err := c.Finish(ctx, f); err != nil {
 		t.Fatal("first outcome was overwritten", err)
+	}
+}
+
+func TestRejectLegacyOrganization(t *testing.T) {
+	s := New(nil, "shop", "test")
+	ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("authorization", "Bearer test"))
+	_, err := s.Open(ctx, &pb.OpenRequest{OrganizationId: "shop"})
+	if status.Code(err) != codes.PermissionDenied {
+		t.Fatal(err)
 	}
 }

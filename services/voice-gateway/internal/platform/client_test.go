@@ -20,6 +20,8 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+const shopID = "11111111-1111-4111-8111-111111111111"
+
 type endpoint struct {
 	pb.UnimplementedVoiceServiceServer
 	mu       sync.Mutex
@@ -73,7 +75,7 @@ func TestDelivery(t *testing.T) {
 			}
 			defer conn.Close()
 			var log bytes.Buffer
-			c := New(conn, "shop", "private-token", slog.New(slog.NewJSONHandler(&log, nil)))
+			c := New(conn, shopID, "private-token", slog.New(slog.NewJSONHandler(&log, nil)))
 			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 			defer cancel()
 			h, err := c.Open(ctx, [16]byte{1})
@@ -95,7 +97,7 @@ func TestDelivery(t *testing.T) {
 				if err == nil || time.Since(start) > 3*time.Second {
 					t.Fatal("unbounded finish", err)
 				}
-				for _, value := range []string{"call-1", "session-1", "shop", "voice_finish_failed"} {
+				for _, value := range []string{"call-1", "session-1", shopID, "voice_finish_failed"} {
 					if !strings.Contains(log.String(), value) {
 						t.Fatal(log.String())
 					}
@@ -119,7 +121,7 @@ func TestDelivery(t *testing.T) {
 				}
 			}
 			open := e.requests[0].(*pb.OpenRequest)
-			if open.OwnerId == "" || open.OrganizationId != "shop" {
+			if open.OwnerId == "" || open.OrganizationId != shopID {
 				t.Fatal("missing ownership")
 			}
 			for i := 1; i <= 2; i++ {
@@ -164,7 +166,7 @@ func TestAdmissionConfiguration(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rpc := &configRPC{response: &pb.OpenResponse{CallId: "c", SessionId: "s", ScenarioVersion: tc.version, ScenarioJson: []byte(tc.graph), Variables: map[string]string{"name": "Ира"}}}
-			client := Client{rpc: rpc, org: "shop", log: slog.Default()}
+			client := Client{rpc: rpc, org: shopID, log: slog.Default()}
 			admission, err := client.Open(t.Context(), [16]byte{1})
 			if tc.valid {
 				if err != nil {
@@ -195,7 +197,7 @@ func TestFinishDialogue(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rpc := &configRPC{response: &pb.OpenResponse{CallId: "c", SessionId: "s", ScenarioVersion: "order-v1"}}
-			client := Client{rpc: rpc, org: "shop", log: slog.Default()}
+			client := Client{rpc: rpc, org: shopID, log: slog.Default()}
 			admission, err := client.Open(t.Context(), [16]byte{1})
 			if err != nil {
 				t.Fatal(err)

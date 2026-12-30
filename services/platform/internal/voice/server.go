@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
+	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	"github.com/AntonUpro/voice-ai-platform/internal/transcript"
 	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -68,7 +69,7 @@ func (s *server) authorize(ctx context.Context, org string) error {
 	if s.token == "" || len(auth) != 1 || subtle.ConstantTimeCompare([]byte(auth[0]), []byte("Bearer "+s.token)) != 1 {
 		return status.Error(codes.Unauthenticated, "service authentication required")
 	}
-	if org == "" || org != s.org {
+	if org != s.org || !organization.ValidID(org) {
 		return denied
 	}
 	return nil

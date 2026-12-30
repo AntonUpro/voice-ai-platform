@@ -1,6 +1,6 @@
 name: voice-pilot
 x-auth: &auth
-  VOICE_ORGANIZATION_ID: pilot
+  VOICE_ORGANIZATION_ID: 11111111-1111-4111-8111-111111111111
   VOICE_SERVICE_TOKEN: ${PILOT_TOKEN:?Set PILOT_TOKEN}
 services:
   db:
@@ -12,6 +12,8 @@ services:
       - ../../migrations/001_voice.sql:/docker-entrypoint-initdb.d/001_voice.sql:ro
       - ../../migrations/002_voice_scenarios.sql:/docker-entrypoint-initdb.d/002_voice_scenarios.sql:ro
       - ../../migrations/003_voice_outcomes.sql:/docker-entrypoint-initdb.d/003_voice_outcomes.sql:ro
+      - ../../migrations/004_identity.sql:/docker-entrypoint-initdb.d/004_identity.sql:ro
+      - ../../services/platform/testdata/identity.sql:/docker-entrypoint-initdb.d/005_test_identity.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 2s

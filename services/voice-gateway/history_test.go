@@ -20,6 +20,8 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+const shopID = "11111111-1111-4111-8111-111111111111"
+
 // Keep every request, including duplicates, so a second Finish cannot be hidden
 // by the idempotency of the production service.
 type voiceRecorder struct {
@@ -92,7 +94,7 @@ func TestAudioSocketHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer conn.Close()
-			client := platform.New(conn, "shop", "test-token", slog.Default())
+			client := platform.New(conn, shopID, "test-token", slog.Default())
 
 			audio := localListener(t)
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -113,10 +115,10 @@ func TestAudioSocketHistory(t *testing.T) {
 				t.Fatalf("unexpected RPCs: %v", got)
 			}
 			open, ok := got[0].(*pb.OpenRequest)
-			if !ok || open.OrganizationId != "shop" || open.OwnerId == "" || !bytes.Equal(open.Admission, tc.id[:]) {
+			if !ok || open.OrganizationId != shopID || open.OwnerId == "" || !bytes.Equal(open.Admission, tc.id[:]) {
 				t.Fatal(got[0])
 			}
-			key := &pb.SessionKey{OrganizationId: "shop", OwnerId: open.OwnerId, SessionId: tc.config.SessionId}
+			key := &pb.SessionKey{OrganizationId: shopID, OwnerId: open.OwnerId, SessionId: tc.config.SessionId}
 			for i, text := range tc.turns {
 				speaker := pb.Speaker_SPEAKER_AGENT
 				if i%2 == 1 {

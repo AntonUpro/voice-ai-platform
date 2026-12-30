@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	platformv1 "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -69,8 +70,8 @@ func run(logger *slog.Logger) error {
 	platformv1.RegisterSystemServiceServer(grpcServer, &systemServer{db: db})
 	org, token := os.Getenv("VOICE_ORGANIZATION_ID"), os.Getenv("VOICE_SERVICE_TOKEN")
 	if org != "" || token != "" {
-		if org == "" || token == "" {
-			return errors.New("voice RPC requires organization and service token")
+		if !organization.ValidID(org) || token == "" {
+			return errors.New("voice RPC requires a canonical UUID in VOICE_ORGANIZATION_ID and VOICE_SERVICE_TOKEN")
 		}
 		platformv1.RegisterVoiceServiceServer(grpcServer, voice.New(db, org, token))
 	}
