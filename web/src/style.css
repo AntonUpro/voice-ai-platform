@@ -21,14 +21,14 @@ a { color: inherit; text-decoration: none; }
 .brand-mark { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; color: #101827; background: #a4f5c2; font-size: 16px; font-weight: 800; }
 .docs-link { color: #aab4c3; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: .04em; }
 .docs-link span { color: #a4f5c2; margin-left: 5px; }
-main { max-width: 1230px; margin: 0 auto; padding: 0 clamp(24px, 7vw, 104px); }
+.app-shell main { max-width: 1230px; margin: 0 auto; padding: 0 clamp(24px, 7vw, 104px); }
 .hero { position: relative; padding: clamp(88px, 12vw, 160px) 0 96px; }
 .hero::after { position: absolute; z-index: -1; top: 53px; right: -82px; width: 400px; height: 400px; border: 1px solid #a4f5c217; border-radius: 50%; box-shadow: 0 0 0 42px #a4f5c208, 0 0 0 84px #a4f5c205; content: ''; }
 .eyebrow, .card-index { color: #a4f5c2; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .14em; }
 .eyebrow { display: flex; align-items: center; gap: 12px; }
 .eyebrow-line { width: 26px; height: 1px; background: #a4f5c2; }
-h1 { margin: 30px 0 20px; font-size: clamp(48px, 7.7vw, 92px); font-weight: 600; letter-spacing: -.075em; line-height: 1.02; }
-h1 span { color: #95a2b3; }
+.hero h1 { margin: 30px 0 20px; font-size: clamp(48px, 7.7vw, 92px); font-weight: 600; letter-spacing: -.075em; line-height: 1.02; }
+.hero h1 span { color: #95a2b3; }
 .hero-copy { max-width: 520px; color: #9da9b9; font-size: 15px; line-height: 1.8; }
 .status-card { display: inline-flex; align-items: center; gap: 10px; margin-top: 24px; padding: 11px 15px; border: 1px solid #ffffff15; border-radius: 8px; background: #ffffff06; color: #b6c0cd; font-family: 'DM Mono', monospace; font-size: 11px; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #e8b960; box-shadow: 0 0 10px #e8b96080; }
@@ -39,3 +39,5 @@ h1 span { color: #95a2b3; }
 .capability-card h2 { margin: 22px 0 9px; font-size: 14px; font-weight: 600; letter-spacing: -.02em; }
 .capability-card p { margin: 0; color: #94a1b1; font-size: 11px; line-height: 1.7; }
 @media (max-width: 720px) { .topbar { height: 70px; } .hero { padding: 84px 0 72px; } .hero::after { right: -280px; } .capabilities { grid-template-columns: 1fr; } .capability-card { min-height: 145px; } }
+
+:focus-visible { outline: 3px solid #a4f5c2; outline-offset: 3px; }
