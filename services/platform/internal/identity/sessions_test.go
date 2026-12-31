@@ -17,6 +17,7 @@ import (
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/domain"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/repository/postgres"
 	transport "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/transport/grpc"
+	mail "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/application"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -34,13 +35,14 @@ func (q *queryCount) TraceQueryStart(ctx context.Context, _ *pgx.Conn, d pgx.Tra
 }
 func (*queryCount) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
-func TestPostgresSessions(t *testing.T) {
+type identityRequest func(method, path, token, body, agent string) *httptest.ResponseRecorder
+
+func identityHTTP(t *testing.T, ctx context.Context, clock func() time.Time) (*pgxpool.Pool, *queryCount, identityRequest) {
 	url := os.Getenv("IDENTITY_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("requires disposable PostgreSQL with migrations 001–008")
+		t.Skip("requires disposable PostgreSQL with migrations 001–009")
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
+
 	check := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -49,16 +51,20 @@ func TestPostgresSessions(t *testing.T) {
 	}
 	admin, err := pgxpool.New(ctx, url)
 	check(err)
-	defer admin.Close()
+	t.Cleanup(admin.Close)
 	cfg := admin.Config()
 	cfg.ConnConfig.User = "voice_app"
 	q := new(queryCount)
 	cfg.ConnConfig.Tracer = q
 	db, err := pgxpool.NewWithConfig(ctx, cfg)
 	check(err)
-	defer db.Close()
-	now := time.Now().UTC().Truncate(time.Microsecond)
-	s := &app.Sessions{Repository: postgres.Sessions{DB: db}, Limit: 10, Window: 15 * time.Minute, Now: func() time.Time { return now }}
+	t.Cleanup(db.Close)
+	repo := postgres.Sessions{DB: db}
+	check(repo.Check(ctx))
+	s := &app.Sessions{Repository: repo, Limit: 10, Window: 15 * time.Minute, Now: clock}
+	list, err := domain.ReadBlocklist(strings.NewReader(""))
+	check(err)
+	passwords := &app.Passwords{Repository: repo, Sessions: s, Now: clock, Queue: mail.New(nil, nil, time.Minute, clock), HourlyLimit: 5, Origin: "https://example.invalid", Blocklist: list}
 	mux := runtime.NewServeMux(runtime.WithMetadata(func(_ context.Context, r *http.Request) metadata.MD {
 		md := metadata.Pairs("client-agent", r.UserAgent())
 		if c, err := r.Cookie("__Host-session"); err == nil {
@@ -66,7 +72,7 @@ func TestPostgresSessions(t *testing.T) {
 		}
 		return md
 	}))
-	check(pb.RegisterIdentityServiceHandlerServer(ctx, mux, &transport.Server{Sessions: s}))
+	check(pb.RegisterIdentityServiceHandlerServer(ctx, mux, &transport.Server{Sessions: s, Passwords: passwords}))
 	request := func(method, path, token, body, agent string) *httptest.ResponseRecorder {
 		r := httptest.NewRequestWithContext(ctx, method, "/api/v1/identity/"+path, strings.NewReader(body))
 		if token != "" {
@@ -79,6 +85,20 @@ func TestPostgresSessions(t *testing.T) {
 		mux.ServeHTTP(w, r)
 		return w
 	}
+	return admin, q, request
+}
+
+func TestPostgresSessions(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	admin, q, request := identityHTTP(t, ctx, func() time.Time { return now })
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	expect := func(w *httptest.ResponseRecorder, code int) {
 		t.Helper()
 		if w.Code != code {
@@ -88,7 +108,7 @@ func TestPostgresSessions(t *testing.T) {
 	email := strings.ToLower(rand.Text()) + "@example.invalid"
 	other := "other-" + email
 	const password = " свеча на подоконнике "
-	_, err = admin.Exec(ctx, `INSERT INTO users(name,email,password_hash,email_verified_at) VALUES ('First',$1,$3,NULL),('Other',$2,$3,now())`, email, other, domain.HashPassword(password))
+	_, err := admin.Exec(ctx, `INSERT INTO users(name,email,password_hash,email_verified_at) VALUES ('First',$1,$3,NULL),('Other',$2,$3,now())`, email, other, domain.HashPassword(password))
 	check(err)
 	login := func(addr, pw, agent string) *httptest.ResponseRecorder {
 		return request("POST", "login", "", fmt.Sprintf(`{"email":%q,"password":%q}`, addr, pw), agent)

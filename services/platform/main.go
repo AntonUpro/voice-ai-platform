@@ -106,6 +106,16 @@ func run(logger *slog.Logger) error {
 	}
 	sessions := &identity.Sessions{Repository: sessionRepo, Now: time.Now, Limit: limit, Window: window}
 
+	resetLimit, err := strconv.Atoi(env("PASSWORD_RESET_HOURLY_LIMIT", "5"))
+	if err != nil || resetLimit < 1 {
+		return errors.New("invalid PASSWORD_RESET_HOURLY_LIMIT")
+	}
+	passwords := &identity.Passwords{
+		Repository: sessionRepo, Sessions: sessions, Queue: queue,
+		Origin: registration.Origin, Blocklist: registration.Blocklist,
+		HourlyLimit: resetLimit, Now: time.Now,
+	}
+
 	address := ":" + env("PLATFORM_GRPC_PORT", "9000")
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
@@ -113,7 +123,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	grpcServer := grpc.NewServer()
-	platformv1.RegisterIdentityServiceServer(grpcServer, &identitygrpc.Server{Registration: registration, Sessions: sessions})
+	platformv1.RegisterIdentityServiceServer(grpcServer, &identitygrpc.Server{Registration: registration, Sessions: sessions, Passwords: passwords})
 	platformv1.RegisterSystemServiceServer(grpcServer, &systemServer{db: db})
 	org, token := os.Getenv("VOICE_ORGANIZATION_ID"), os.Getenv("VOICE_SERVICE_TOKEN")
 	if org != "" || token != "" {

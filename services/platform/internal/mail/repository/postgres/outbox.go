@@ -27,27 +27,37 @@ func (q *Outbox) Check(ctx context.Context) error {
 
 // InTx binds both the limit and the job to the caller's transaction.
 func InTx(tx pgx.Tx) application.Writer {
-	return writer{tx}.reserveAndInsert
+	return writer{tx: tx}.reserveAndInsert
 }
 
-type writer struct{ tx pgx.Tx }
+// ReserveOnly applies the same resend interval without mailing an unknown address.
+func ReserveOnly(tx pgx.Tx) application.Writer {
+	return writer{tx: tx, reserveOnly: true}.reserveAndInsert
+}
+
+type writer struct {
+	tx          pgx.Tx
+	reserveOnly bool
+}
 
 func (w writer) reserveAndInsert(ctx context.Context, action domain.Action, m domain.Message, now, cutoff time.Time) error {
 	key := sha256.Sum256([]byte(strings.ToLower(m.To)))
 
-	tag, err := w.tx.Exec(ctx, `
+	var accepted bool
+	err := w.tx.QueryRow(ctx, `
   WITH accepted AS (
    INSERT INTO mail_limits (recipient_hash,action,requested_at) VALUES ($1,$2,$3)
    ON CONFLICT (recipient_hash,action) DO UPDATE SET requested_at=excluded.requested_at
    WHERE mail_limits.requested_at <= $4
    RETURNING 1
-  )
+  ), queued AS (
   INSERT INTO mail_outbox (recipient,subject,body,created_at,available_at)
-  SELECT $5,$6,$7,$3,$3 FROM accepted`, key[:], action, now, cutoff, m.To, m.Subject, m.Body)
+  SELECT $5,$6,$7,$3,$3 FROM accepted WHERE NOT $8::boolean
+  ) SELECT EXISTS (SELECT FROM accepted)`, key[:], action, now, cutoff, m.To, m.Subject, m.Body, w.reserveOnly).Scan(&accepted)
 	if err != nil {
 		return errors.New("cannot enqueue system mail")
 	}
-	if tag.RowsAffected() == 0 {
+	if !accepted {
 		return domain.ErrRateLimited
 	}
 	return nil

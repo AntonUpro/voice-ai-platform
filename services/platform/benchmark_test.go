@@ -76,6 +76,21 @@ func BenchmarkPostgres(b *testing.B) {
 			}
 		})
 	})
+	b.Run("RequestPasswordReset", func(b *testing.B) {
+		measure(b, &queries, func() operation {
+			email := rand.Text() + "@example.invalid"
+			if _, err := db.Exec(ctx, "SELECT issue_verification($1,'Test','fixture',$2,now())", email, []byte(rand.Text())); err != nil {
+				b.Fatal(err)
+			}
+			now := time.Now()
+			clock := func() time.Time { return now }
+			service := identity.Passwords{Repository: postgres.Sessions{DB: db}, Queue: mail.New(nil, nil, time.Minute, clock), HourlyLimit: 5, Origin: "https://example.invalid", Now: clock}
+			return func() error {
+				now = now.Add(time.Hour)
+				return service.RequestPasswordReset(ctx, email)
+			}
+		})
+	})
 	b.Run("Self", func(b *testing.B) {
 		profiles := postgres.NewProfileRepository(db)
 		measure(b, &queries, func() operation {

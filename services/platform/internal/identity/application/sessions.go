@@ -42,6 +42,7 @@ type SessionAccess interface {
 	List(context.Context) ([]Session, error)
 	Revoke(context.Context, string) (bool, error)
 	Logout(context.Context, bool) error
+	ChangePassword(context.Context, func(string) (string, error)) error
 }
 
 type SessionRepository interface {

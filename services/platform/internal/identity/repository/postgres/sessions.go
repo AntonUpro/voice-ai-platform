@@ -14,9 +14,11 @@ type Sessions struct{ DB *pgxpool.Pool }
 
 func (r Sessions) Check(ctx context.Context) error {
 	var ok bool
-	err := r.DB.QueryRow(ctx, `SELECT row_security_active('user_sessions') AND row_security_active('session_events')`).Scan(&ok)
+	err := r.DB.QueryRow(ctx, `SELECT row_security_active('user_sessions') AND row_security_active('session_events')
+ AND to_regclass('password_resets') IS NOT NULL
+ AND to_regclass('password_reset_limits') IS NOT NULL`).Scan(&ok)
 	if err != nil || !ok {
-		return errors.New("sessions require migration 008 and active row security")
+		return errors.New("sessions require migrations 008–009 and active row security")
 	}
 	return nil
 }

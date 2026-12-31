@@ -19,6 +19,7 @@ type Server struct {
 	pb.UnimplementedIdentityServiceServer
 	Registration *application.Registration
 	Sessions     *application.Sessions
+	Passwords    *application.Passwords
 }
 
 func (s *Server) Register(ctx context.Context, r *pb.RegisterRequest) (*pb.RegisterResponse, error) {
@@ -55,11 +56,24 @@ func rpcError(err error) error {
 		return nil
 	case errors.Is(err, application.ErrRateLimited), errors.Is(err, mail.ErrRateLimited):
 		return status.Error(codes.ResourceExhausted, "too many requests")
-	case errors.Is(err, domain.ErrPassword), errors.Is(err, application.ErrRegistration), errors.Is(err, application.ErrVerification):
+	case errors.Is(err, application.ErrResetLink), errors.Is(err, application.ErrCurrentPassword),
+		errors.Is(err, domain.ErrPassword), errors.Is(err, application.ErrRegistration), errors.Is(err, application.ErrVerification):
 		return status.Error(codes.InvalidArgument, err.Error())
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return status.FromContextError(err).Err()
 	default:
 		return status.Error(codes.Internal, "identity operation failed")
 	}
+}
+
+func (s *Server) RequestPasswordReset(ctx context.Context, r *pb.RequestPasswordResetRequest) (*pb.RequestPasswordResetResponse, error) {
+	return &pb.RequestPasswordResetResponse{}, rpcError(s.Passwords.RequestPasswordReset(ctx, r.Email))
+}
+
+func (s *Server) ResetPassword(ctx context.Context, r *pb.ResetPasswordRequest) (*pb.ResetPasswordResponse, error) {
+	return &pb.ResetPasswordResponse{}, rpcError(s.Passwords.ResetPassword(ctx, r.Token, r.NewPassword))
+}
+
+func (s *Server) ChangePassword(ctx context.Context, r *pb.ChangePasswordRequest) (*pb.ChangePasswordResponse, error) {
+	return &pb.ChangePasswordResponse{}, rpcError(s.Passwords.ChangePassword(ctx, incoming(ctx, "session-token"), r.CurrentPassword, r.NewPassword))
 }

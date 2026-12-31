@@ -22,6 +22,13 @@ export interface RpcStatus {
   details?: ProtobufAny[];
 }
 
+export interface V1ChangePasswordRequest {
+  currentPassword?: string;
+  newPassword?: string;
+}
+
+export type V1ChangePasswordResponse = object;
+
 export interface V1GetProfileResponse {
   name?: string;
   email?: string;
@@ -55,11 +62,24 @@ export interface V1RegisterRequest {
 
 export type V1RegisterResponse = object;
 
+export interface V1RequestPasswordResetRequest {
+  email?: string;
+}
+
+export type V1RequestPasswordResetResponse = object;
+
 export interface V1ResendVerificationRequest {
   email?: string;
 }
 
 export type V1ResendVerificationResponse = object;
+
+export interface V1ResetPasswordRequest {
+  token?: string;
+  newPassword?: string;
+}
+
+export type V1ResetPasswordResponse = object;
 
 export type V1RevokeSessionResponse = object;
 
@@ -353,6 +373,26 @@ export class Api<
      * No description
      *
      * @tags IdentityService
+     * @name IdentityServiceChangePassword
+     * @request POST:/api/v1/identity/change-password
+     */
+    identityServiceChangePassword: (
+      body: V1ChangePasswordRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ChangePasswordResponse, RpcStatus>({
+        path: `/api/v1/identity/change-password`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
      * @name IdentityServiceLogin
      * @request POST:/api/v1/identity/login
      */
@@ -455,6 +495,26 @@ export class Api<
      * No description
      *
      * @tags IdentityService
+     * @name IdentityServiceRequestPasswordReset
+     * @request POST:/api/v1/identity/request-password-reset
+     */
+    identityServiceRequestPasswordReset: (
+      body: V1RequestPasswordResetRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1RequestPasswordResetResponse, RpcStatus>({
+        path: `/api/v1/identity/request-password-reset`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
      * @name IdentityServiceResendVerification
      * @request POST:/api/v1/identity/resend-verification
      */
@@ -464,6 +524,26 @@ export class Api<
     ) =>
       this.request<V1ResendVerificationResponse, RpcStatus>({
         path: `/api/v1/identity/resend-verification`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceResetPassword
+     * @request POST:/api/v1/identity/reset-password
+     */
+    identityServiceResetPassword: (
+      body: V1ResetPasswordRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ResetPasswordResponse, RpcStatus>({
+        path: `/api/v1/identity/reset-password`,
         method: "POST",
         body: body,
         type: ContentType.Json,
