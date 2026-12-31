@@ -1,0 +1,113 @@
+package domain
+
+import (
+	"errors"
+	"regexp"
+	"slices"
+
+	"github.com/AntonUpro/voice-ai-platform/internal/organization"
+)
+
+type Range struct{ Min, Max int32 }
+
+type Voice struct {
+	ID, Name string
+	WAV      []byte `json:"-"`
+}
+
+type Model struct {
+	ID, Kind, Language, Unit, UnavailableReason string
+	Streaming                                   bool
+	Organizations                               []string
+	Voices                                      []Voice
+	SpeedPercent, PitchSemitones                *Range
+}
+
+type Catalog []Model
+
+var identifier = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+func (c Catalog) Validate() error {
+	seen := map[string]bool{}
+	for _, m := range c {
+		if !identifier.MatchString(m.ID) || seen[m.ID] || m.Language == "" || m.Unit == "" || (m.Kind != "asr" && m.Kind != "tts" && m.Kind != "llm") {
+			return errors.New("invalid or duplicate model")
+		}
+		seen[m.ID] = true
+		for _, org := range m.Organizations {
+			if !organization.ValidID(org) {
+				return errors.New("invalid model organization")
+			}
+		}
+		if m.Kind != "tts" && (len(m.Voices) > 0 || m.SpeedPercent != nil || m.PitchSemitones != nil) {
+			return errors.New("voice settings require tts")
+		}
+		if r := m.SpeedPercent; r != nil && (r.Min < 50 || r.Min > 100 || r.Max < 100 || r.Max > 200) {
+			return errors.New("invalid speed range")
+		}
+		if r := m.PitchSemitones; r != nil && (r.Min < -12 || r.Min > 0 || r.Max < 0 || r.Max > 12) {
+			return errors.New("invalid pitch range")
+		}
+		voices := map[string]bool{}
+		for _, v := range m.Voices {
+			if !identifier.MatchString(v.ID) || voices[v.ID] || v.Name == "" {
+				return errors.New("invalid or duplicate voice")
+			}
+			voices[v.ID] = true
+		}
+	}
+	return nil
+}
+
+func (c Catalog) ForOrganization(org string) Catalog {
+	var out Catalog
+	for _, m := range c {
+		if m.Organizations == nil || slices.Contains(m.Organizations, org) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+type Speech struct {
+	Language, Voice, ASR, TTS, LLM string
+	SpeedPercent, PitchSemitones   *int32
+}
+
+func (r *Range) allows(value *int32) bool {
+	return value == nil || r != nil && *value >= r.Min && *value <= r.Max
+}
+
+func (c Catalog) Voice(tts, voice string) (Voice, bool) {
+	for _, m := range c {
+		if m.Kind == "tts" && m.ID == tts && m.UnavailableReason == "" {
+			for _, v := range m.Voices {
+				if v.ID == voice {
+					return v, true
+				}
+			}
+		}
+	}
+	return Voice{}, false
+}
+
+func (c Catalog) Accepts(s Speech) bool {
+	if _, ok := c.Voice(s.TTS, s.Voice); !ok {
+		return false
+	}
+	var asr, tts, llm bool
+	for _, m := range c {
+		if m.Language != s.Language || m.UnavailableReason != "" {
+			continue
+		}
+		switch m.Kind {
+		case "asr":
+			asr = asr || m.ID == s.ASR
+		case "llm":
+			llm = llm || m.ID == s.LLM
+		case "tts":
+			tts = tts || m.ID == s.TTS && m.SpeedPercent.allows(s.SpeedPercent) && m.PitchSemitones.allows(s.PitchSemitones)
+		}
+	}
+	return asr && tts && llm
+}

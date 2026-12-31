@@ -107,6 +107,10 @@ func run(logger *slog.Logger) error {
 	if err := sessionRepo.Check(connectCtx); err != nil {
 		return err
 	}
+	models, err := loadCatalog(os.Getenv("MODEL_CATALOG_FILE"), env("VOICE_SAMPLE_DIR", "local-models/.cache/samples"))
+	if err != nil {
+		return err
+	}
 	agentRepo := agentpg.Repository{Sessions: sessionRepo, Now: time.Now}
 	if err := agentRepo.Check(connectCtx); err != nil {
 		return err
@@ -136,7 +140,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	grpcServer := grpc.NewServer()
-	platformv1.RegisterAgentServiceServer(grpcServer, &agentgrpc.Server{Service: agents.Service{Repository: agentRepo}})
+	platformv1.RegisterAgentServiceServer(grpcServer, &agentgrpc.Server{Service: agents.Service{Repository: agentRepo, Models: models}})
 	platformv1.RegisterIdentityServiceServer(grpcServer, &identitygrpc.Server{Registration: registration, Sessions: sessions, Passwords: passwords, Staff: staff})
 	platformv1.RegisterSystemServiceServer(grpcServer, &systemServer{db: db})
 	org, token := os.Getenv("VOICE_ORGANIZATION_ID"), os.Getenv("VOICE_SERVICE_TOKEN")

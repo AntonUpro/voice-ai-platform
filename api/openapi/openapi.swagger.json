@@ -1070,6 +1070,78 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/model-catalog": {
+      "get": {
+        "operationId": "AgentService_GetModelCatalog",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetModelCatalogResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/model-catalog/{tts}/voices/{voice}/sample": {
+      "get": {
+        "operationId": "AgentService_GetVoiceSample",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetVoiceSampleResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "tts",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "voice",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/ownership-transfers": {
       "post": {
         "operationId": "IdentityService_ProposeOwnershipTransfer",
@@ -1349,6 +1421,9 @@
         },
         "description": {
           "type": "string"
+        },
+        "speech": {
+          "$ref": "#/definitions/v1AgentSpeech"
         }
       }
     },
@@ -1367,6 +1442,9 @@
         "expectedRevision": {
           "type": "integer",
           "format": "int32"
+        },
+        "speech": {
+          "$ref": "#/definitions/v1AgentSpeech"
         }
       }
     },
@@ -1488,6 +1566,73 @@
         },
         "status": {
           "type": "string"
+        },
+        "speech": {
+          "$ref": "#/definitions/v1AgentSpeech"
+        }
+      }
+    },
+    "v1AgentModel": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "streaming": {
+          "type": "boolean"
+        },
+        "unavailableReason": {
+          "type": "string"
+        },
+        "voices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ModelVoice"
+          }
+        },
+        "speedPercent": {
+          "$ref": "#/definitions/v1ParameterRange"
+        },
+        "pitchSemitones": {
+          "$ref": "#/definitions/v1ParameterRange"
+        }
+      }
+    },
+    "v1AgentSpeech": {
+      "type": "object",
+      "properties": {
+        "language": {
+          "type": "string"
+        },
+        "voice": {
+          "type": "string"
+        },
+        "asr": {
+          "type": "string"
+        },
+        "tts": {
+          "type": "string"
+        },
+        "llm": {
+          "type": "string"
+        },
+        "speedPercent": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "pitchSemitones": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -1596,6 +1741,18 @@
         }
       }
     },
+    "v1GetModelCatalogResponse": {
+      "type": "object",
+      "properties": {
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AgentModel"
+          }
+        }
+      }
+    },
     "v1GetOrganizationResponse": {
       "type": "object",
       "properties": {
@@ -1620,6 +1777,15 @@
         },
         "email": {
           "type": "string"
+        }
+      }
+    },
+    "v1GetVoiceSampleResponse": {
+      "type": "object",
+      "properties": {
+        "wav": {
+          "type": "string",
+          "format": "byte"
         }
       }
     },
@@ -1774,6 +1940,20 @@
         }
       }
     },
+    "v1ModelVoice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "hasSample": {
+          "type": "boolean"
+        }
+      }
+    },
     "v1Organization": {
       "type": "object",
       "properties": {
@@ -1806,6 +1986,19 @@
         "expiresAt": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "v1ParameterRange": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "max": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },

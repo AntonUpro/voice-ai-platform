@@ -35,6 +35,8 @@ func rpcError(err error) error {
 		return status.Error(codes.NotFound, "agent or organization not found")
 	case errors.Is(err, app.ErrConflict):
 		return status.Error(codes.Aborted, app.ErrConflict.Error())
+	case errors.Is(err, app.ErrSpeech):
+		return status.Error(codes.InvalidArgument, app.ErrSpeech.Error())
 	case errors.Is(err, app.ErrInvalid):
 		return status.Error(codes.InvalidArgument, app.ErrInvalid.Error())
 	default:
@@ -43,7 +45,7 @@ func rpcError(err error) error {
 }
 
 func agent(a app.Agent) *pb.Agent {
-	return &pb.Agent{Id: a.ID, Title: a.Title, Name: a.Name, Description: a.Description, Revision: a.Revision, Status: "draft"}
+	return &pb.Agent{Id: a.ID, Title: a.Title, Name: a.Name, Description: a.Description, Revision: a.Revision, Status: "draft", Speech: speechMessage(a.Speech)}
 }
 
 func (s *Server) ListAgents(ctx context.Context, r *pb.ListAgentsRequest) (*pb.ListAgentsResponse, error) {
@@ -67,7 +69,7 @@ func (s *Server) GetAgent(ctx context.Context, r *pb.GetAgentRequest) (*pb.GetAg
 }
 
 func (s *Server) CreateAgent(ctx context.Context, r *pb.CreateAgentRequest) (*pb.CreateAgentResponse, error) {
-	a, err := s.Service.Save(ctx, token(ctx), r.OrganizationId, app.Agent{Title: r.Title, Name: r.Name, Description: r.Description})
+	a, err := s.Service.Save(ctx, token(ctx), r.OrganizationId, app.Agent{Title: r.Title, Name: r.Name, Speech: speech(r.Speech), Description: r.Description})
 	if err != nil {
 		return nil, rpcError(err)
 	}
@@ -78,7 +80,7 @@ func (s *Server) UpdateAgent(ctx context.Context, r *pb.UpdateAgentRequest) (*pb
 	if r.AgentId == "" {
 		return nil, rpcError(app.ErrInvalid)
 	}
-	a, err := s.Service.Save(ctx, token(ctx), r.OrganizationId, app.Agent{ID: r.AgentId, Title: r.Title, Name: r.Name, Description: r.Description, Revision: r.ExpectedRevision})
+	a, err := s.Service.Save(ctx, token(ctx), r.OrganizationId, app.Agent{ID: r.AgentId, Title: r.Title, Name: r.Name, Speech: speech(r.Speech), Description: r.Description, Revision: r.ExpectedRevision})
 	if err != nil {
 		return nil, rpcError(err)
 	}

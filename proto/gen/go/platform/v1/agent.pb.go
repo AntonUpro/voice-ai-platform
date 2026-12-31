@@ -30,6 +30,7 @@ type Agent struct {
 	Description   string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	Revision      int32                  `protobuf:"varint,5,opt,name=revision,proto3" json:"revision,omitempty"`
 	Status        string                 `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	Speech        *AgentSpeech           `protobuf:"bytes,7,opt,name=speech,proto3" json:"speech,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -106,12 +107,20 @@ func (x *Agent) GetStatus() string {
 	return ""
 }
 
+func (x *Agent) GetSpeech() *AgentSpeech {
+	if x != nil {
+		return x.Speech
+	}
+	return nil
+}
+
 type CreateAgentRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
 	Title          string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	Name           string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	Description    string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	Speech         *AgentSpeech           `protobuf:"bytes,5,opt,name=speech,proto3" json:"speech,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -172,6 +181,13 @@ func (x *CreateAgentRequest) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *CreateAgentRequest) GetSpeech() *AgentSpeech {
+	if x != nil {
+		return x.Speech
+	}
+	return nil
 }
 
 type CreateAgentResponse struct {
@@ -410,6 +426,7 @@ type UpdateAgentRequest struct {
 	Name             string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
 	Description      string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
 	ExpectedRevision int32                  `protobuf:"varint,6,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	Speech           *AgentSpeech           `protobuf:"bytes,7,opt,name=speech,proto3" json:"speech,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -486,6 +503,13 @@ func (x *UpdateAgentRequest) GetExpectedRevision() int32 {
 	return 0
 }
 
+func (x *UpdateAgentRequest) GetSpeech() *AgentSpeech {
+	if x != nil {
+		return x.Speech
+	}
+	return nil
+}
+
 type UpdateAgentResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Agent         *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
@@ -530,23 +554,529 @@ func (x *UpdateAgentResponse) GetAgent() *Agent {
 	return nil
 }
 
+type AgentSpeech struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Language       string                 `protobuf:"bytes,1,opt,name=language,proto3" json:"language,omitempty"`
+	Voice          string                 `protobuf:"bytes,2,opt,name=voice,proto3" json:"voice,omitempty"`
+	Asr            string                 `protobuf:"bytes,3,opt,name=asr,proto3" json:"asr,omitempty"`
+	Tts            string                 `protobuf:"bytes,4,opt,name=tts,proto3" json:"tts,omitempty"`
+	Llm            string                 `protobuf:"bytes,5,opt,name=llm,proto3" json:"llm,omitempty"`
+	SpeedPercent   *int32                 `protobuf:"varint,6,opt,name=speed_percent,json=speedPercent,proto3,oneof" json:"speed_percent,omitempty"`
+	PitchSemitones *int32                 `protobuf:"varint,7,opt,name=pitch_semitones,json=pitchSemitones,proto3,oneof" json:"pitch_semitones,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *AgentSpeech) Reset() {
+	*x = AgentSpeech{}
+	mi := &file_platform_v1_agent_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentSpeech) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentSpeech) ProtoMessage() {}
+
+func (x *AgentSpeech) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentSpeech.ProtoReflect.Descriptor instead.
+func (*AgentSpeech) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *AgentSpeech) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *AgentSpeech) GetVoice() string {
+	if x != nil {
+		return x.Voice
+	}
+	return ""
+}
+
+func (x *AgentSpeech) GetAsr() string {
+	if x != nil {
+		return x.Asr
+	}
+	return ""
+}
+
+func (x *AgentSpeech) GetTts() string {
+	if x != nil {
+		return x.Tts
+	}
+	return ""
+}
+
+func (x *AgentSpeech) GetLlm() string {
+	if x != nil {
+		return x.Llm
+	}
+	return ""
+}
+
+func (x *AgentSpeech) GetSpeedPercent() int32 {
+	if x != nil && x.SpeedPercent != nil {
+		return *x.SpeedPercent
+	}
+	return 0
+}
+
+func (x *AgentSpeech) GetPitchSemitones() int32 {
+	if x != nil && x.PitchSemitones != nil {
+		return *x.PitchSemitones
+	}
+	return 0
+}
+
+type GetModelCatalogRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetModelCatalogRequest) Reset() {
+	*x = GetModelCatalogRequest{}
+	mi := &file_platform_v1_agent_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetModelCatalogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetModelCatalogRequest) ProtoMessage() {}
+
+func (x *GetModelCatalogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetModelCatalogRequest.ProtoReflect.Descriptor instead.
+func (*GetModelCatalogRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetModelCatalogRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+type GetModelCatalogResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Models        []*AgentModel          `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetModelCatalogResponse) Reset() {
+	*x = GetModelCatalogResponse{}
+	mi := &file_platform_v1_agent_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetModelCatalogResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetModelCatalogResponse) ProtoMessage() {}
+
+func (x *GetModelCatalogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetModelCatalogResponse.ProtoReflect.Descriptor instead.
+func (*GetModelCatalogResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetModelCatalogResponse) GetModels() []*AgentModel {
+	if x != nil {
+		return x.Models
+	}
+	return nil
+}
+
+type AgentModel struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind              string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Language          string                 `protobuf:"bytes,3,opt,name=language,proto3" json:"language,omitempty"`
+	Unit              string                 `protobuf:"bytes,4,opt,name=unit,proto3" json:"unit,omitempty"`
+	Streaming         bool                   `protobuf:"varint,5,opt,name=streaming,proto3" json:"streaming,omitempty"`
+	UnavailableReason string                 `protobuf:"bytes,6,opt,name=unavailable_reason,json=unavailableReason,proto3" json:"unavailable_reason,omitempty"`
+	Voices            []*ModelVoice          `protobuf:"bytes,7,rep,name=voices,proto3" json:"voices,omitempty"`
+	SpeedPercent      *ParameterRange        `protobuf:"bytes,8,opt,name=speed_percent,json=speedPercent,proto3" json:"speed_percent,omitempty"`
+	PitchSemitones    *ParameterRange        `protobuf:"bytes,9,opt,name=pitch_semitones,json=pitchSemitones,proto3" json:"pitch_semitones,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *AgentModel) Reset() {
+	*x = AgentModel{}
+	mi := &file_platform_v1_agent_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentModel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentModel) ProtoMessage() {}
+
+func (x *AgentModel) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentModel.ProtoReflect.Descriptor instead.
+func (*AgentModel) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *AgentModel) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AgentModel) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *AgentModel) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *AgentModel) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *AgentModel) GetStreaming() bool {
+	if x != nil {
+		return x.Streaming
+	}
+	return false
+}
+
+func (x *AgentModel) GetUnavailableReason() string {
+	if x != nil {
+		return x.UnavailableReason
+	}
+	return ""
+}
+
+func (x *AgentModel) GetVoices() []*ModelVoice {
+	if x != nil {
+		return x.Voices
+	}
+	return nil
+}
+
+func (x *AgentModel) GetSpeedPercent() *ParameterRange {
+	if x != nil {
+		return x.SpeedPercent
+	}
+	return nil
+}
+
+func (x *AgentModel) GetPitchSemitones() *ParameterRange {
+	if x != nil {
+		return x.PitchSemitones
+	}
+	return nil
+}
+
+type ParameterRange struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Min           int32                  `protobuf:"varint,1,opt,name=min,proto3" json:"min,omitempty"`
+	Max           int32                  `protobuf:"varint,2,opt,name=max,proto3" json:"max,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ParameterRange) Reset() {
+	*x = ParameterRange{}
+	mi := &file_platform_v1_agent_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ParameterRange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ParameterRange) ProtoMessage() {}
+
+func (x *ParameterRange) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ParameterRange.ProtoReflect.Descriptor instead.
+func (*ParameterRange) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ParameterRange) GetMin() int32 {
+	if x != nil {
+		return x.Min
+	}
+	return 0
+}
+
+func (x *ParameterRange) GetMax() int32 {
+	if x != nil {
+		return x.Max
+	}
+	return 0
+}
+
+type ModelVoice struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	HasSample     bool                   `protobuf:"varint,3,opt,name=has_sample,json=hasSample,proto3" json:"has_sample,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelVoice) Reset() {
+	*x = ModelVoice{}
+	mi := &file_platform_v1_agent_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelVoice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelVoice) ProtoMessage() {}
+
+func (x *ModelVoice) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelVoice.ProtoReflect.Descriptor instead.
+func (*ModelVoice) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ModelVoice) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ModelVoice) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ModelVoice) GetHasSample() bool {
+	if x != nil {
+		return x.HasSample
+	}
+	return false
+}
+
+type GetVoiceSampleRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	Tts            string                 `protobuf:"bytes,2,opt,name=tts,proto3" json:"tts,omitempty"`
+	Voice          string                 `protobuf:"bytes,3,opt,name=voice,proto3" json:"voice,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetVoiceSampleRequest) Reset() {
+	*x = GetVoiceSampleRequest{}
+	mi := &file_platform_v1_agent_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVoiceSampleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVoiceSampleRequest) ProtoMessage() {}
+
+func (x *GetVoiceSampleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVoiceSampleRequest.ProtoReflect.Descriptor instead.
+func (*GetVoiceSampleRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *GetVoiceSampleRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *GetVoiceSampleRequest) GetTts() string {
+	if x != nil {
+		return x.Tts
+	}
+	return ""
+}
+
+func (x *GetVoiceSampleRequest) GetVoice() string {
+	if x != nil {
+		return x.Voice
+	}
+	return ""
+}
+
+type GetVoiceSampleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Wav           []byte                 `protobuf:"bytes,1,opt,name=wav,proto3" json:"wav,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVoiceSampleResponse) Reset() {
+	*x = GetVoiceSampleResponse{}
+	mi := &file_platform_v1_agent_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVoiceSampleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVoiceSampleResponse) ProtoMessage() {}
+
+func (x *GetVoiceSampleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVoiceSampleResponse.ProtoReflect.Descriptor instead.
+func (*GetVoiceSampleResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetVoiceSampleResponse) GetWav() []byte {
+	if x != nil {
+		return x.Wav
+	}
+	return nil
+}
+
 var File_platform_v1_agent_proto protoreflect.FileDescriptor
 
 const file_platform_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x17platform/v1/agent.proto\x12\vplatform.v1\x1a\x1cgoogle/api/annotations.proto\"\x97\x01\n" +
+	"\x17platform/v1/agent.proto\x12\vplatform.v1\x1a\x1cgoogle/api/annotations.proto\"\xc9\x01\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x1a\n" +
 	"\brevision\x18\x05 \x01(\x05R\brevision\x12\x16\n" +
-	"\x06status\x18\x06 \x01(\tR\x06status\"\x89\x01\n" +
+	"\x06status\x18\x06 \x01(\tR\x06status\x120\n" +
+	"\x06speech\x18\a \x01(\v2\x18.platform.v1.AgentSpeechR\x06speech\"\xbb\x01\n" +
 	"\x12CreateAgentRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12 \n" +
-	"\vdescription\x18\x04 \x01(\tR\vdescription\"?\n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x120\n" +
+	"\x06speech\x18\x05 \x01(\v2\x18.platform.v1.AgentSpeechR\x06speech\"?\n" +
 	"\x13CreateAgentResponse\x12(\n" +
 	"\x05agent\x18\x01 \x01(\v2\x12.platform.v1.AgentR\x05agent\"U\n" +
 	"\x0fGetAgentRequest\x12'\n" +
@@ -557,17 +1087,60 @@ const file_platform_v1_agent_proto_rawDesc = "" +
 	"\x11ListAgentsRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"@\n" +
 	"\x12ListAgentsResponse\x12*\n" +
-	"\x06agents\x18\x01 \x03(\v2\x12.platform.v1.AgentR\x06agents\"\xd1\x01\n" +
+	"\x06agents\x18\x01 \x03(\v2\x12.platform.v1.AgentR\x06agents\"\x83\x02\n" +
 	"\x12UpdateAgentRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x19\n" +
 	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x12\n" +
 	"\x04name\x18\x04 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x05 \x01(\tR\vdescription\x12+\n" +
-	"\x11expected_revision\x18\x06 \x01(\x05R\x10expectedRevision\"?\n" +
+	"\x11expected_revision\x18\x06 \x01(\x05R\x10expectedRevision\x120\n" +
+	"\x06speech\x18\a \x01(\v2\x18.platform.v1.AgentSpeechR\x06speech\"?\n" +
 	"\x13UpdateAgentResponse\x12(\n" +
-	"\x05agent\x18\x01 \x01(\v2\x12.platform.v1.AgentR\x05agent2\xca\x04\n" +
-	"\fAgentService\x12\x8b\x01\n" +
+	"\x05agent\x18\x01 \x01(\v2\x12.platform.v1.AgentR\x05agent\"\xf3\x01\n" +
+	"\vAgentSpeech\x12\x1a\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\x12\x14\n" +
+	"\x05voice\x18\x02 \x01(\tR\x05voice\x12\x10\n" +
+	"\x03asr\x18\x03 \x01(\tR\x03asr\x12\x10\n" +
+	"\x03tts\x18\x04 \x01(\tR\x03tts\x12\x10\n" +
+	"\x03llm\x18\x05 \x01(\tR\x03llm\x12(\n" +
+	"\rspeed_percent\x18\x06 \x01(\x05H\x00R\fspeedPercent\x88\x01\x01\x12,\n" +
+	"\x0fpitch_semitones\x18\a \x01(\x05H\x01R\x0epitchSemitones\x88\x01\x01B\x10\n" +
+	"\x0e_speed_percentB\x12\n" +
+	"\x10_pitch_semitones\"A\n" +
+	"\x16GetModelCatalogRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"J\n" +
+	"\x17GetModelCatalogResponse\x12/\n" +
+	"\x06models\x18\x01 \x03(\v2\x17.platform.v1.AgentModelR\x06models\"\xe6\x02\n" +
+	"\n" +
+	"AgentModel\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1a\n" +
+	"\blanguage\x18\x03 \x01(\tR\blanguage\x12\x12\n" +
+	"\x04unit\x18\x04 \x01(\tR\x04unit\x12\x1c\n" +
+	"\tstreaming\x18\x05 \x01(\bR\tstreaming\x12-\n" +
+	"\x12unavailable_reason\x18\x06 \x01(\tR\x11unavailableReason\x12/\n" +
+	"\x06voices\x18\a \x03(\v2\x17.platform.v1.ModelVoiceR\x06voices\x12@\n" +
+	"\rspeed_percent\x18\b \x01(\v2\x1b.platform.v1.ParameterRangeR\fspeedPercent\x12D\n" +
+	"\x0fpitch_semitones\x18\t \x01(\v2\x1b.platform.v1.ParameterRangeR\x0epitchSemitones\"4\n" +
+	"\x0eParameterRange\x12\x10\n" +
+	"\x03min\x18\x01 \x01(\x05R\x03min\x12\x10\n" +
+	"\x03max\x18\x02 \x01(\x05R\x03max\"O\n" +
+	"\n" +
+	"ModelVoice\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"has_sample\x18\x03 \x01(\bR\thasSample\"h\n" +
+	"\x15GetVoiceSampleRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x10\n" +
+	"\x03tts\x18\x02 \x01(\tR\x03tts\x12\x14\n" +
+	"\x05voice\x18\x03 \x01(\tR\x05voice\"*\n" +
+	"\x16GetVoiceSampleResponse\x12\x10\n" +
+	"\x03wav\x18\x01 \x01(\fR\x03wav2\x9f\a\n" +
+	"\fAgentService\x12\x9b\x01\n" +
+	"\x0fGetModelCatalog\x12#.platform.v1.GetModelCatalogRequest\x1a$.platform.v1.GetModelCatalogResponse\"=\x82\xd3\xe4\x93\x027\x125/api/v1/organizations/{organization_id}/model-catalog\x12\xb4\x01\n" +
+	"\x0eGetVoiceSample\x12\".platform.v1.GetVoiceSampleRequest\x1a#.platform.v1.GetVoiceSampleResponse\"Y\x82\xd3\xe4\x93\x02S\x12Q/api/v1/organizations/{organization_id}/model-catalog/{tts}/voices/{voice}/sample\x12\x8b\x01\n" +
 	"\vCreateAgent\x12\x1f.platform.v1.CreateAgentRequest\x1a .platform.v1.CreateAgentResponse\"9\x82\xd3\xe4\x93\x023:\x01*\"./api/v1/organizations/{organization_id}/agents\x12\x8a\x01\n" +
 	"\bGetAgent\x12\x1c.platform.v1.GetAgentRequest\x1a\x1d.platform.v1.GetAgentResponse\"A\x82\xd3\xe4\x93\x02;\x129/api/v1/organizations/{organization_id}/agents/{agent_id}\x12\x85\x01\n" +
 	"\n" +
@@ -586,36 +1159,55 @@ func file_platform_v1_agent_proto_rawDescGZIP() []byte {
 	return file_platform_v1_agent_proto_rawDescData
 }
 
-var file_platform_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_platform_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_platform_v1_agent_proto_goTypes = []any{
-	(*Agent)(nil),               // 0: platform.v1.Agent
-	(*CreateAgentRequest)(nil),  // 1: platform.v1.CreateAgentRequest
-	(*CreateAgentResponse)(nil), // 2: platform.v1.CreateAgentResponse
-	(*GetAgentRequest)(nil),     // 3: platform.v1.GetAgentRequest
-	(*GetAgentResponse)(nil),    // 4: platform.v1.GetAgentResponse
-	(*ListAgentsRequest)(nil),   // 5: platform.v1.ListAgentsRequest
-	(*ListAgentsResponse)(nil),  // 6: platform.v1.ListAgentsResponse
-	(*UpdateAgentRequest)(nil),  // 7: platform.v1.UpdateAgentRequest
-	(*UpdateAgentResponse)(nil), // 8: platform.v1.UpdateAgentResponse
+	(*Agent)(nil),                   // 0: platform.v1.Agent
+	(*CreateAgentRequest)(nil),      // 1: platform.v1.CreateAgentRequest
+	(*CreateAgentResponse)(nil),     // 2: platform.v1.CreateAgentResponse
+	(*GetAgentRequest)(nil),         // 3: platform.v1.GetAgentRequest
+	(*GetAgentResponse)(nil),        // 4: platform.v1.GetAgentResponse
+	(*ListAgentsRequest)(nil),       // 5: platform.v1.ListAgentsRequest
+	(*ListAgentsResponse)(nil),      // 6: platform.v1.ListAgentsResponse
+	(*UpdateAgentRequest)(nil),      // 7: platform.v1.UpdateAgentRequest
+	(*UpdateAgentResponse)(nil),     // 8: platform.v1.UpdateAgentResponse
+	(*AgentSpeech)(nil),             // 9: platform.v1.AgentSpeech
+	(*GetModelCatalogRequest)(nil),  // 10: platform.v1.GetModelCatalogRequest
+	(*GetModelCatalogResponse)(nil), // 11: platform.v1.GetModelCatalogResponse
+	(*AgentModel)(nil),              // 12: platform.v1.AgentModel
+	(*ParameterRange)(nil),          // 13: platform.v1.ParameterRange
+	(*ModelVoice)(nil),              // 14: platform.v1.ModelVoice
+	(*GetVoiceSampleRequest)(nil),   // 15: platform.v1.GetVoiceSampleRequest
+	(*GetVoiceSampleResponse)(nil),  // 16: platform.v1.GetVoiceSampleResponse
 }
 var file_platform_v1_agent_proto_depIdxs = []int32{
-	0, // 0: platform.v1.CreateAgentResponse.agent:type_name -> platform.v1.Agent
-	0, // 1: platform.v1.GetAgentResponse.agent:type_name -> platform.v1.Agent
-	0, // 2: platform.v1.ListAgentsResponse.agents:type_name -> platform.v1.Agent
-	0, // 3: platform.v1.UpdateAgentResponse.agent:type_name -> platform.v1.Agent
-	1, // 4: platform.v1.AgentService.CreateAgent:input_type -> platform.v1.CreateAgentRequest
-	3, // 5: platform.v1.AgentService.GetAgent:input_type -> platform.v1.GetAgentRequest
-	5, // 6: platform.v1.AgentService.ListAgents:input_type -> platform.v1.ListAgentsRequest
-	7, // 7: platform.v1.AgentService.UpdateAgent:input_type -> platform.v1.UpdateAgentRequest
-	2, // 8: platform.v1.AgentService.CreateAgent:output_type -> platform.v1.CreateAgentResponse
-	4, // 9: platform.v1.AgentService.GetAgent:output_type -> platform.v1.GetAgentResponse
-	6, // 10: platform.v1.AgentService.ListAgents:output_type -> platform.v1.ListAgentsResponse
-	8, // 11: platform.v1.AgentService.UpdateAgent:output_type -> platform.v1.UpdateAgentResponse
-	8, // [8:12] is the sub-list for method output_type
-	4, // [4:8] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	9,  // 0: platform.v1.Agent.speech:type_name -> platform.v1.AgentSpeech
+	9,  // 1: platform.v1.CreateAgentRequest.speech:type_name -> platform.v1.AgentSpeech
+	0,  // 2: platform.v1.CreateAgentResponse.agent:type_name -> platform.v1.Agent
+	0,  // 3: platform.v1.GetAgentResponse.agent:type_name -> platform.v1.Agent
+	0,  // 4: platform.v1.ListAgentsResponse.agents:type_name -> platform.v1.Agent
+	9,  // 5: platform.v1.UpdateAgentRequest.speech:type_name -> platform.v1.AgentSpeech
+	0,  // 6: platform.v1.UpdateAgentResponse.agent:type_name -> platform.v1.Agent
+	12, // 7: platform.v1.GetModelCatalogResponse.models:type_name -> platform.v1.AgentModel
+	14, // 8: platform.v1.AgentModel.voices:type_name -> platform.v1.ModelVoice
+	13, // 9: platform.v1.AgentModel.speed_percent:type_name -> platform.v1.ParameterRange
+	13, // 10: platform.v1.AgentModel.pitch_semitones:type_name -> platform.v1.ParameterRange
+	10, // 11: platform.v1.AgentService.GetModelCatalog:input_type -> platform.v1.GetModelCatalogRequest
+	15, // 12: platform.v1.AgentService.GetVoiceSample:input_type -> platform.v1.GetVoiceSampleRequest
+	1,  // 13: platform.v1.AgentService.CreateAgent:input_type -> platform.v1.CreateAgentRequest
+	3,  // 14: platform.v1.AgentService.GetAgent:input_type -> platform.v1.GetAgentRequest
+	5,  // 15: platform.v1.AgentService.ListAgents:input_type -> platform.v1.ListAgentsRequest
+	7,  // 16: platform.v1.AgentService.UpdateAgent:input_type -> platform.v1.UpdateAgentRequest
+	11, // 17: platform.v1.AgentService.GetModelCatalog:output_type -> platform.v1.GetModelCatalogResponse
+	16, // 18: platform.v1.AgentService.GetVoiceSample:output_type -> platform.v1.GetVoiceSampleResponse
+	2,  // 19: platform.v1.AgentService.CreateAgent:output_type -> platform.v1.CreateAgentResponse
+	4,  // 20: platform.v1.AgentService.GetAgent:output_type -> platform.v1.GetAgentResponse
+	6,  // 21: platform.v1.AgentService.ListAgents:output_type -> platform.v1.ListAgentsResponse
+	8,  // 22: platform.v1.AgentService.UpdateAgent:output_type -> platform.v1.UpdateAgentResponse
+	17, // [17:23] is the sub-list for method output_type
+	11, // [11:17] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_agent_proto_init() }
@@ -623,13 +1215,14 @@ func file_platform_v1_agent_proto_init() {
 	if File_platform_v1_agent_proto != nil {
 		return
 	}
+	file_platform_v1_agent_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_agent_proto_rawDesc), len(file_platform_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

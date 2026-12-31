@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { identity } from '../api/identity'
-import type { V1Agent } from '../api/generated/Api'
+import AgentSpeech from '../components/cabinet/AgentSpeech.vue'
+import type { V1Agent, V1AgentModel, V1AgentSpeech } from '../api/generated/Api'
 import { canManage, type Organization, type Run } from '../components/cabinet/cabinet'
 import UiField from '../components/ui/UiField.vue'
 import UiButton from '../components/ui/UiButton.vue'
@@ -11,6 +12,7 @@ import UiForm from '../components/ui/UiForm.vue'
 const props = defineProps<{
   organization: Organization
   agents: V1Agent[]
+  models: V1AgentModel[]
   agent?: V1Agent
   run: Run
 }>()
@@ -36,6 +38,7 @@ const filtered = computed(() => {
 const title = ref(props.agent?.title ?? '')
 const name = ref(props.agent?.name ?? '')
 const description = ref(props.agent?.description ?? '')
+const speech = ref<V1AgentSpeech>({ ...props.agent?.speech })
 const revision = ref(props.agent?.revision)
 function save() {
   return props.run(async () => {
@@ -43,6 +46,7 @@ function save() {
       title: title.value.trim(),
       name: name.value.trim(),
       description: description.value,
+      speech: speech.value.language ? speech.value : undefined,
     }
     if (route.params.agentId === 'new') {
       const { data } = await identity.agentServiceCreateAgent(id, body)
@@ -87,9 +91,18 @@ function save() {
         <small>{{ states[item.status ?? ''] }} · Редакция {{ item.revision }}</small>
         <h2>{{ item.title }}</h2>
         <p>{{ item.name || 'Имя не задано' }}</p>
+        <p v-if="item.speech">
+          {{ item.speech.language }} ·
+          {{
+            models
+              .find((m) => m.id === item.speech?.tts)
+              ?.voices?.find((v) => v.id === item.speech?.voice)?.name ?? item.speech.voice
+          }}
+        </p>
         <small v-if="item.description">{{ item.description }}</small>
       </RouterLink>
     </div>
+    <AgentSpeech class="panel" v-model="speech" :org="id" :models="models" samples-only />
   </template>
   <template v-else>
     <RouterLink :to="base">← Все агенты</RouterLink>
@@ -114,12 +127,14 @@ function save() {
             rows="4"
           ></textarea>
         </label>
+        <AgentSpeech v-model="speech" :org="id" :models="models" />
       </UiForm>
       <section v-else class="panel">
         <small>Имя агента в разговоре</small>
         <p>{{ agent?.name || 'Не задано' }}</p>
         <small>Описание</small>
         <p>{{ agent?.description || 'Нет описания' }}</p>
+        <AgentSpeech :model-value="agent?.speech ?? {}" :org="id" :models="models" readonly />
       </section>
     </template>
     <p v-else role="status">Агент недоступен.</p>

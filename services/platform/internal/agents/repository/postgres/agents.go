@@ -19,9 +19,11 @@ type Repository struct {
 
 func (r Repository) Check(ctx context.Context) error {
 	var ready bool
-	err := r.Sessions.DB.QueryRow(ctx, "SELECT row_security_active('agents') AND row_security_active('agent_drafts')").Scan(&ready)
+	err := r.Sessions.DB.QueryRow(ctx, `SELECT row_security_active('agents') AND row_security_active('agent_drafts')
+ AND EXISTS (SELECT FROM pg_attribute
+ WHERE attrelid='agent_drafts'::regclass AND attname='speech' AND NOT attisdropped)`).Scan(&ready)
 	if err != nil || !ready {
-		return errors.New("agents require migration 015 and active row security")
+		return errors.New("agents require migration 016 and active row security")
 	}
 	return nil
 }
@@ -37,7 +39,7 @@ type drafts struct {
 	org, user string
 }
 
-const selectAgents = `SELECT a.id::text,a.title,d.name,a.description,d.revision
+const selectAgents = `SELECT a.id::text,a.title,d.name,a.description,d.revision,d.speech
  FROM agents a JOIN agent_drafts d ON (d.organization_id,d.agent_id)=(a.organization_id,a.id)
  WHERE a.organization_id=$1`
 
@@ -51,7 +53,7 @@ func (d drafts) List(ctx context.Context) ([]app.Agent, error) {
 
 func (d drafts) Get(ctx context.Context, id string) (app.Agent, error) {
 	var a app.Agent
-	err := d.tx.QueryRow(ctx, selectAgents+" AND a.id=$2", d.org, id).Scan(&a.ID, &a.Title, &a.Name, &a.Description, &a.Revision)
+	err := d.tx.QueryRow(ctx, selectAgents+" AND a.id=$2", d.org, id).Scan(&a.ID, &a.Title, &a.Name, &a.Description, &a.Revision, &a.Speech)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, app.ErrNotFound
 	}
@@ -65,14 +67,14 @@ func (d drafts) CreateWithAudit(ctx context.Context, a app.Agent) (app.Agent, er
  INSERT INTO organization_events(organization_id,actor_id,action,object_type,object_id,occurred_at,success)
  SELECT organization_id,$4,'create_agent','agent',id,now(),true FROM created
  )
- INSERT INTO agent_drafts(organization_id,agent_id,updated_by,name)
- SELECT organization_id,id,$4,$5 FROM created RETURNING agent_id::text,revision`, d.org, a.Title, a.Description, d.user, a.Name).Scan(&a.ID, &a.Revision)
+ INSERT INTO agent_drafts(organization_id,agent_id,updated_by,name,speech)
+ SELECT organization_id,id,$4,$5,$6 FROM created RETURNING agent_id::text,revision`, d.org, a.Title, a.Description, d.user, a.Name, a.Speech).Scan(&a.ID, &a.Revision)
 	return a, err
 }
 
 func (d drafts) Update(ctx context.Context, a app.Agent) (app.Agent, error) {
-	err := d.tx.QueryRow(ctx, `UPDATE agent_drafts SET name=$3,updated_by=$4,updated_at=clock_timestamp(),revision=revision+1
- WHERE organization_id=$1 AND agent_id=$2 AND revision=$5 RETURNING revision`, d.org, a.ID, a.Name, d.user, a.Revision).Scan(&a.Revision)
+	err := d.tx.QueryRow(ctx, `UPDATE agent_drafts SET name=$3,speech=COALESCE($6,speech),updated_by=$4,updated_at=clock_timestamp(),revision=revision+1
+ WHERE organization_id=$1 AND agent_id=$2 AND revision=$5 RETURNING revision,speech`, d.org, a.ID, a.Name, d.user, a.Revision, a.Speech).Scan(&a.Revision, &a.Speech)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if _, err = d.Get(ctx, a.ID); err != nil {
 			return a, err

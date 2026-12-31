@@ -1,0 +1,7 @@
+[
+  {"id":"whisper-small","kind":"asr","language":"ru","unit":"second"},
+  {"id":"silero-v5-6-ru","kind":"tts","language":"ru","unit":"character",
+   "speedPercent":{"min":75,"max":125},"pitchSemitones":{"min":-4,"max":4},
+   "voices":[{"id":"eugene","name":"Евгений"},{"id":"aidar","name":"Айдар"}]},
+  {"id":"rusmind-4.7","kind":"llm","language":"ru","unit":"token","streaming":true}
+]

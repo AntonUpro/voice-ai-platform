@@ -14,6 +14,7 @@ export interface AgentServiceCreateAgentBody {
   title?: string;
   name?: string;
   description?: string;
+  speech?: V1AgentSpeech;
 }
 
 export interface AgentServiceUpdateAgentBody {
@@ -22,6 +23,7 @@ export interface AgentServiceUpdateAgentBody {
   description?: string;
   /** @format int32 */
   expectedRevision?: number;
+  speech?: V1AgentSpeech;
 }
 
 export interface IdentityServiceAcceptInvitationBody {
@@ -77,6 +79,31 @@ export interface V1Agent {
   /** @format int32 */
   revision?: number;
   status?: string;
+  speech?: V1AgentSpeech;
+}
+
+export interface V1AgentModel {
+  id?: string;
+  kind?: string;
+  language?: string;
+  unit?: string;
+  streaming?: boolean;
+  unavailableReason?: string;
+  voices?: V1ModelVoice[];
+  speedPercent?: V1ParameterRange;
+  pitchSemitones?: V1ParameterRange;
+}
+
+export interface V1AgentSpeech {
+  language?: string;
+  voice?: string;
+  asr?: string;
+  tts?: string;
+  llm?: string;
+  /** @format int32 */
+  speedPercent?: number;
+  /** @format int32 */
+  pitchSemitones?: number;
 }
 
 export interface V1AuditEvent {
@@ -130,6 +157,10 @@ export interface V1GetAgentResponse {
   agent?: V1Agent;
 }
 
+export interface V1GetModelCatalogResponse {
+  models?: V1AgentModel[];
+}
+
 export interface V1GetOrganizationResponse {
   organization?: V1Organization;
 }
@@ -141,6 +172,11 @@ export interface V1GetOwnershipTransferResponse {
 export interface V1GetProfileResponse {
   name?: string;
   email?: string;
+}
+
+export interface V1GetVoiceSampleResponse {
+  /** @format byte */
+  wav?: Blob;
 }
 
 export interface V1Invitation {
@@ -202,6 +238,12 @@ export interface V1Member {
   role?: string;
 }
 
+export interface V1ModelVoice {
+  id?: string;
+  name?: string;
+  hasSample?: boolean;
+}
+
 export interface V1Organization {
   id?: string;
   name?: string;
@@ -215,6 +257,13 @@ export interface V1OwnershipTransfer {
   recipientId?: string;
   /** @format date-time */
   expiresAt?: string;
+}
+
+export interface V1ParameterRange {
+  /** @format int32 */
+  min?: number;
+  /** @format int32 */
+  max?: number;
 }
 
 export interface V1PingResponse {
@@ -1182,6 +1231,44 @@ export class Api<
         method: "PATCH",
         body: body,
         type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
+     * @name AgentServiceGetModelCatalog
+     * @request GET:/api/v1/organizations/{organizationId}/model-catalog
+     */
+    agentServiceGetModelCatalog: (
+      organizationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1GetModelCatalogResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/model-catalog`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
+     * @name AgentServiceGetVoiceSample
+     * @request GET:/api/v1/organizations/{organizationId}/model-catalog/{tts}/voices/{voice}/sample
+     */
+    agentServiceGetVoiceSample: (
+      organizationId: string,
+      tts: string,
+      voice: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1GetVoiceSampleResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/model-catalog/${tts}/voices/${voice}/sample`,
+        method: "GET",
         format: "json",
         ...params,
       }),

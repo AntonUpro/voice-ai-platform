@@ -3,6 +3,7 @@ import { identity } from '../../api/identity'
 import type {
   V1Organization,
   V1Agent,
+  V1AgentModel,
   V1UserSession,
   V1ListAuditEventsResponse,
   V1Invitation,
@@ -50,12 +51,14 @@ export async function loadCabinet(
   let members: Member[] = []
   let transfer: Required<V1OwnershipTransfer> | undefined
   let sessions: V1UserSession[] = []
+  let models: V1AgentModel[] = []
   let agents: V1Agent[] = []
   let agent: V1Agent | undefined
   let audit: V1ListAuditEventsResponse = {}
   if (page === 'profile') {
     sessions = (await identity.identityServiceListSessions(params)).data.sessions ?? []
   } else if (page === 'agents' && current) {
+    models = (await identity.agentServiceGetModelCatalog(current.id, params)).data.models ?? []
     const agentId = String(route.params.agentId ?? '')
     if (!agentId) {
       agents = (await identity.agentServiceListAgents(current.id, params)).data.agents ?? []
@@ -95,6 +98,7 @@ export async function loadCabinet(
     sessions,
     audit,
     agents,
+    models,
     agent,
     organizations,
     active,

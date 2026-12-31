@@ -22,6 +22,7 @@ psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/012_ownership.sq
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/013_audit.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/014_restorable_organizations.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/015_agents.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/016_agent_speech.sql
 psql "$MIGRATION_DATABASE_URL" -c '\password voice_app'
 ```
 
@@ -71,7 +72,7 @@ FROM organizations o JOIN memberships m ON m.organization_id = o.id
 JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' ORDER BY o.name;
 ```
 
-7. На базе после 004 остановите Platform, примените 005–015 и настройте подключение приложения по разделу выше. Для существующего тома без таблиц выполните весь блок подготовки. Проверьте через `psql "$DATABASE_URL"` на хосте с доступом к БД, что `SELECT current_user, row_security_active('voice_calls'), count(*) FROM voice_calls;` возвращает `voice_app`, `t` и ноль.
+7. На базе после 004 остановите Platform, примените 005–016 и настройте подключение приложения по разделу выше. Для существующего тома без таблиц выполните весь блок подготовки. Проверьте через `psql "$DATABASE_URL"` на хосте с доступом к БД, что `SELECT current_user, row_security_active('voice_calls'), count(*) FROM voice_calls;` возвращает `voice_app`, `t` и ноль.
 8. Обновите инициатора звонков, Platform и dialer. Укажите соответствующий UUID в обоих процессах, запустите Platform, затем dialer и возобновите выдачу допусков. При необходимости возврата к текстовым ключам восстановите резервную копию и прежнюю конфигурацию до возобновления записи.
 
 ## Вход и пользовательские сессии
@@ -184,13 +185,26 @@ Platform определяет участника по сессии при каж
 
 ## Черновики агентов
 
-После [миграции 015](../../migrations/015_agents.sql) клиент использует [AgentService](../../proto/platform/v1/agent.proto). Список и создание доступны по `/api/v1/organizations/{organization_id}/agents` через GET и POST. Для чтения и полного сохранения добавьте `/{agent_id}` и используйте GET и PUT. При сохранении передайте текущую редакцию в `expectedRevision`. При несовпадении сервер возвращает HTTP 409 и сохраняет прежние данные.
+После [миграции 016](../../migrations/016_agent_speech.sql) клиент использует [AgentService](../../proto/platform/v1/agent.proto). Список и создание доступны по `/api/v1/organizations/{organization_id}/agents` через GET и POST. Для чтения и полного сохранения добавьте `/{agent_id}` и используйте GET и PUT. При сохранении передайте текущую редакцию в `expectedRevision`. При несовпадении сервер возвращает HTTP 409 и сохраняет прежние данные.
 
 Название в кабинете (`title`) обязательно. Оно и имя агента в разговоре (`name`) допускают до 256 символов каждое, описание (`description`) — до 4096. Владелец и администратор могут создавать и менять черновики, оператор может их читать. Для наблюдателя список черновиков пуст. Создание записывается в журнал организации как `create_agent` в той же транзакции.
 
+### Модели и образцы
+
+GET `/api/v1/organizations/{organization_id}/model-catalog` возвращает участнику модели его организации. Для POST и PUT агента поле `speech` содержит `language`, `voice` и точные идентификаторы `asr`, `tts`, `llm`. Необязательные целые `speedPercent` и `pitchSemitones` ограничены возможностями TTS. Отсутствие `speech` при PUT сохраняет прежний выбор. Неподходящий набор даёт HTTP 400.
+
+[Каталог](models.json) читается при запуске из `MODEL_CATALOG_FILE`. Без пути используется встроенная копия. Для другого провайдера задайте новый уникальный ID. Поле `organizations` ограничивает модель списком UUID, без него доступ есть у всех организаций. Непустая строка `unavailableReason` запрещает выбор и объясняет причину. В пределах языка кабинет предлагает первые доступные модели по порядку файла.
+
+Стандартный образец загружается при запуске из `VOICE_SAMPLE_DIR/{tts}/{voice}.wav` (моно PCM16, заголовок 44 байта, до 2 МиБ). Его можно получить через GET `/api/v1/organizations/{organization_id}/model-catalog/{tts}/voices/{voice}/sample`. Без файла выбор голоса сохраняется, прослушивание недоступно. Для локального Compose подготовьте образцы перед запуском Platform из корня репозитория с [образом speech](../../local-models/README.md).
+
+```sh
+mkdir -p local-models/.cache/samples
+docker compose -f local-models/compose.yaml run --rm --no-deps -T -v "$PWD/local-models/.cache/samples:/samples" speech python - < local-models/voice-samples.py
+```
+
 ## Системные письма
 
-Если база уже на версии 005, перед запуском обновлённой Platform выполните от владельца таблиц [миграцию 006](../../migrations/006_mail.sql), [007](../../migrations/007_registration.sql), [008](../../migrations/008_sessions.sql), [009](../../migrations/009_passwords.sql), [010](../../migrations/010_organizations.sql), [011](../../migrations/011_invitations.sql), [012](../../migrations/012_ownership.sql), [013](../../migrations/013_audit.sql), [014](../../migrations/014_restorable_organizations.sql) и [015](../../migrations/015_agents.sql). Пропустите уже применённые миграции.
+Если база уже на версии 005, перед запуском обновлённой Platform выполните от владельца таблиц [миграцию 006](../../migrations/006_mail.sql), [007](../../migrations/007_registration.sql), [008](../../migrations/008_sessions.sql), [009](../../migrations/009_passwords.sql), [010](../../migrations/010_organizations.sql), [011](../../migrations/011_invitations.sql), [012](../../migrations/012_ownership.sql), [013](../../migrations/013_audit.sql), [014](../../migrations/014_restorable_organizations.sql), [015](../../migrations/015_agents.sql) и [016](../../migrations/016_agent_speech.sql). Пропустите уже применённые миграции.
 
 ```sh
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/006_mail.sql
@@ -203,6 +217,7 @@ psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/012_ownership.sq
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/013_audit.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/014_restorable_organizations.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/015_agents.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/016_agent_speech.sql
 ```
 
 [Queue.Enqueue](internal/mail/application/queue.go) принимает [postgres.InTx(tx)](internal/mail/repository/postgres/outbox.go), где `tx` — открытая транзакция прикладной операции. Репозиторий одной SQL-командой резервирует лимит и добавляет письмо. При любой ошибке вызывающий код откатывает изменение вместе с заданием и лимитом. Повторный запрос того же действия для того же email без учёта регистра возвращает `domain.ErrRateLimited` до истечения интервала. Подтверждение адреса, сброс пароля, приглашение и передача владения имеют отдельные лимиты.
@@ -270,7 +285,7 @@ COMMIT;
 
 Инициатор сначала добавляет граф в `voice_scenario_versions` с ключом организации и версии. Для изменения графа создайте новую версию. При создании звонка укажите `scenario_version` и объект `scenario_variables` со строковыми значениями. Поле `graph_version` вычисляет PostgreSQL. Связь между организациями запрещена составным внешним ключом. После вставки менять организацию, версию или переменные звонка нельзя даже до первого Open.
 
-На новой тестовой базе после 015 от роли миграций один раз создайте [организацию и владельца](testdata/identity.sql). Для обоих сервисов задайте `VOICE_ORGANIZATION_ID=11111111-1111-4111-8111-111111111111`. Для повторной выдачи [допусков](testdata/admissions.sql) запускайте только вторую команду.
+На новой тестовой базе после 016 от роли миграций один раз создайте [организацию и владельца](testdata/identity.sql). Для обоих сервисов задайте `VOICE_ORGANIZATION_ID=11111111-1111-4111-8111-111111111111`. Для повторной выдачи [допусков](testdata/admissions.sql) запускайте только вторую команду.
 
 ```sh
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f services/platform/testdata/identity.sql

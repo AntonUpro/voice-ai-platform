@@ -30,13 +30,21 @@ async function letter(email, path) {
 }
 
 async function user(browser, name, width) {
-  const context = await browser.newContext({ baseURL: origin, viewport: { width, height: 850 } })
+  const context = await browser.newContext({
+    baseURL: origin,
+    viewport: { width, height: 850 },
+  })
   context.setDefaultTimeout(10000)
   await context.route('https://**', (route) => route.abort())
   const page = await context.newPage()
   const email = name.toLowerCase() + '@example.invalid'
   await page.goto('/register')
-  for (const [key, value] of Object.entries({ name, email, password, repeat: password })) {
+  for (const [key, value] of Object.entries({
+    name,
+    email,
+    password,
+    repeat: password,
+  })) {
     await field(page, key).fill(value)
   }
   await button(page, 'Зарегистрироваться').click()
@@ -84,21 +92,69 @@ async function update(tab, status) {
 }
 
 async function checkAgents(browser, anna, boris, admin, viewer) {
+  const catalog = async (page, org) => {
+    const response = await page.request.get(api(org) + '/model-catalog')
+    assert.equal(response.status(), 200)
+    return (await response.json()).models
+  }
+  for (const [page, org] of [
+    [admin, anna.id],
+    [boris.page, boris.id],
+    [viewer, boris.id],
+  ]) {
+    const models = await catalog(page, org)
+    assert.deepEqual(
+      models.map((m) => m.id),
+      [
+        'whisper-small',
+        'silero-v5-6-ru',
+        'rusmind-4.7',
+        'other-asr',
+        'other-llm',
+        'offline',
+        'other-tts',
+      ],
+    )
+    const sample = (model, voice) =>
+      page.request.get(api(org) + '/model-catalog/' + model + '/voices/' + voice + '/sample')
+    const first = await sample('silero-v5-6-ru', 'eugene')
+    assert.equal(first.status(), 200)
+    const second = await sample('silero-v5-6-ru', 'aidar')
+    assert.equal(second.status(), 200)
+    assert.notEqual((await first.json()).wav, (await second.json()).wav)
+    assert.equal((await sample('offline', 'aidar')).status(), 404)
+    assert.equal((await sample('other-tts', 'test')).status(), 404)
+    assert.ok(models.every((m) => m.language === 'ru' && m.unit))
+    assert.deepEqual(
+      models[1].voices.map((v) => v.id),
+      ['eugene', 'aidar'],
+    )
+  }
   const agents = api(anna.id) + '/agents'
   const draft = {
     title: 'Продажи Москва №3',
     name: 'Анна',
     description: 'Заказы',
   }
+  const speech = {
+    language: 'ru',
+    voice: 'aidar',
+    asr: 'whisper-small',
+    tts: 'silero-v5-6-ru',
+    llm: 'rusmind-4.7',
+    speedPercent: 110,
+    pitchSemitones: -2,
+  }
   const created = await admin.request.post(agents, {
     headers: { Origin: origin },
-    data: draft,
+    data: { ...draft, speech },
   })
   assert.equal(created.status(), 200)
   const { agent } = await created.json()
   const saved = await (await anna.page.request.get(agents + '/' + agent.id)).json()
   assert.deepEqual(saved.agent, {
     ...draft,
+    speech,
     id: agent.id,
     revision: 1,
     status: 'draft',
@@ -127,6 +183,29 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   )
   assert.deepEqual(writes.map((r) => r.status()).sort(), [200, 409])
 
+  assert.deepEqual(
+    (await (await admin.request.get(agents + '/' + agent.id)).json()).agent.speech,
+    speech,
+  )
+  for (const invalid of [
+    { voice: 'unknown' },
+    { language: 'en' },
+    { asr: speech.llm },
+    { llm: 'private' },
+    { tts: 'offline' },
+    { speedPercent: 130 },
+    { pitchSemitones: 5 },
+  ]) {
+    const response = await admin.request.put(agents + '/' + agent.id, {
+      headers,
+      data: {
+        ...draft,
+        expectedRevision: 2,
+        speech: { ...speech, ...invalid },
+      },
+    })
+    assert.equal(response.status(), 400)
+  }
   const adminList = await admin.context().newPage()
   const path = (org) => '/app/organizations/' + org + '/agents'
   await adminList.goto(path(anna.id))
@@ -141,9 +220,38 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   await button(tab, 'Сохранить черновик').click()
   await tab.waitForURL(/agents\/[a-f0-9-]{36}$/)
   const id = new URL(tab.url()).pathname.split('/').at(-1)
+  const listen = async (page) => {
+    await button(page, 'Прослушать образец').click()
+    await page.waitForFunction(() => {
+      const audio = document.querySelector('audio')
+      return audio?.currentTime > 0 && !audio.error
+    })
+  }
+  assert.equal(await field(tab, 'language').inputValue({ timeout: 3000 }), 'ru')
+  const initial = (await (await tab.request.get(otherAgents + '/' + id)).json()).agent.speech
+  assert.equal(initial.voice, 'eugene')
+  assert.equal(initial.asr, speech.asr)
+  assert.equal(initial.tts, speech.tts)
+  assert.equal(initial.llm, speech.llm)
+  await field(tab, 'voice').selectOption({ label: 'Айдар · silero-v5-6-ru' })
+  await listen(tab)
+  await tab.getByText('Расширенные настройки').click()
+  await field(tab, 'asr').selectOption('other-asr')
+  await field(tab, 'llm').selectOption('other-llm')
+  await field(tab, 'tts').selectOption('other-tts')
+  await see(tab, 'Для этого голоса нет стандартного образца.')
+  assert.equal(await field(tab, 'speedPercent').count(), 0)
+  assert.equal(await field(tab, 'pitchSemitones').count(), 0)
+  await field(tab, 'tts').selectOption('silero-v5-6-ru')
+  await field(tab, 'voice').selectOption({ label: 'Айдар · silero-v5-6-ru' })
+  await field(tab, 'speedPercent').fill('110')
+  await field(tab, 'pitchSemitones').fill('-2')
+  await listen(tab)
+  assert.ok(await tab.locator('audio').evaluate((a) => a.playbackRate > 1.2 && a.duration > 1.1))
   await field(tab, 'description').fill('Доставка')
   const changed = await boris.page.request.patch(api(boris.id), {
-    headers, data: { name: 'Boris Shop' },
+    headers,
+    data: { name: 'Boris Shop' },
   })
   assert.equal(changed.status(), 200)
   await tab.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -158,6 +266,19 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
     description: 'Доставка',
   }))
     assert.equal(await field(tab, key).inputValue(), value)
+  await tab.getByText('Расширенные настройки').click()
+  for (const [key, value] of Object.entries({
+    asr: 'other-asr',
+    llm: 'other-llm',
+    tts: speech.tts,
+    speedPercent: '110',
+    pitchSemitones: '-2',
+  }))
+    assert.equal(await field(tab, key).inputValue(), value)
+  assert.equal(
+    await field(tab, 'voice').locator('option:checked').innerText(),
+    'Айдар · silero-v5-6-ru',
+  )
   await tab.getByRole('link', { name: 'Агенты', exact: true }).click()
   await field(tab, 'search').fill('нет совпадений')
   await see(tab, 'Агенты не найдены.')
@@ -190,13 +311,16 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   const reader = await viewer.context().newPage()
   await reader.goto(path(boris.id))
   await see(reader, 'Агентов пока нет.')
+  await listen(reader)
   assert.equal(await button(reader, 'Создать агента').count(), 0)
   await boris.page.reload()
   await boris.page.getByLabel('Роль · ' + anna.email).selectOption('operator')
   await see(boris.page, 'Роль изменена')
   await denied()
+  await catalog(reader, boris.id)
   await reader.goto(tab.url())
   await see(reader, 'Доставка')
+  await listen(reader)
   assert.equal(await button(reader, 'Сохранить черновик').count(), 0)
   const fresh = await browser.newContext({ baseURL: origin })
   try {

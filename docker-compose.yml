@@ -32,6 +32,8 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgres://voice_app:${VOICE_APP_PASSWORD:-voice_app_dev}@postgres:5432/${POSTGRES_DB:-voice_ai}?sslmode=disable}
       PLATFORM_GRPC_PORT: 9000
+      VOICE_SAMPLE_DIR: /samples
+      MODEL_CATALOG_FILE: /config/models.json
       SMTP_ADDR: ${SMTP_ADDR:-mailpit:1025}
       SMTP_FROM: ${SMTP_FROM:-noreply@example.invalid}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
@@ -46,6 +48,9 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
       VOICE_ORGANIZATION_ID: ${VOICE_ORGANIZATION_ID:-}
       VOICE_SERVICE_TOKEN: ${VOICE_SERVICE_TOKEN:-}
+    volumes:
+      - ./local-models/.cache/samples:/samples:ro
+      - ./services/platform/models.json:/config/models.json:ro
     depends_on:
       postgres:
         condition: service_healthy

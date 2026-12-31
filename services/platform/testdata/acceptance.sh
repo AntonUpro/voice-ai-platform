@@ -46,6 +46,8 @@ MAIL_TEST_MAILPIT=1 MAIL_TEST_DATABASE_URL="$DATABASE_URL" go test -count=1 -v -
 echo 'Chromium / HTTP'
 go build -o "$tmp/platform" ./services/platform
 go build -o "$tmp/gateway" ./services/api-gateway
+export MODEL_CATALOG_FILE="$tmp/models.json" VOICE_SAMPLE_DIR="$tmp/samples"
+node services/platform/testdata/catalog.mjs
 export WEB_ORIGIN=http://localhost:5195
 export PLATFORM_GRPC_PORT=19015 GATEWAY_PORT=18015
 export SYSTEM_SERVICE_ADDR=127.0.0.1:$PLATFORM_GRPC_PORT

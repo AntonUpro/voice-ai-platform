@@ -7,6 +7,16 @@ import "google/api/annotations.proto";
 option go_package = "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1";
 
 service AgentService {
+  rpc GetModelCatalog(GetModelCatalogRequest) returns (GetModelCatalogResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/organizations/{organization_id}/model-catalog"
+    };
+  }
+  rpc GetVoiceSample(GetVoiceSampleRequest) returns (GetVoiceSampleResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/organizations/{organization_id}/model-catalog/{tts}/voices/{voice}/sample"
+    };
+  }
   rpc CreateAgent(CreateAgentRequest) returns (CreateAgentResponse) {
     option (google.api.http) = {
       post: "/api/v1/organizations/{organization_id}/agents"
@@ -38,6 +48,7 @@ message Agent {
   string description = 4;
   int32 revision = 5;
   string status = 6;
+  AgentSpeech speech = 7;
 }
 
 message CreateAgentRequest {
@@ -45,6 +56,7 @@ message CreateAgentRequest {
   string title = 2;
   string name = 3;
   string description = 4;
+  AgentSpeech speech = 5;
 }
 
 message CreateAgentResponse {
@@ -75,8 +87,60 @@ message UpdateAgentRequest {
   string name = 4;
   string description = 5;
   int32 expected_revision = 6;
+  AgentSpeech speech = 7;
 }
 
 message UpdateAgentResponse {
   Agent agent = 1;
+}
+
+message AgentSpeech {
+  string language = 1;
+  string voice = 2;
+  string asr = 3;
+  string tts = 4;
+  string llm = 5;
+  optional int32 speed_percent = 6;
+  optional int32 pitch_semitones = 7;
+}
+
+message GetModelCatalogRequest {
+  string organization_id = 1;
+}
+
+message GetModelCatalogResponse {
+  repeated AgentModel models = 1;
+}
+
+message AgentModel {
+  string id = 1;
+  string kind = 2;
+  string language = 3;
+  string unit = 4;
+  bool streaming = 5;
+  string unavailable_reason = 6;
+  repeated ModelVoice voices = 7;
+  ParameterRange speed_percent = 8;
+  ParameterRange pitch_semitones = 9;
+}
+
+message ParameterRange {
+  int32 min = 1;
+  int32 max = 2;
+}
+
+message ModelVoice {
+  string id = 1;
+  string name = 2;
+  bool has_sample = 3;
+}
+
+message GetVoiceSampleRequest {
+  string organization_id = 1;
+  string tts = 2;
+  string voice = 3;
+}
+
+message GetVoiceSampleResponse {
+  bytes wav = 1;
 }

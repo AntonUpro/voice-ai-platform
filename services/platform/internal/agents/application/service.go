@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/organization"
+	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/domain"
 )
@@ -14,12 +15,14 @@ import (
 var (
 	ErrNotFound = errors.New("agent not found")
 	ErrInvalid  = errors.New("invalid agent details")
+	ErrSpeech   = errors.New("incompatible or unavailable agent speech")
 	ErrConflict = errors.New("agent draft has changed")
 )
 
 type Agent struct {
 	ID, Title, Name, Description string
 	Revision                     int32
+	Speech                       *agents.Speech
 }
 
 type Repository interface {
@@ -33,7 +36,22 @@ type Drafts interface {
 	Update(context.Context, Agent) (Agent, error)
 }
 
-type Service struct{ Repository Repository }
+type Service struct {
+	Repository Repository
+	Models     agents.Catalog
+}
+
+func (s Service) Catalog(ctx context.Context, token, org string) (agents.Catalog, error) {
+	var models agents.Catalog
+	err := s.Repository.WithOrganization(ctx, token, org, false, func(role domain.Role, _ Drafts) error {
+		if !role.Allows(domain.ViewAgentsAndScenarios) {
+			return identity.ErrForbidden
+		}
+		models = s.Models.ForOrganization(org)
+		return nil
+	})
+	return models, err
+}
 
 func (s Service) List(ctx context.Context, token, org string) ([]Agent, error) {
 	var out []Agent
@@ -70,6 +88,9 @@ func (s Service) Save(ctx context.Context, token, org string, a Agent) (Agent, e
 	err := s.Repository.WithOrganization(ctx, token, org, true, func(role domain.Role, d Drafts) error {
 		if !role.Allows(domain.EditAgentsAndScenarios) {
 			return identity.ErrForbidden
+		}
+		if a.Speech != nil && !s.Models.ForOrganization(org).Accepts(*a.Speech) {
+			return ErrSpeech
 		}
 		a.Title = strings.TrimSpace(a.Title)
 		a.Name = strings.TrimSpace(a.Name)

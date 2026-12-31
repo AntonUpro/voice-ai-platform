@@ -162,6 +162,9 @@ const run: Run = async (action, message, destination) => {
       } else if (reason instanceof Response && passwordRejected(reason)) {
         error.value =
           'Выберите другой пароль. Распространённые пароли и пароли из утечек запрещены.'
+      } else if (detail === 'incompatible or unavailable agent speech') {
+        error.value =
+          'Голос, модели или параметры несовместимы. Проверьте настройки речи и доступность моделей.'
       } else if (detail === 'incorrect current password') {
         error.value = 'Неверный пароль. Попробуйте ещё раз.'
       } else if (detail === 'invalid organization settings') {
@@ -264,6 +267,7 @@ onUnmounted(() => {
         v-if="data.current && route.name === 'agents'"
         :organization="data.current"
         :agents="data.agents"
+        :models="data.models"
         :agent="data.agent"
         :run="run"
       />
