@@ -6,6 +6,7 @@ import (
 
 	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	app "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/application"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -46,11 +47,11 @@ func rpcError(err error) error {
 	}
 }
 
-func behavior(b *pb.AgentBehavior) app.Behavior {
+func behavior(b *pb.AgentBehavior) domain.Behavior {
 	if b == nil {
-		return app.Behavior{}
+		return domain.Behavior{}
 	}
-	return app.Behavior{AllowInterruption: b.AllowInterruption, ResponseTimeoutSeconds: b.ResponseTimeoutSeconds,
+	return domain.Behavior{AllowInterruption: b.AllowInterruption, ResponseTimeoutSeconds: b.ResponseTimeoutSeconds,
 		MaxDurationMinutes: b.MaxDurationMinutes, ClassificationContext: b.ClassificationContext}
 }
 
@@ -81,7 +82,10 @@ func (s *Server) GetAgent(ctx context.Context, r *pb.GetAgentRequest) (*pb.GetAg
 }
 
 func (s *Server) CreateAgent(ctx context.Context, r *pb.CreateAgentRequest) (*pb.CreateAgentResponse, error) {
-	a, err := s.Service.Save(ctx, token(ctx), r.OrganizationId, app.Agent{Title: r.Title, Name: r.Name, Speech: speech(r.Speech), Behavior: behavior(r.Behavior), Description: r.Description})
+	a, err := s.Service.Save(ctx, token(ctx), r.OrganizationId, app.Agent{
+		Title: r.Title, Name: r.Name,
+		Speech: speech(r.Speech), Behavior: behavior(r.Behavior), Description: r.Description,
+	})
 	if err != nil {
 		return nil, rpcError(err)
 	}
@@ -92,7 +96,10 @@ func (s *Server) UpdateAgent(ctx context.Context, r *pb.UpdateAgentRequest) (*pb
 	if r.AgentId == "" {
 		return nil, rpcError(app.ErrInvalid)
 	}
-	a, err := s.Service.Save(ctx, token(ctx), r.OrganizationId, app.Agent{ID: r.AgentId, Title: r.Title, Name: r.Name, Speech: speech(r.Speech), Behavior: behavior(r.Behavior), Description: r.Description, Revision: r.ExpectedRevision})
+	a, err := s.Service.Save(ctx, token(ctx), r.OrganizationId, app.Agent{
+		ID: r.AgentId, Title: r.Title, Name: r.Name,
+		Speech: speech(r.Speech), Behavior: behavior(r.Behavior), Description: r.Description, Revision: r.ExpectedRevision,
+	})
 	if err != nil {
 		return nil, rpcError(err)
 	}

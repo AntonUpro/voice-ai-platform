@@ -3,6 +3,13 @@ import type { V1AgentBehavior } from '../../api/generated/Api'
 
 defineProps<{ readonly?: boolean }>()
 const behavior = defineModel<V1AgentBehavior>({ required: true })
+
+// HTML maxlength counts UTF-16 units. Platform counts Unicode code points.
+function validateContext(event: Event) {
+  const input = event.currentTarget as HTMLTextAreaElement
+  const invalid = Array.from(input.value).length > 4096 || input.value.includes('\0')
+  input.setCustomValidity(invalid ? 'Введите до 4096 символов без нулевого байта.' : '')
+}
 </script>
 
 <template>
@@ -38,12 +45,12 @@ const behavior = defineModel<V1AgentBehavior>({ required: true })
     </div>
     <small>Оба значения от 1 до 60. Агент начинает разговор без дополнительной паузы.</small>
     <label
-      >Контекст классификации
+      >Контекст классификации · до 4096 символов
       <textarea
         v-model="behavior.classificationContext"
         name="classificationContext"
         rows="4"
-        maxlength="4096"
+        @input="validateContext"
         aria-describedby="context-hint"
         placeholder="Например, ПВЗ означает пункт выдачи заказов."
       ></textarea>

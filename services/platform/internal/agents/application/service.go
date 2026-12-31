@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
@@ -20,24 +19,11 @@ var (
 	ErrConflict = errors.New("agent draft has changed")
 )
 
-// Nil fields retain the stored value when editing a draft.
-type Behavior struct {
-	AllowInterruption                          *bool
-	ResponseTimeoutSeconds, MaxDurationMinutes *int32
-	ClassificationContext                      *string
-}
-
-func (b Behavior) valid() bool {
-	return (b.ResponseTimeoutSeconds == nil || (*b.ResponseTimeoutSeconds >= 1 && *b.ResponseTimeoutSeconds <= 60)) &&
-		(b.MaxDurationMinutes == nil || (*b.MaxDurationMinutes >= 1 && *b.MaxDurationMinutes <= 60)) &&
-		(b.ClassificationContext == nil || validText(*b.ClassificationContext, 4096))
-}
-
 type Agent struct {
 	ID, Title, Name, Description string
 	Revision                     int32
 	Speech                       *agents.Speech
-	Behavior
+	agents.Behavior
 }
 
 type Repository interface {
@@ -106,10 +92,6 @@ func (s Service) Get(ctx context.Context, token, org, id string) (Agent, error) 
 	return out, err
 }
 
-func validText(value string, limit int) bool {
-	return !strings.ContainsRune(value, 0) && utf8.RuneCountInString(value) <= limit
-}
-
 func (s Service) Save(ctx context.Context, token, org string, a Agent) (Agent, error) {
 	var out Agent
 	err := s.Repository.WithOrganization(ctx, token, org, true, func(role domain.Role, d Drafts) error {
@@ -121,7 +103,7 @@ func (s Service) Save(ctx context.Context, token, org string, a Agent) (Agent, e
 		}
 		a.Title = strings.TrimSpace(a.Title)
 		a.Name = strings.TrimSpace(a.Name)
-		if !a.Behavior.valid() || a.Title == "" || !validText(a.Title, 256) || !validText(a.Name, 256) || !validText(a.Description, 4096) {
+		if !a.Behavior.Valid() || !agents.ValidDetails(a.Title, a.Name, a.Description) {
 			return ErrInvalid
 		}
 		var err error

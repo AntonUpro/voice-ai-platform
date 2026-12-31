@@ -243,7 +243,7 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
     ...minimum,
     responseTimeoutSeconds: 60,
   })
-  const context = 'я'.repeat(4096)
+  const context = 'я'.repeat(4095) + '📦'
   assert.equal(
     (
       await change(4, {
@@ -305,7 +305,12 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
     }
     await input.fill(next)
   }
-  await field(tab, 'classificationContext').fill(minimum.classificationContext)
+  const instructions = field(tab, 'classificationContext')
+  await instructions.fill(context)
+  assert.equal(await instructions.inputValue(), context)
+  await instructions.fill(context + 'я')
+  assert.ok(await instructions.evaluate((el) => el.matches(':invalid')))
+  await instructions.fill(minimum.classificationContext)
   await field(tab, 'voice').selectOption({ label: 'Айдар · silero-v5-6-ru' })
   await listen(tab)
   await tab.getByText('Расширенные настройки', { exact: true }).click()
