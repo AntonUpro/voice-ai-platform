@@ -19,33 +19,40 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	IdentityService_CreateOrganization_FullMethodName      = "/platform.v1.IdentityService/CreateOrganization"
-	IdentityService_ListOrganizations_FullMethodName       = "/platform.v1.IdentityService/ListOrganizations"
-	IdentityService_GetOrganization_FullMethodName         = "/platform.v1.IdentityService/GetOrganization"
-	IdentityService_UpdateOrganization_FullMethodName      = "/platform.v1.IdentityService/UpdateOrganization"
-	IdentityService_ListMembers_FullMethodName             = "/platform.v1.IdentityService/ListMembers"
-	IdentityService_ListInvitations_FullMethodName         = "/platform.v1.IdentityService/ListInvitations"
-	IdentityService_ListIncomingInvitations_FullMethodName = "/platform.v1.IdentityService/ListIncomingInvitations"
-	IdentityService_CreateInvitation_FullMethodName        = "/platform.v1.IdentityService/CreateInvitation"
-	IdentityService_ResendInvitation_FullMethodName        = "/platform.v1.IdentityService/ResendInvitation"
-	IdentityService_RevokeInvitation_FullMethodName        = "/platform.v1.IdentityService/RevokeInvitation"
-	IdentityService_AcceptInvitation_FullMethodName        = "/platform.v1.IdentityService/AcceptInvitation"
-	IdentityService_ChangeMemberRole_FullMethodName        = "/platform.v1.IdentityService/ChangeMemberRole"
-	IdentityService_RemoveMember_FullMethodName            = "/platform.v1.IdentityService/RemoveMember"
-	IdentityService_LeaveOrganization_FullMethodName       = "/platform.v1.IdentityService/LeaveOrganization"
-	IdentityService_Register_FullMethodName                = "/platform.v1.IdentityService/Register"
-	IdentityService_VerifyEmail_FullMethodName             = "/platform.v1.IdentityService/VerifyEmail"
-	IdentityService_ResendVerification_FullMethodName      = "/platform.v1.IdentityService/ResendVerification"
-	IdentityService_RequestPasswordReset_FullMethodName    = "/platform.v1.IdentityService/RequestPasswordReset"
-	IdentityService_ResetPassword_FullMethodName           = "/platform.v1.IdentityService/ResetPassword"
-	IdentityService_ChangePassword_FullMethodName          = "/platform.v1.IdentityService/ChangePassword"
-	IdentityService_Login_FullMethodName                   = "/platform.v1.IdentityService/Login"
-	IdentityService_GetProfile_FullMethodName              = "/platform.v1.IdentityService/GetProfile"
-	IdentityService_UpdateProfile_FullMethodName           = "/platform.v1.IdentityService/UpdateProfile"
-	IdentityService_ListSessions_FullMethodName            = "/platform.v1.IdentityService/ListSessions"
-	IdentityService_RevokeSession_FullMethodName           = "/platform.v1.IdentityService/RevokeSession"
-	IdentityService_Logout_FullMethodName                  = "/platform.v1.IdentityService/Logout"
-	IdentityService_LogoutAll_FullMethodName               = "/platform.v1.IdentityService/LogoutAll"
+	IdentityService_CreateOrganization_FullMethodName          = "/platform.v1.IdentityService/CreateOrganization"
+	IdentityService_ListOrganizations_FullMethodName           = "/platform.v1.IdentityService/ListOrganizations"
+	IdentityService_GetOrganization_FullMethodName             = "/platform.v1.IdentityService/GetOrganization"
+	IdentityService_UpdateOrganization_FullMethodName          = "/platform.v1.IdentityService/UpdateOrganization"
+	IdentityService_ListMembers_FullMethodName                 = "/platform.v1.IdentityService/ListMembers"
+	IdentityService_ListInvitations_FullMethodName             = "/platform.v1.IdentityService/ListInvitations"
+	IdentityService_ListIncomingInvitations_FullMethodName     = "/platform.v1.IdentityService/ListIncomingInvitations"
+	IdentityService_CreateInvitation_FullMethodName            = "/platform.v1.IdentityService/CreateInvitation"
+	IdentityService_ResendInvitation_FullMethodName            = "/platform.v1.IdentityService/ResendInvitation"
+	IdentityService_RevokeInvitation_FullMethodName            = "/platform.v1.IdentityService/RevokeInvitation"
+	IdentityService_AcceptInvitation_FullMethodName            = "/platform.v1.IdentityService/AcceptInvitation"
+	IdentityService_ChangeMemberRole_FullMethodName            = "/platform.v1.IdentityService/ChangeMemberRole"
+	IdentityService_RemoveMember_FullMethodName                = "/platform.v1.IdentityService/RemoveMember"
+	IdentityService_LeaveOrganization_FullMethodName           = "/platform.v1.IdentityService/LeaveOrganization"
+	IdentityService_ProposeOwnershipTransfer_FullMethodName    = "/platform.v1.IdentityService/ProposeOwnershipTransfer"
+	IdentityService_GetOwnershipTransfer_FullMethodName        = "/platform.v1.IdentityService/GetOwnershipTransfer"
+	IdentityService_AcceptOwnershipTransfer_FullMethodName     = "/platform.v1.IdentityService/AcceptOwnershipTransfer"
+	IdentityService_DeclineOwnershipTransfer_FullMethodName    = "/platform.v1.IdentityService/DeclineOwnershipTransfer"
+	IdentityService_RevokeOwnershipTransfer_FullMethodName     = "/platform.v1.IdentityService/RevokeOwnershipTransfer"
+	IdentityService_RequestOrganizationDeletion_FullMethodName = "/platform.v1.IdentityService/RequestOrganizationDeletion"
+	IdentityService_RestoreOrganization_FullMethodName         = "/platform.v1.IdentityService/RestoreOrganization"
+	IdentityService_Register_FullMethodName                    = "/platform.v1.IdentityService/Register"
+	IdentityService_VerifyEmail_FullMethodName                 = "/platform.v1.IdentityService/VerifyEmail"
+	IdentityService_ResendVerification_FullMethodName          = "/platform.v1.IdentityService/ResendVerification"
+	IdentityService_RequestPasswordReset_FullMethodName        = "/platform.v1.IdentityService/RequestPasswordReset"
+	IdentityService_ResetPassword_FullMethodName               = "/platform.v1.IdentityService/ResetPassword"
+	IdentityService_ChangePassword_FullMethodName              = "/platform.v1.IdentityService/ChangePassword"
+	IdentityService_Login_FullMethodName                       = "/platform.v1.IdentityService/Login"
+	IdentityService_GetProfile_FullMethodName                  = "/platform.v1.IdentityService/GetProfile"
+	IdentityService_UpdateProfile_FullMethodName               = "/platform.v1.IdentityService/UpdateProfile"
+	IdentityService_ListSessions_FullMethodName                = "/platform.v1.IdentityService/ListSessions"
+	IdentityService_RevokeSession_FullMethodName               = "/platform.v1.IdentityService/RevokeSession"
+	IdentityService_Logout_FullMethodName                      = "/platform.v1.IdentityService/Logout"
+	IdentityService_LogoutAll_FullMethodName                   = "/platform.v1.IdentityService/LogoutAll"
 )
 
 // IdentityServiceClient is the client API for IdentityService service.
@@ -66,6 +73,13 @@ type IdentityServiceClient interface {
 	ChangeMemberRole(ctx context.Context, in *ChangeMemberRoleRequest, opts ...grpc.CallOption) (*ChangeMemberRoleResponse, error)
 	RemoveMember(ctx context.Context, in *RemoveMemberRequest, opts ...grpc.CallOption) (*RemoveMemberResponse, error)
 	LeaveOrganization(ctx context.Context, in *LeaveOrganizationRequest, opts ...grpc.CallOption) (*LeaveOrganizationResponse, error)
+	ProposeOwnershipTransfer(ctx context.Context, in *ProposeOwnershipTransferRequest, opts ...grpc.CallOption) (*ProposeOwnershipTransferResponse, error)
+	GetOwnershipTransfer(ctx context.Context, in *GetOwnershipTransferRequest, opts ...grpc.CallOption) (*GetOwnershipTransferResponse, error)
+	AcceptOwnershipTransfer(ctx context.Context, in *AcceptOwnershipTransferRequest, opts ...grpc.CallOption) (*AcceptOwnershipTransferResponse, error)
+	DeclineOwnershipTransfer(ctx context.Context, in *DeclineOwnershipTransferRequest, opts ...grpc.CallOption) (*DeclineOwnershipTransferResponse, error)
+	RevokeOwnershipTransfer(ctx context.Context, in *RevokeOwnershipTransferRequest, opts ...grpc.CallOption) (*RevokeOwnershipTransferResponse, error)
+	RequestOrganizationDeletion(ctx context.Context, in *RequestOrganizationDeletionRequest, opts ...grpc.CallOption) (*RequestOrganizationDeletionResponse, error)
+	RestoreOrganization(ctx context.Context, in *RestoreOrganizationRequest, opts ...grpc.CallOption) (*RestoreOrganizationResponse, error)
 	Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error)
 	VerifyEmail(ctx context.Context, in *VerifyEmailRequest, opts ...grpc.CallOption) (*VerifyEmailResponse, error)
 	ResendVerification(ctx context.Context, in *ResendVerificationRequest, opts ...grpc.CallOption) (*ResendVerificationResponse, error)
@@ -229,6 +243,76 @@ func (c *identityServiceClient) LeaveOrganization(ctx context.Context, in *Leave
 	return out, nil
 }
 
+func (c *identityServiceClient) ProposeOwnershipTransfer(ctx context.Context, in *ProposeOwnershipTransferRequest, opts ...grpc.CallOption) (*ProposeOwnershipTransferResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProposeOwnershipTransferResponse)
+	err := c.cc.Invoke(ctx, IdentityService_ProposeOwnershipTransfer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) GetOwnershipTransfer(ctx context.Context, in *GetOwnershipTransferRequest, opts ...grpc.CallOption) (*GetOwnershipTransferResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetOwnershipTransferResponse)
+	err := c.cc.Invoke(ctx, IdentityService_GetOwnershipTransfer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) AcceptOwnershipTransfer(ctx context.Context, in *AcceptOwnershipTransferRequest, opts ...grpc.CallOption) (*AcceptOwnershipTransferResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AcceptOwnershipTransferResponse)
+	err := c.cc.Invoke(ctx, IdentityService_AcceptOwnershipTransfer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) DeclineOwnershipTransfer(ctx context.Context, in *DeclineOwnershipTransferRequest, opts ...grpc.CallOption) (*DeclineOwnershipTransferResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeclineOwnershipTransferResponse)
+	err := c.cc.Invoke(ctx, IdentityService_DeclineOwnershipTransfer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) RevokeOwnershipTransfer(ctx context.Context, in *RevokeOwnershipTransferRequest, opts ...grpc.CallOption) (*RevokeOwnershipTransferResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevokeOwnershipTransferResponse)
+	err := c.cc.Invoke(ctx, IdentityService_RevokeOwnershipTransfer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) RequestOrganizationDeletion(ctx context.Context, in *RequestOrganizationDeletionRequest, opts ...grpc.CallOption) (*RequestOrganizationDeletionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RequestOrganizationDeletionResponse)
+	err := c.cc.Invoke(ctx, IdentityService_RequestOrganizationDeletion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) RestoreOrganization(ctx context.Context, in *RestoreOrganizationRequest, opts ...grpc.CallOption) (*RestoreOrganizationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreOrganizationResponse)
+	err := c.cc.Invoke(ctx, IdentityService_RestoreOrganization_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *identityServiceClient) Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RegisterResponse)
@@ -377,6 +461,13 @@ type IdentityServiceServer interface {
 	ChangeMemberRole(context.Context, *ChangeMemberRoleRequest) (*ChangeMemberRoleResponse, error)
 	RemoveMember(context.Context, *RemoveMemberRequest) (*RemoveMemberResponse, error)
 	LeaveOrganization(context.Context, *LeaveOrganizationRequest) (*LeaveOrganizationResponse, error)
+	ProposeOwnershipTransfer(context.Context, *ProposeOwnershipTransferRequest) (*ProposeOwnershipTransferResponse, error)
+	GetOwnershipTransfer(context.Context, *GetOwnershipTransferRequest) (*GetOwnershipTransferResponse, error)
+	AcceptOwnershipTransfer(context.Context, *AcceptOwnershipTransferRequest) (*AcceptOwnershipTransferResponse, error)
+	DeclineOwnershipTransfer(context.Context, *DeclineOwnershipTransferRequest) (*DeclineOwnershipTransferResponse, error)
+	RevokeOwnershipTransfer(context.Context, *RevokeOwnershipTransferRequest) (*RevokeOwnershipTransferResponse, error)
+	RequestOrganizationDeletion(context.Context, *RequestOrganizationDeletionRequest) (*RequestOrganizationDeletionResponse, error)
+	RestoreOrganization(context.Context, *RestoreOrganizationRequest) (*RestoreOrganizationResponse, error)
 	Register(context.Context, *RegisterRequest) (*RegisterResponse, error)
 	VerifyEmail(context.Context, *VerifyEmailRequest) (*VerifyEmailResponse, error)
 	ResendVerification(context.Context, *ResendVerificationRequest) (*ResendVerificationResponse, error)
@@ -441,6 +532,27 @@ func (UnimplementedIdentityServiceServer) RemoveMember(context.Context, *RemoveM
 }
 func (UnimplementedIdentityServiceServer) LeaveOrganization(context.Context, *LeaveOrganizationRequest) (*LeaveOrganizationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method LeaveOrganization not implemented")
+}
+func (UnimplementedIdentityServiceServer) ProposeOwnershipTransfer(context.Context, *ProposeOwnershipTransferRequest) (*ProposeOwnershipTransferResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProposeOwnershipTransfer not implemented")
+}
+func (UnimplementedIdentityServiceServer) GetOwnershipTransfer(context.Context, *GetOwnershipTransferRequest) (*GetOwnershipTransferResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetOwnershipTransfer not implemented")
+}
+func (UnimplementedIdentityServiceServer) AcceptOwnershipTransfer(context.Context, *AcceptOwnershipTransferRequest) (*AcceptOwnershipTransferResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AcceptOwnershipTransfer not implemented")
+}
+func (UnimplementedIdentityServiceServer) DeclineOwnershipTransfer(context.Context, *DeclineOwnershipTransferRequest) (*DeclineOwnershipTransferResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeclineOwnershipTransfer not implemented")
+}
+func (UnimplementedIdentityServiceServer) RevokeOwnershipTransfer(context.Context, *RevokeOwnershipTransferRequest) (*RevokeOwnershipTransferResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokeOwnershipTransfer not implemented")
+}
+func (UnimplementedIdentityServiceServer) RequestOrganizationDeletion(context.Context, *RequestOrganizationDeletionRequest) (*RequestOrganizationDeletionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RequestOrganizationDeletion not implemented")
+}
+func (UnimplementedIdentityServiceServer) RestoreOrganization(context.Context, *RestoreOrganizationRequest) (*RestoreOrganizationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreOrganization not implemented")
 }
 func (UnimplementedIdentityServiceServer) Register(context.Context, *RegisterRequest) (*RegisterResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Register not implemented")
@@ -754,6 +866,132 @@ func _IdentityService_LeaveOrganization_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IdentityService_ProposeOwnershipTransfer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ProposeOwnershipTransferRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).ProposeOwnershipTransfer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_ProposeOwnershipTransfer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).ProposeOwnershipTransfer(ctx, req.(*ProposeOwnershipTransferRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_GetOwnershipTransfer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetOwnershipTransferRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).GetOwnershipTransfer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_GetOwnershipTransfer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).GetOwnershipTransfer(ctx, req.(*GetOwnershipTransferRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_AcceptOwnershipTransfer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AcceptOwnershipTransferRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).AcceptOwnershipTransfer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_AcceptOwnershipTransfer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).AcceptOwnershipTransfer(ctx, req.(*AcceptOwnershipTransferRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_DeclineOwnershipTransfer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeclineOwnershipTransferRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).DeclineOwnershipTransfer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_DeclineOwnershipTransfer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).DeclineOwnershipTransfer(ctx, req.(*DeclineOwnershipTransferRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_RevokeOwnershipTransfer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokeOwnershipTransferRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).RevokeOwnershipTransfer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_RevokeOwnershipTransfer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).RevokeOwnershipTransfer(ctx, req.(*RevokeOwnershipTransferRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_RequestOrganizationDeletion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestOrganizationDeletionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).RequestOrganizationDeletion(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_RequestOrganizationDeletion_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).RequestOrganizationDeletion(ctx, req.(*RequestOrganizationDeletionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_RestoreOrganization_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreOrganizationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).RestoreOrganization(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_RestoreOrganization_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).RestoreOrganization(ctx, req.(*RestoreOrganizationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _IdentityService_Register_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RegisterRequest)
 	if err := dec(in); err != nil {
@@ -1050,6 +1288,34 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "LeaveOrganization",
 			Handler:    _IdentityService_LeaveOrganization_Handler,
+		},
+		{
+			MethodName: "ProposeOwnershipTransfer",
+			Handler:    _IdentityService_ProposeOwnershipTransfer_Handler,
+		},
+		{
+			MethodName: "GetOwnershipTransfer",
+			Handler:    _IdentityService_GetOwnershipTransfer_Handler,
+		},
+		{
+			MethodName: "AcceptOwnershipTransfer",
+			Handler:    _IdentityService_AcceptOwnershipTransfer_Handler,
+		},
+		{
+			MethodName: "DeclineOwnershipTransfer",
+			Handler:    _IdentityService_DeclineOwnershipTransfer_Handler,
+		},
+		{
+			MethodName: "RevokeOwnershipTransfer",
+			Handler:    _IdentityService_RevokeOwnershipTransfer_Handler,
+		},
+		{
+			MethodName: "RequestOrganizationDeletion",
+			Handler:    _IdentityService_RequestOrganizationDeletion_Handler,
+		},
+		{
+			MethodName: "RestoreOrganization",
+			Handler:    _IdentityService_RestoreOrganization_Handler,
 		},
 		{
 			MethodName: "Register",

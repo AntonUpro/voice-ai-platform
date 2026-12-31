@@ -39,6 +39,16 @@ func (a *access) SetMemberRole(ctx context.Context, id, user string, role domain
 	if err != nil {
 		return err
 	}
+	// Promotion to owner follows acceptance, which already closed the
+	// transfer. The new owner retains all invitation privileges.
+	if role == domain.Owner {
+		return nil
+	}
+	if role != domain.Admin {
+		if err := a.invalidateTransfer(ctx, id, user); err != nil {
+			return err
+		}
+	}
 	_, err = a.tx.Exec(ctx, `WITH invalidated AS (
  UPDATE invitations SET closed_at=$3 WHERE organization_id=$1 AND sender_id=$2
  AND closed_at IS NULL AND expires_at>$3 AND role<>ALL($4::text[]) RETURNING id)

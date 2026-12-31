@@ -83,6 +83,43 @@ service IdentityService {
       post: "/api/v1/organizations/{organization_id}/leave"
     };
   }
+  rpc ProposeOwnershipTransfer(ProposeOwnershipTransferRequest) returns (ProposeOwnershipTransferResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/ownership-transfers"
+      body: "*"
+    };
+  }
+  rpc GetOwnershipTransfer(GetOwnershipTransferRequest) returns (GetOwnershipTransferResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/organizations/{organization_id}/ownership-transfers/current"
+    };
+  }
+  rpc AcceptOwnershipTransfer(AcceptOwnershipTransferRequest) returns (AcceptOwnershipTransferResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/ownership-transfers/{transfer_id}/accept"
+    };
+  }
+  rpc DeclineOwnershipTransfer(DeclineOwnershipTransferRequest) returns (DeclineOwnershipTransferResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/ownership-transfers/{transfer_id}/decline"
+    };
+  }
+  rpc RevokeOwnershipTransfer(RevokeOwnershipTransferRequest) returns (RevokeOwnershipTransferResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/ownership-transfers/{transfer_id}/revoke"
+    };
+  }
+  rpc RequestOrganizationDeletion(RequestOrganizationDeletionRequest) returns (RequestOrganizationDeletionResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/request-deletion"
+      body: "*"
+    };
+  }
+  rpc RestoreOrganization(RestoreOrganizationRequest) returns (RestoreOrganizationResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/restore"
+    };
+  }
   rpc Register(RegisterRequest) returns (RegisterResponse) {
     option (google.api.http) = {
       post: "/api/v1/identity/register"
@@ -380,3 +417,62 @@ message LeaveOrganizationRequest {
 }
 
 message LeaveOrganizationResponse {}
+
+message OwnershipTransfer {
+  string id = 1;
+  string recipient_id = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message ProposeOwnershipTransferRequest {
+  string organization_id = 1;
+  string recipient_id = 2;
+  string password = 3;
+}
+
+message ProposeOwnershipTransferResponse {
+  OwnershipTransfer transfer = 1;
+}
+
+message GetOwnershipTransferRequest {
+  string organization_id = 1;
+}
+
+message GetOwnershipTransferResponse {
+  OwnershipTransfer transfer = 1;
+}
+
+message AcceptOwnershipTransferRequest {
+  string organization_id = 1;
+  string transfer_id = 2;
+}
+
+message AcceptOwnershipTransferResponse {}
+
+message DeclineOwnershipTransferRequest {
+  string organization_id = 1;
+  string transfer_id = 2;
+}
+
+message DeclineOwnershipTransferResponse {}
+
+message RevokeOwnershipTransferRequest {
+  string organization_id = 1;
+  string transfer_id = 2;
+}
+
+message RevokeOwnershipTransferResponse {}
+
+message RequestOrganizationDeletionRequest {
+  string organization_id = 1;
+  string name = 2;
+  string password = 3;
+}
+
+message RequestOrganizationDeletionResponse {}
+
+message RestoreOrganizationRequest {
+  string organization_id = 1;
+}
+
+message RestoreOrganizationResponse {}

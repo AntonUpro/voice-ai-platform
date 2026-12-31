@@ -144,6 +144,11 @@ func run(logger *slog.Logger) error {
 	healthpb.RegisterHealthServer(grpcServer, healthServer)
 	reflection.Register(grpcServer)
 
+	cleanupDone := make(chan struct{})
+	go func() {
+		defer close(cleanupDone)
+		identity.Cleanup{Repository: sessionRepo, Now: time.Now}.Run(ctx, logger)
+	}()
 	mailDone := make(chan struct{})
 	go func() {
 		defer close(mailDone)
@@ -152,6 +157,7 @@ func run(logger *slog.Logger) error {
 	defer func() {
 		stop()
 		<-mailDone
+		<-cleanupDone
 	}()
 
 	go func() {

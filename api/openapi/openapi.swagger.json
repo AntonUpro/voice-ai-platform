@@ -847,6 +847,250 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/ownership-transfers": {
+      "post": {
+        "operationId": "IdentityService_ProposeOwnershipTransfer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProposeOwnershipTransferResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IdentityServiceProposeOwnershipTransferBody"
+            }
+          }
+        ],
+        "tags": [
+          "IdentityService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/ownership-transfers/current": {
+      "get": {
+        "operationId": "IdentityService_GetOwnershipTransfer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetOwnershipTransferResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "IdentityService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/ownership-transfers/{transferId}/accept": {
+      "post": {
+        "operationId": "IdentityService_AcceptOwnershipTransfer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AcceptOwnershipTransferResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "transferId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "IdentityService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/ownership-transfers/{transferId}/decline": {
+      "post": {
+        "operationId": "IdentityService_DeclineOwnershipTransfer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeclineOwnershipTransferResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "transferId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "IdentityService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/ownership-transfers/{transferId}/revoke": {
+      "post": {
+        "operationId": "IdentityService_RevokeOwnershipTransfer",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RevokeOwnershipTransferResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "transferId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "IdentityService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/request-deletion": {
+      "post": {
+        "operationId": "IdentityService_RequestOrganizationDeletion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RequestOrganizationDeletionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IdentityServiceRequestOrganizationDeletionBody"
+            }
+          }
+        ],
+        "tags": [
+          "IdentityService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/restore": {
+      "post": {
+        "operationId": "IdentityService_RestoreOrganization",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RestoreOrganizationResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "IdentityService"
+        ]
+      }
+    },
     "/api/v1/system/ping": {
       "get": {
         "operationId": "SystemService_Ping",
@@ -901,6 +1145,28 @@
         }
       }
     },
+    "IdentityServiceProposeOwnershipTransferBody": {
+      "type": "object",
+      "properties": {
+        "recipientId": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        }
+      }
+    },
+    "IdentityServiceRequestOrganizationDeletionBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        }
+      }
+    },
     "IdentityServiceUpdateOrganizationBody": {
       "type": "object",
       "properties": {
@@ -941,6 +1207,9 @@
       }
     },
     "v1AcceptInvitationResponse": {
+      "type": "object"
+    },
+    "v1AcceptOwnershipTransferResponse": {
       "type": "object"
     },
     "v1ChangeMemberRoleResponse": {
@@ -987,11 +1256,22 @@
         }
       }
     },
+    "v1DeclineOwnershipTransferResponse": {
+      "type": "object"
+    },
     "v1GetOrganizationResponse": {
       "type": "object",
       "properties": {
         "organization": {
           "$ref": "#/definitions/v1Organization"
+        }
+      }
+    },
+    "v1GetOwnershipTransferResponse": {
+      "type": "object",
+      "properties": {
+        "transfer": {
+          "$ref": "#/definitions/v1OwnershipTransfer"
         }
       }
     },
@@ -1150,6 +1430,21 @@
         }
       }
     },
+    "v1OwnershipTransfer": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "recipientId": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
     "v1PingResponse": {
       "type": "object",
       "properties": {
@@ -1158,6 +1453,14 @@
         },
         "service": {
           "type": "string"
+        }
+      }
+    },
+    "v1ProposeOwnershipTransferResponse": {
+      "type": "object",
+      "properties": {
+        "transfer": {
+          "$ref": "#/definitions/v1OwnershipTransfer"
         }
       }
     },
@@ -1179,6 +1482,9 @@
       "type": "object"
     },
     "v1RemoveMemberResponse": {
+      "type": "object"
+    },
+    "v1RequestOrganizationDeletionResponse": {
       "type": "object"
     },
     "v1RequestPasswordResetRequest": {
@@ -1225,7 +1531,13 @@
     "v1ResetPasswordResponse": {
       "type": "object"
     },
+    "v1RestoreOrganizationResponse": {
+      "type": "object"
+    },
     "v1RevokeInvitationResponse": {
+      "type": "object"
+    },
+    "v1RevokeOwnershipTransferResponse": {
       "type": "object"
     },
     "v1RevokeSessionResponse": {

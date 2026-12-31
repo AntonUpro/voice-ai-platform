@@ -18,6 +18,7 @@ psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/008_sessions.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/009_passwords.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/010_organizations.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/011_invitations.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/012_ownership.sql
 psql "$MIGRATION_DATABASE_URL" -c '\password voice_app'
 ```
 
@@ -67,7 +68,7 @@ FROM organizations o JOIN memberships m ON m.organization_id = o.id
 JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' ORDER BY o.name;
 ```
 
-7. На базе после 004 остановите Platform, примените 005–011 и настройте подключение приложения по разделу выше. Для существующего тома без таблиц выполните весь блок подготовки. Проверьте через `psql "$DATABASE_URL"` на хосте с доступом к БД, что `SELECT current_user, row_security_active('voice_calls'), count(*) FROM voice_calls;` возвращает `voice_app`, `t` и ноль.
+7. На базе после 004 остановите Platform, примените 005–012 и настройте подключение приложения по разделу выше. Для существующего тома без таблиц выполните весь блок подготовки. Проверьте через `psql "$DATABASE_URL"` на хосте с доступом к БД, что `SELECT current_user, row_security_active('voice_calls'), count(*) FROM voice_calls;` возвращает `voice_app`, `t` и ноль.
 8. Обновите инициатора звонков, Platform и dialer. Укажите соответствующий UUID в обоих процессах, запустите Platform, затем dialer и возобновите выдачу допусков. При необходимости возврата к текстовым ключам восстановите резервную копию и прежнюю конфигурацию до возобновления записи.
 
 ## Вход и пользовательские сессии
@@ -115,7 +116,7 @@ JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' ORDER BY o.name;
 
 Пароль содержит 15–128 символов Unicode и хешируется целиком с помощью Argon2id. Проверка работает локально. Помимо распространённых шаблонов, [встроенный список](internal/identity/domain/compromised.sha256) содержит 41 SHA-256 для строк допустимой длины из `@zxcvbn-ts/language-common` 4.2.0 в нижнем регистре ([источник](internal/identity/domain/NOTICE.md)). Для расширения списка задайте процессу Platform `PASSWORD_BLOCKLIST_FILE` с путём к файлу, содержащему по одному SHA-256 в hex на строку. Файл читается при запуске. В Compose подключите его через том и передайте путь внутри контейнера.
 
-Для проверки [регистрации](internal/identity/postgres_test.go), [сессий](internal/identity/sessions_test.go), [восстановления пароля](internal/identity/passwords_test.go), [организаций](internal/identity/organizations_test.go) и [приглашений](internal/identity/invitations_test.go) с PostgreSQL используйте одноразовую БД после миграций 001–011 с локальной аутентификацией trust через закрытый Unix-сокет. В `IDENTITY_TEST_DATABASE_URL` укажите подключение владельца. Тест открывает второе подключение под ролью `voice_app`. [Скрипт замеров](testdata/baseline.sh) создаёт такой стенд автоматически.
+Для проверки [регистрации](internal/identity/postgres_test.go), [сессий](internal/identity/sessions_test.go), [восстановления пароля](internal/identity/passwords_test.go), [организаций](internal/identity/organizations_test.go), [приглашений](internal/identity/invitations_test.go) и [владения](internal/identity/ownership_test.go) с PostgreSQL используйте одноразовую БД после миграций 001–012 с локальной аутентификацией trust через закрытый Unix-сокет. В `IDENTITY_TEST_DATABASE_URL` укажите подключение владельца. Тест открывает второе подключение под ролью `voice_app`. [Скрипт замеров](testdata/baseline.sh) создаёт такой стенд автоматически.
 
 ## Организации
 
@@ -124,7 +125,7 @@ JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' ORDER BY o.name;
 | Метод и путь | Результат |
 | --- | --- |
 | `POST /api/v1/organizations` | Создаёт организацию с названием `name`. Часовой пояс `timezone` по умолчанию равен `Europe/Moscow`. Создатель становится владельцем. |
-| `GET /api/v1/organizations` | Возвращает список действующих организаций пользователя и его роль в каждой. |
+| `GET /api/v1/organizations` | Возвращает действующие организации и роли пользователя. Владелец также видит организации в состоянии `pending_deletion`. |
 | `GET /api/v1/organizations/{organizationId}` | Возвращает настройки и роль участника в выбранной организации. |
 | `PATCH /api/v1/organizations/{organizationId}` | Владелец или администратор меняет `name`, `timezone` или оба поля. Укажите часовой пояс из базы IANA. |
 
@@ -152,9 +153,29 @@ Platform определяет участника по сессии при каж
 
 Лимит `INVITATION_DAILY_LIMIT` по умолчанию равен 50 отправкам на организацию за последние 24 часа, включая повторные. Для одного адреса действует также `MAIL_RESEND_INTERVAL`. При ответе 429 прежнее приглашение остаётся в силе.
 
+### Владение и удаление организации
+
+Пути указаны относительно `/api/v1/organizations/{organizationId}`. Для POST передавайте Origin кабинета.
+
+| Метод и путь | Действие |
+| --- | --- |
+| `POST /ownership-transfers` | Владелец передаёт `recipientId` действующего администратора и свой `password`. Новое предложение заменяет предыдущее. |
+| `GET /ownership-transfers/current` | Владелец и выбранный администратор видят предложение с полями `id`, `recipientId`, `expiresAt`. |
+| `POST /ownership-transfers/{transferId}/accept` | Получатель принимает владение. Прежний владелец становится администратором. |
+| `POST /ownership-transfers/{transferId}/decline` | Получатель отклоняет предложение. |
+| `POST /ownership-transfers/{transferId}/revoke` | Владелец отзывает предложение. |
+| `POST /request-deletion` | Владелец подтверждает удаление точным названием `name` и своим `password`. |
+| `POST /restore` | Владелец восстанавливает организацию до истечения 30 суток. |
+
+Предложение действует 24 часа. Platform сохраняет предложение и письмо в одной транзакции. При ответе 429 предыдущее предложение остаётся в силе. Потеря роли администратора аннулирует предложение.
+
+В состоянии `pending_deletion` закрыты доступ к данным, выдача допусков и открытие голосовой сессии. Уже открытые сессии могут завершиться. Восстановление возвращает доступ сотрудникам по действующим пользовательским сессиям. Закрытые приглашения и предложения передачи остаются недействительными.
+
+Через 30 суток после `deletion_requested_at` восстановление закрывается независимо от работы фонового обработчика. [Обработчик Platform](internal/identity/application/cleanup.go) проверяет очередь при запуске и раз в минуту после исчерпания готовых записей. Под блокировкой организации он завершает членство владельца, переводит организацию в `cleanup_queued`, создаёт задание в `organization_cleanup_jobs` и записывает системное событие `queue_cleanup` в одной транзакции. Данные организации сохраняются.
+
 ## Системные письма
 
-Если база уже на версии 005, перед запуском обновлённой Platform выполните от владельца таблиц [миграцию 006](../../migrations/006_mail.sql), [007](../../migrations/007_registration.sql), [008](../../migrations/008_sessions.sql), [009](../../migrations/009_passwords.sql), [010](../../migrations/010_organizations.sql) и [011](../../migrations/011_invitations.sql). Пропустите уже применённые миграции.
+Если база уже на версии 005, перед запуском обновлённой Platform выполните от владельца таблиц [миграцию 006](../../migrations/006_mail.sql), [007](../../migrations/007_registration.sql), [008](../../migrations/008_sessions.sql), [009](../../migrations/009_passwords.sql), [010](../../migrations/010_organizations.sql), [011](../../migrations/011_invitations.sql) и [012](../../migrations/012_ownership.sql). Пропустите уже применённые миграции.
 
 ```sh
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/006_mail.sql
@@ -163,6 +184,7 @@ psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/008_sessions.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/009_passwords.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/010_organizations.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/011_invitations.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/012_ownership.sql
 ```
 
 [Queue.Enqueue](internal/mail/application/queue.go) принимает [postgres.InTx(tx)](internal/mail/repository/postgres/outbox.go), где `tx` — открытая транзакция прикладной операции. Репозиторий одной SQL-командой резервирует лимит и добавляет письмо. При любой ошибке вызывающий код откатывает изменение вместе с заданием и лимитом. Повторный запрос того же действия для того же email без учёта регистра возвращает `domain.ErrRateLimited` до истечения интервала. Подтверждение адреса, сброс пароля, приглашение и передача владения имеют отдельные лимиты.
@@ -230,7 +252,7 @@ COMMIT;
 
 Инициатор сначала добавляет граф в `voice_scenario_versions` с ключом организации и версии. Для изменения графа создайте новую версию. При создании звонка укажите `scenario_version` и объект `scenario_variables` со строковыми значениями. Поле `graph_version` вычисляет PostgreSQL. Связь между организациями запрещена составным внешним ключом. После вставки менять организацию, версию или переменные звонка нельзя даже до первого Open.
 
-На новой тестовой базе после 011 от роли миграций один раз создайте [организацию и владельца](testdata/identity.sql). Для обоих сервисов задайте `VOICE_ORGANIZATION_ID=11111111-1111-4111-8111-111111111111`. Для повторной выдачи [допусков](testdata/admissions.sql) запускайте только вторую команду.
+На новой тестовой базе после 012 от роли миграций один раз создайте [организацию и владельца](testdata/identity.sql). Для обоих сервисов задайте `VOICE_ORGANIZATION_ID=11111111-1111-4111-8111-111111111111`. Для повторной выдачи [допусков](testdata/admissions.sql) запускайте только вторую команду.
 
 ```sh
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f services/platform/testdata/identity.sql

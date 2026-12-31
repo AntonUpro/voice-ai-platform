@@ -25,7 +25,10 @@ func (p *Repository) Update(ctx context.Context, k application.Lookup, change fu
             FROM voice_calls WHERE organization_id=$1 AND `
 		var row pgx.Row
 		if k.Session == "" {
-			row = tx.QueryRow(ctx, query+"admission=$2 FOR UPDATE", k.Organization, k.Admission)
+			// Serialize Open with deletion. Already opened sessions can still finish.
+			row = tx.QueryRow(ctx, query+`admission=$2 AND EXISTS (
+                SELECT FROM organizations WHERE id=$1 AND status='active' FOR SHARE
+            ) FOR UPDATE`, k.Organization, k.Admission)
 		} else {
 			row = tx.QueryRow(ctx, query+"session_id=$2 FOR UPDATE", k.Organization, k.Session)
 		}

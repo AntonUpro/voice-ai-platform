@@ -2672,6 +2672,698 @@ func (*LeaveOrganizationResponse) Descriptor() ([]byte, []int) {
 	return file_platform_v1_identity_proto_rawDescGZIP(), []int{57}
 }
 
+type OwnershipTransfer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	RecipientId   string                 `protobuf:"bytes,2,opt,name=recipient_id,json=recipientId,proto3" json:"recipient_id,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OwnershipTransfer) Reset() {
+	*x = OwnershipTransfer{}
+	mi := &file_platform_v1_identity_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OwnershipTransfer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OwnershipTransfer) ProtoMessage() {}
+
+func (x *OwnershipTransfer) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OwnershipTransfer.ProtoReflect.Descriptor instead.
+func (*OwnershipTransfer) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *OwnershipTransfer) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *OwnershipTransfer) GetRecipientId() string {
+	if x != nil {
+		return x.RecipientId
+	}
+	return ""
+}
+
+func (x *OwnershipTransfer) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type ProposeOwnershipTransferRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	RecipientId    string                 `protobuf:"bytes,2,opt,name=recipient_id,json=recipientId,proto3" json:"recipient_id,omitempty"`
+	Password       string                 `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ProposeOwnershipTransferRequest) Reset() {
+	*x = ProposeOwnershipTransferRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProposeOwnershipTransferRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProposeOwnershipTransferRequest) ProtoMessage() {}
+
+func (x *ProposeOwnershipTransferRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProposeOwnershipTransferRequest.ProtoReflect.Descriptor instead.
+func (*ProposeOwnershipTransferRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *ProposeOwnershipTransferRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *ProposeOwnershipTransferRequest) GetRecipientId() string {
+	if x != nil {
+		return x.RecipientId
+	}
+	return ""
+}
+
+func (x *ProposeOwnershipTransferRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+type ProposeOwnershipTransferResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Transfer      *OwnershipTransfer     `protobuf:"bytes,1,opt,name=transfer,proto3" json:"transfer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProposeOwnershipTransferResponse) Reset() {
+	*x = ProposeOwnershipTransferResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProposeOwnershipTransferResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProposeOwnershipTransferResponse) ProtoMessage() {}
+
+func (x *ProposeOwnershipTransferResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProposeOwnershipTransferResponse.ProtoReflect.Descriptor instead.
+func (*ProposeOwnershipTransferResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *ProposeOwnershipTransferResponse) GetTransfer() *OwnershipTransfer {
+	if x != nil {
+		return x.Transfer
+	}
+	return nil
+}
+
+type GetOwnershipTransferRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetOwnershipTransferRequest) Reset() {
+	*x = GetOwnershipTransferRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOwnershipTransferRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOwnershipTransferRequest) ProtoMessage() {}
+
+func (x *GetOwnershipTransferRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOwnershipTransferRequest.ProtoReflect.Descriptor instead.
+func (*GetOwnershipTransferRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *GetOwnershipTransferRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+type GetOwnershipTransferResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Transfer      *OwnershipTransfer     `protobuf:"bytes,1,opt,name=transfer,proto3" json:"transfer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOwnershipTransferResponse) Reset() {
+	*x = GetOwnershipTransferResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOwnershipTransferResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOwnershipTransferResponse) ProtoMessage() {}
+
+func (x *GetOwnershipTransferResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOwnershipTransferResponse.ProtoReflect.Descriptor instead.
+func (*GetOwnershipTransferResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *GetOwnershipTransferResponse) GetTransfer() *OwnershipTransfer {
+	if x != nil {
+		return x.Transfer
+	}
+	return nil
+}
+
+type AcceptOwnershipTransferRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	TransferId     string                 `protobuf:"bytes,2,opt,name=transfer_id,json=transferId,proto3" json:"transfer_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *AcceptOwnershipTransferRequest) Reset() {
+	*x = AcceptOwnershipTransferRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptOwnershipTransferRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptOwnershipTransferRequest) ProtoMessage() {}
+
+func (x *AcceptOwnershipTransferRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptOwnershipTransferRequest.ProtoReflect.Descriptor instead.
+func (*AcceptOwnershipTransferRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *AcceptOwnershipTransferRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *AcceptOwnershipTransferRequest) GetTransferId() string {
+	if x != nil {
+		return x.TransferId
+	}
+	return ""
+}
+
+type AcceptOwnershipTransferResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptOwnershipTransferResponse) Reset() {
+	*x = AcceptOwnershipTransferResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptOwnershipTransferResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptOwnershipTransferResponse) ProtoMessage() {}
+
+func (x *AcceptOwnershipTransferResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptOwnershipTransferResponse.ProtoReflect.Descriptor instead.
+func (*AcceptOwnershipTransferResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{64}
+}
+
+type DeclineOwnershipTransferRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	TransferId     string                 `protobuf:"bytes,2,opt,name=transfer_id,json=transferId,proto3" json:"transfer_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *DeclineOwnershipTransferRequest) Reset() {
+	*x = DeclineOwnershipTransferRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeclineOwnershipTransferRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeclineOwnershipTransferRequest) ProtoMessage() {}
+
+func (x *DeclineOwnershipTransferRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeclineOwnershipTransferRequest.ProtoReflect.Descriptor instead.
+func (*DeclineOwnershipTransferRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *DeclineOwnershipTransferRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *DeclineOwnershipTransferRequest) GetTransferId() string {
+	if x != nil {
+		return x.TransferId
+	}
+	return ""
+}
+
+type DeclineOwnershipTransferResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeclineOwnershipTransferResponse) Reset() {
+	*x = DeclineOwnershipTransferResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeclineOwnershipTransferResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeclineOwnershipTransferResponse) ProtoMessage() {}
+
+func (x *DeclineOwnershipTransferResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeclineOwnershipTransferResponse.ProtoReflect.Descriptor instead.
+func (*DeclineOwnershipTransferResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{66}
+}
+
+type RevokeOwnershipTransferRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	TransferId     string                 `protobuf:"bytes,2,opt,name=transfer_id,json=transferId,proto3" json:"transfer_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RevokeOwnershipTransferRequest) Reset() {
+	*x = RevokeOwnershipTransferRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeOwnershipTransferRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeOwnershipTransferRequest) ProtoMessage() {}
+
+func (x *RevokeOwnershipTransferRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeOwnershipTransferRequest.ProtoReflect.Descriptor instead.
+func (*RevokeOwnershipTransferRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *RevokeOwnershipTransferRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *RevokeOwnershipTransferRequest) GetTransferId() string {
+	if x != nil {
+		return x.TransferId
+	}
+	return ""
+}
+
+type RevokeOwnershipTransferResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeOwnershipTransferResponse) Reset() {
+	*x = RevokeOwnershipTransferResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeOwnershipTransferResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeOwnershipTransferResponse) ProtoMessage() {}
+
+func (x *RevokeOwnershipTransferResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeOwnershipTransferResponse.ProtoReflect.Descriptor instead.
+func (*RevokeOwnershipTransferResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{68}
+}
+
+type RequestOrganizationDeletionRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Password       string                 `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RequestOrganizationDeletionRequest) Reset() {
+	*x = RequestOrganizationDeletionRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestOrganizationDeletionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestOrganizationDeletionRequest) ProtoMessage() {}
+
+func (x *RequestOrganizationDeletionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestOrganizationDeletionRequest.ProtoReflect.Descriptor instead.
+func (*RequestOrganizationDeletionRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *RequestOrganizationDeletionRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *RequestOrganizationDeletionRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RequestOrganizationDeletionRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+type RequestOrganizationDeletionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestOrganizationDeletionResponse) Reset() {
+	*x = RequestOrganizationDeletionResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestOrganizationDeletionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestOrganizationDeletionResponse) ProtoMessage() {}
+
+func (x *RequestOrganizationDeletionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestOrganizationDeletionResponse.ProtoReflect.Descriptor instead.
+func (*RequestOrganizationDeletionResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{70}
+}
+
+type RestoreOrganizationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RestoreOrganizationRequest) Reset() {
+	*x = RestoreOrganizationRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreOrganizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreOrganizationRequest) ProtoMessage() {}
+
+func (x *RestoreOrganizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreOrganizationRequest.ProtoReflect.Descriptor instead.
+func (*RestoreOrganizationRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *RestoreOrganizationRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+type RestoreOrganizationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreOrganizationResponse) Reset() {
+	*x = RestoreOrganizationResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreOrganizationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreOrganizationResponse) ProtoMessage() {}
+
+func (x *RestoreOrganizationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreOrganizationResponse.ProtoReflect.Descriptor instead.
+func (*RestoreOrganizationResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{72}
+}
+
 var File_platform_v1_identity_proto protoreflect.FileDescriptor
 
 const file_platform_v1_identity_proto_rawDesc = "" +
@@ -2812,7 +3504,45 @@ const file_platform_v1_identity_proto_rawDesc = "" +
 	"\x14RemoveMemberResponse\"C\n" +
 	"\x18LeaveOrganizationRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"\x1b\n" +
-	"\x19LeaveOrganizationResponse2\xef\x1d\n" +
+	"\x19LeaveOrganizationResponse\"\x81\x01\n" +
+	"\x11OwnershipTransfer\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\frecipient_id\x18\x02 \x01(\tR\vrecipientId\x129\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x89\x01\n" +
+	"\x1fProposeOwnershipTransferRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12!\n" +
+	"\frecipient_id\x18\x02 \x01(\tR\vrecipientId\x12\x1a\n" +
+	"\bpassword\x18\x03 \x01(\tR\bpassword\"^\n" +
+	" ProposeOwnershipTransferResponse\x12:\n" +
+	"\btransfer\x18\x01 \x01(\v2\x1e.platform.v1.OwnershipTransferR\btransfer\"F\n" +
+	"\x1bGetOwnershipTransferRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"Z\n" +
+	"\x1cGetOwnershipTransferResponse\x12:\n" +
+	"\btransfer\x18\x01 \x01(\v2\x1e.platform.v1.OwnershipTransferR\btransfer\"j\n" +
+	"\x1eAcceptOwnershipTransferRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x1f\n" +
+	"\vtransfer_id\x18\x02 \x01(\tR\n" +
+	"transferId\"!\n" +
+	"\x1fAcceptOwnershipTransferResponse\"k\n" +
+	"\x1fDeclineOwnershipTransferRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x1f\n" +
+	"\vtransfer_id\x18\x02 \x01(\tR\n" +
+	"transferId\"\"\n" +
+	" DeclineOwnershipTransferResponse\"j\n" +
+	"\x1eRevokeOwnershipTransferRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x1f\n" +
+	"\vtransfer_id\x18\x02 \x01(\tR\n" +
+	"transferId\"!\n" +
+	"\x1fRevokeOwnershipTransferResponse\"}\n" +
+	"\"RequestOrganizationDeletionRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
+	"\bpassword\x18\x03 \x01(\tR\bpassword\"%\n" +
+	"#RequestOrganizationDeletionResponse\"E\n" +
+	"\x1aRestoreOrganizationRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"\x1d\n" +
+	"\x1bRestoreOrganizationResponse2\xcf(\n" +
 	"\x0fIdentityService\x12\x87\x01\n" +
 	"\x12CreateOrganization\x12&.platform.v1.CreateOrganizationRequest\x1a'.platform.v1.CreateOrganizationResponse\" \x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/api/v1/organizations\x12\x81\x01\n" +
 	"\x11ListOrganizations\x12%.platform.v1.ListOrganizationsRequest\x1a&.platform.v1.ListOrganizationsResponse\"\x1d\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1/organizations\x12\x8d\x01\n" +
@@ -2827,7 +3557,14 @@ const file_platform_v1_identity_proto_rawDesc = "" +
 	"\x10AcceptInvitation\x12$.platform.v1.AcceptInvitationRequest\x1a%.platform.v1.AcceptInvitationResponse\"E\x82\xd3\xe4\x93\x02?:\x01*\":/api/v1/organizations/{organization_id}/invitations/accept\x12\xa5\x01\n" +
 	"\x10ChangeMemberRole\x12$.platform.v1.ChangeMemberRoleRequest\x1a%.platform.v1.ChangeMemberRoleResponse\"D\x82\xd3\xe4\x93\x02>:\x01*29/api/v1/organizations/{organization_id}/members/{user_id}\x12\x96\x01\n" +
 	"\fRemoveMember\x12 .platform.v1.RemoveMemberRequest\x1a!.platform.v1.RemoveMemberResponse\"A\x82\xd3\xe4\x93\x02;*9/api/v1/organizations/{organization_id}/members/{user_id}\x12\x99\x01\n" +
-	"\x11LeaveOrganization\x12%.platform.v1.LeaveOrganizationRequest\x1a&.platform.v1.LeaveOrganizationResponse\"5\x82\xd3\xe4\x93\x02/\"-/api/v1/organizations/{organization_id}/leave\x12m\n" +
+	"\x11LeaveOrganization\x12%.platform.v1.LeaveOrganizationRequest\x1a&.platform.v1.LeaveOrganizationResponse\"5\x82\xd3\xe4\x93\x02/\"-/api/v1/organizations/{organization_id}/leave\x12\xbf\x01\n" +
+	"\x18ProposeOwnershipTransfer\x12,.platform.v1.ProposeOwnershipTransferRequest\x1a-.platform.v1.ProposeOwnershipTransferResponse\"F\x82\xd3\xe4\x93\x02@:\x01*\";/api/v1/organizations/{organization_id}/ownership-transfers\x12\xb8\x01\n" +
+	"\x14GetOwnershipTransfer\x12(.platform.v1.GetOwnershipTransferRequest\x1a).platform.v1.GetOwnershipTransferResponse\"K\x82\xd3\xe4\x93\x02E\x12C/api/v1/organizations/{organization_id}/ownership-transfers/current\x12\xce\x01\n" +
+	"\x17AcceptOwnershipTransfer\x12+.platform.v1.AcceptOwnershipTransferRequest\x1a,.platform.v1.AcceptOwnershipTransferResponse\"X\x82\xd3\xe4\x93\x02R\"P/api/v1/organizations/{organization_id}/ownership-transfers/{transfer_id}/accept\x12\xd2\x01\n" +
+	"\x18DeclineOwnershipTransfer\x12,.platform.v1.DeclineOwnershipTransferRequest\x1a-.platform.v1.DeclineOwnershipTransferResponse\"Y\x82\xd3\xe4\x93\x02S\"Q/api/v1/organizations/{organization_id}/ownership-transfers/{transfer_id}/decline\x12\xce\x01\n" +
+	"\x17RevokeOwnershipTransfer\x12+.platform.v1.RevokeOwnershipTransferRequest\x1a,.platform.v1.RevokeOwnershipTransferResponse\"X\x82\xd3\xe4\x93\x02R\"P/api/v1/organizations/{organization_id}/ownership-transfers/{transfer_id}/revoke\x12\xc5\x01\n" +
+	"\x1bRequestOrganizationDeletion\x12/.platform.v1.RequestOrganizationDeletionRequest\x1a0.platform.v1.RequestOrganizationDeletionResponse\"C\x82\xd3\xe4\x93\x02=:\x01*\"8/api/v1/organizations/{organization_id}/request-deletion\x12\xa1\x01\n" +
+	"\x13RestoreOrganization\x12'.platform.v1.RestoreOrganizationRequest\x1a(.platform.v1.RestoreOrganizationResponse\"7\x82\xd3\xe4\x93\x021\"//api/v1/organizations/{organization_id}/restore\x12m\n" +
 	"\bRegister\x12\x1c.platform.v1.RegisterRequest\x1a\x1d.platform.v1.RegisterResponse\"$\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/api/v1/identity/register\x12z\n" +
 	"\vVerifyEmail\x12\x1f.platform.v1.VerifyEmailRequest\x1a .platform.v1.VerifyEmailResponse\"(\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/api/v1/identity/verify-email\x12\x96\x01\n" +
 	"\x12ResendVerification\x12&.platform.v1.ResendVerificationRequest\x1a'.platform.v1.ResendVerificationResponse\"/\x82\xd3\xe4\x93\x02):\x01*\"$/api/v1/identity/resend-verification\x12\x9f\x01\n" +
@@ -2855,140 +3592,172 @@ func file_platform_v1_identity_proto_rawDescGZIP() []byte {
 	return file_platform_v1_identity_proto_rawDescData
 }
 
-var file_platform_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
+var file_platform_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 73)
 var file_platform_v1_identity_proto_goTypes = []any{
-	(*RegisterRequest)(nil),                 // 0: platform.v1.RegisterRequest
-	(*RegisterResponse)(nil),                // 1: platform.v1.RegisterResponse
-	(*VerifyEmailRequest)(nil),              // 2: platform.v1.VerifyEmailRequest
-	(*VerifyEmailResponse)(nil),             // 3: platform.v1.VerifyEmailResponse
-	(*ResendVerificationRequest)(nil),       // 4: platform.v1.ResendVerificationRequest
-	(*ResendVerificationResponse)(nil),      // 5: platform.v1.ResendVerificationResponse
-	(*RequestPasswordResetRequest)(nil),     // 6: platform.v1.RequestPasswordResetRequest
-	(*RequestPasswordResetResponse)(nil),    // 7: platform.v1.RequestPasswordResetResponse
-	(*ResetPasswordRequest)(nil),            // 8: platform.v1.ResetPasswordRequest
-	(*ResetPasswordResponse)(nil),           // 9: platform.v1.ResetPasswordResponse
-	(*ChangePasswordRequest)(nil),           // 10: platform.v1.ChangePasswordRequest
-	(*ChangePasswordResponse)(nil),          // 11: platform.v1.ChangePasswordResponse
-	(*LoginRequest)(nil),                    // 12: platform.v1.LoginRequest
-	(*LoginResponse)(nil),                   // 13: platform.v1.LoginResponse
-	(*GetProfileRequest)(nil),               // 14: platform.v1.GetProfileRequest
-	(*GetProfileResponse)(nil),              // 15: platform.v1.GetProfileResponse
-	(*UpdateProfileRequest)(nil),            // 16: platform.v1.UpdateProfileRequest
-	(*UpdateProfileResponse)(nil),           // 17: platform.v1.UpdateProfileResponse
-	(*ListSessionsRequest)(nil),             // 18: platform.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),            // 19: platform.v1.ListSessionsResponse
-	(*RevokeSessionRequest)(nil),            // 20: platform.v1.RevokeSessionRequest
-	(*RevokeSessionResponse)(nil),           // 21: platform.v1.RevokeSessionResponse
-	(*LogoutRequest)(nil),                   // 22: platform.v1.LogoutRequest
-	(*LogoutResponse)(nil),                  // 23: platform.v1.LogoutResponse
-	(*LogoutAllRequest)(nil),                // 24: platform.v1.LogoutAllRequest
-	(*LogoutAllResponse)(nil),               // 25: platform.v1.LogoutAllResponse
-	(*UserSession)(nil),                     // 26: platform.v1.UserSession
-	(*Organization)(nil),                    // 27: platform.v1.Organization
-	(*CreateOrganizationRequest)(nil),       // 28: platform.v1.CreateOrganizationRequest
-	(*CreateOrganizationResponse)(nil),      // 29: platform.v1.CreateOrganizationResponse
-	(*ListOrganizationsRequest)(nil),        // 30: platform.v1.ListOrganizationsRequest
-	(*ListOrganizationsResponse)(nil),       // 31: platform.v1.ListOrganizationsResponse
-	(*GetOrganizationRequest)(nil),          // 32: platform.v1.GetOrganizationRequest
-	(*GetOrganizationResponse)(nil),         // 33: platform.v1.GetOrganizationResponse
-	(*UpdateOrganizationRequest)(nil),       // 34: platform.v1.UpdateOrganizationRequest
-	(*UpdateOrganizationResponse)(nil),      // 35: platform.v1.UpdateOrganizationResponse
-	(*Member)(nil),                          // 36: platform.v1.Member
-	(*Invitation)(nil),                      // 37: platform.v1.Invitation
-	(*ListMembersRequest)(nil),              // 38: platform.v1.ListMembersRequest
-	(*ListMembersResponse)(nil),             // 39: platform.v1.ListMembersResponse
-	(*ListInvitationsRequest)(nil),          // 40: platform.v1.ListInvitationsRequest
-	(*ListInvitationsResponse)(nil),         // 41: platform.v1.ListInvitationsResponse
-	(*ListIncomingInvitationsRequest)(nil),  // 42: platform.v1.ListIncomingInvitationsRequest
-	(*ListIncomingInvitationsResponse)(nil), // 43: platform.v1.ListIncomingInvitationsResponse
-	(*CreateInvitationRequest)(nil),         // 44: platform.v1.CreateInvitationRequest
-	(*CreateInvitationResponse)(nil),        // 45: platform.v1.CreateInvitationResponse
-	(*ResendInvitationRequest)(nil),         // 46: platform.v1.ResendInvitationRequest
-	(*ResendInvitationResponse)(nil),        // 47: platform.v1.ResendInvitationResponse
-	(*RevokeInvitationRequest)(nil),         // 48: platform.v1.RevokeInvitationRequest
-	(*RevokeInvitationResponse)(nil),        // 49: platform.v1.RevokeInvitationResponse
-	(*AcceptInvitationRequest)(nil),         // 50: platform.v1.AcceptInvitationRequest
-	(*AcceptInvitationResponse)(nil),        // 51: platform.v1.AcceptInvitationResponse
-	(*ChangeMemberRoleRequest)(nil),         // 52: platform.v1.ChangeMemberRoleRequest
-	(*ChangeMemberRoleResponse)(nil),        // 53: platform.v1.ChangeMemberRoleResponse
-	(*RemoveMemberRequest)(nil),             // 54: platform.v1.RemoveMemberRequest
-	(*RemoveMemberResponse)(nil),            // 55: platform.v1.RemoveMemberResponse
-	(*LeaveOrganizationRequest)(nil),        // 56: platform.v1.LeaveOrganizationRequest
-	(*LeaveOrganizationResponse)(nil),       // 57: platform.v1.LeaveOrganizationResponse
-	(*timestamppb.Timestamp)(nil),           // 58: google.protobuf.Timestamp
+	(*RegisterRequest)(nil),                     // 0: platform.v1.RegisterRequest
+	(*RegisterResponse)(nil),                    // 1: platform.v1.RegisterResponse
+	(*VerifyEmailRequest)(nil),                  // 2: platform.v1.VerifyEmailRequest
+	(*VerifyEmailResponse)(nil),                 // 3: platform.v1.VerifyEmailResponse
+	(*ResendVerificationRequest)(nil),           // 4: platform.v1.ResendVerificationRequest
+	(*ResendVerificationResponse)(nil),          // 5: platform.v1.ResendVerificationResponse
+	(*RequestPasswordResetRequest)(nil),         // 6: platform.v1.RequestPasswordResetRequest
+	(*RequestPasswordResetResponse)(nil),        // 7: platform.v1.RequestPasswordResetResponse
+	(*ResetPasswordRequest)(nil),                // 8: platform.v1.ResetPasswordRequest
+	(*ResetPasswordResponse)(nil),               // 9: platform.v1.ResetPasswordResponse
+	(*ChangePasswordRequest)(nil),               // 10: platform.v1.ChangePasswordRequest
+	(*ChangePasswordResponse)(nil),              // 11: platform.v1.ChangePasswordResponse
+	(*LoginRequest)(nil),                        // 12: platform.v1.LoginRequest
+	(*LoginResponse)(nil),                       // 13: platform.v1.LoginResponse
+	(*GetProfileRequest)(nil),                   // 14: platform.v1.GetProfileRequest
+	(*GetProfileResponse)(nil),                  // 15: platform.v1.GetProfileResponse
+	(*UpdateProfileRequest)(nil),                // 16: platform.v1.UpdateProfileRequest
+	(*UpdateProfileResponse)(nil),               // 17: platform.v1.UpdateProfileResponse
+	(*ListSessionsRequest)(nil),                 // 18: platform.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),                // 19: platform.v1.ListSessionsResponse
+	(*RevokeSessionRequest)(nil),                // 20: platform.v1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),               // 21: platform.v1.RevokeSessionResponse
+	(*LogoutRequest)(nil),                       // 22: platform.v1.LogoutRequest
+	(*LogoutResponse)(nil),                      // 23: platform.v1.LogoutResponse
+	(*LogoutAllRequest)(nil),                    // 24: platform.v1.LogoutAllRequest
+	(*LogoutAllResponse)(nil),                   // 25: platform.v1.LogoutAllResponse
+	(*UserSession)(nil),                         // 26: platform.v1.UserSession
+	(*Organization)(nil),                        // 27: platform.v1.Organization
+	(*CreateOrganizationRequest)(nil),           // 28: platform.v1.CreateOrganizationRequest
+	(*CreateOrganizationResponse)(nil),          // 29: platform.v1.CreateOrganizationResponse
+	(*ListOrganizationsRequest)(nil),            // 30: platform.v1.ListOrganizationsRequest
+	(*ListOrganizationsResponse)(nil),           // 31: platform.v1.ListOrganizationsResponse
+	(*GetOrganizationRequest)(nil),              // 32: platform.v1.GetOrganizationRequest
+	(*GetOrganizationResponse)(nil),             // 33: platform.v1.GetOrganizationResponse
+	(*UpdateOrganizationRequest)(nil),           // 34: platform.v1.UpdateOrganizationRequest
+	(*UpdateOrganizationResponse)(nil),          // 35: platform.v1.UpdateOrganizationResponse
+	(*Member)(nil),                              // 36: platform.v1.Member
+	(*Invitation)(nil),                          // 37: platform.v1.Invitation
+	(*ListMembersRequest)(nil),                  // 38: platform.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),                 // 39: platform.v1.ListMembersResponse
+	(*ListInvitationsRequest)(nil),              // 40: platform.v1.ListInvitationsRequest
+	(*ListInvitationsResponse)(nil),             // 41: platform.v1.ListInvitationsResponse
+	(*ListIncomingInvitationsRequest)(nil),      // 42: platform.v1.ListIncomingInvitationsRequest
+	(*ListIncomingInvitationsResponse)(nil),     // 43: platform.v1.ListIncomingInvitationsResponse
+	(*CreateInvitationRequest)(nil),             // 44: platform.v1.CreateInvitationRequest
+	(*CreateInvitationResponse)(nil),            // 45: platform.v1.CreateInvitationResponse
+	(*ResendInvitationRequest)(nil),             // 46: platform.v1.ResendInvitationRequest
+	(*ResendInvitationResponse)(nil),            // 47: platform.v1.ResendInvitationResponse
+	(*RevokeInvitationRequest)(nil),             // 48: platform.v1.RevokeInvitationRequest
+	(*RevokeInvitationResponse)(nil),            // 49: platform.v1.RevokeInvitationResponse
+	(*AcceptInvitationRequest)(nil),             // 50: platform.v1.AcceptInvitationRequest
+	(*AcceptInvitationResponse)(nil),            // 51: platform.v1.AcceptInvitationResponse
+	(*ChangeMemberRoleRequest)(nil),             // 52: platform.v1.ChangeMemberRoleRequest
+	(*ChangeMemberRoleResponse)(nil),            // 53: platform.v1.ChangeMemberRoleResponse
+	(*RemoveMemberRequest)(nil),                 // 54: platform.v1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),                // 55: platform.v1.RemoveMemberResponse
+	(*LeaveOrganizationRequest)(nil),            // 56: platform.v1.LeaveOrganizationRequest
+	(*LeaveOrganizationResponse)(nil),           // 57: platform.v1.LeaveOrganizationResponse
+	(*OwnershipTransfer)(nil),                   // 58: platform.v1.OwnershipTransfer
+	(*ProposeOwnershipTransferRequest)(nil),     // 59: platform.v1.ProposeOwnershipTransferRequest
+	(*ProposeOwnershipTransferResponse)(nil),    // 60: platform.v1.ProposeOwnershipTransferResponse
+	(*GetOwnershipTransferRequest)(nil),         // 61: platform.v1.GetOwnershipTransferRequest
+	(*GetOwnershipTransferResponse)(nil),        // 62: platform.v1.GetOwnershipTransferResponse
+	(*AcceptOwnershipTransferRequest)(nil),      // 63: platform.v1.AcceptOwnershipTransferRequest
+	(*AcceptOwnershipTransferResponse)(nil),     // 64: platform.v1.AcceptOwnershipTransferResponse
+	(*DeclineOwnershipTransferRequest)(nil),     // 65: platform.v1.DeclineOwnershipTransferRequest
+	(*DeclineOwnershipTransferResponse)(nil),    // 66: platform.v1.DeclineOwnershipTransferResponse
+	(*RevokeOwnershipTransferRequest)(nil),      // 67: platform.v1.RevokeOwnershipTransferRequest
+	(*RevokeOwnershipTransferResponse)(nil),     // 68: platform.v1.RevokeOwnershipTransferResponse
+	(*RequestOrganizationDeletionRequest)(nil),  // 69: platform.v1.RequestOrganizationDeletionRequest
+	(*RequestOrganizationDeletionResponse)(nil), // 70: platform.v1.RequestOrganizationDeletionResponse
+	(*RestoreOrganizationRequest)(nil),          // 71: platform.v1.RestoreOrganizationRequest
+	(*RestoreOrganizationResponse)(nil),         // 72: platform.v1.RestoreOrganizationResponse
+	(*timestamppb.Timestamp)(nil),               // 73: google.protobuf.Timestamp
 }
 var file_platform_v1_identity_proto_depIdxs = []int32{
 	26, // 0: platform.v1.ListSessionsResponse.sessions:type_name -> platform.v1.UserSession
-	58, // 1: platform.v1.UserSession.last_active_at:type_name -> google.protobuf.Timestamp
+	73, // 1: platform.v1.UserSession.last_active_at:type_name -> google.protobuf.Timestamp
 	27, // 2: platform.v1.CreateOrganizationResponse.organization:type_name -> platform.v1.Organization
 	27, // 3: platform.v1.ListOrganizationsResponse.organizations:type_name -> platform.v1.Organization
 	27, // 4: platform.v1.GetOrganizationResponse.organization:type_name -> platform.v1.Organization
 	27, // 5: platform.v1.UpdateOrganizationResponse.organization:type_name -> platform.v1.Organization
-	58, // 6: platform.v1.Invitation.expires_at:type_name -> google.protobuf.Timestamp
+	73, // 6: platform.v1.Invitation.expires_at:type_name -> google.protobuf.Timestamp
 	36, // 7: platform.v1.ListMembersResponse.members:type_name -> platform.v1.Member
 	37, // 8: platform.v1.ListInvitationsResponse.invitations:type_name -> platform.v1.Invitation
 	37, // 9: platform.v1.ListIncomingInvitationsResponse.invitations:type_name -> platform.v1.Invitation
 	37, // 10: platform.v1.CreateInvitationResponse.invitation:type_name -> platform.v1.Invitation
 	37, // 11: platform.v1.ResendInvitationResponse.invitation:type_name -> platform.v1.Invitation
-	28, // 12: platform.v1.IdentityService.CreateOrganization:input_type -> platform.v1.CreateOrganizationRequest
-	30, // 13: platform.v1.IdentityService.ListOrganizations:input_type -> platform.v1.ListOrganizationsRequest
-	32, // 14: platform.v1.IdentityService.GetOrganization:input_type -> platform.v1.GetOrganizationRequest
-	34, // 15: platform.v1.IdentityService.UpdateOrganization:input_type -> platform.v1.UpdateOrganizationRequest
-	38, // 16: platform.v1.IdentityService.ListMembers:input_type -> platform.v1.ListMembersRequest
-	40, // 17: platform.v1.IdentityService.ListInvitations:input_type -> platform.v1.ListInvitationsRequest
-	42, // 18: platform.v1.IdentityService.ListIncomingInvitations:input_type -> platform.v1.ListIncomingInvitationsRequest
-	44, // 19: platform.v1.IdentityService.CreateInvitation:input_type -> platform.v1.CreateInvitationRequest
-	46, // 20: platform.v1.IdentityService.ResendInvitation:input_type -> platform.v1.ResendInvitationRequest
-	48, // 21: platform.v1.IdentityService.RevokeInvitation:input_type -> platform.v1.RevokeInvitationRequest
-	50, // 22: platform.v1.IdentityService.AcceptInvitation:input_type -> platform.v1.AcceptInvitationRequest
-	52, // 23: platform.v1.IdentityService.ChangeMemberRole:input_type -> platform.v1.ChangeMemberRoleRequest
-	54, // 24: platform.v1.IdentityService.RemoveMember:input_type -> platform.v1.RemoveMemberRequest
-	56, // 25: platform.v1.IdentityService.LeaveOrganization:input_type -> platform.v1.LeaveOrganizationRequest
-	0,  // 26: platform.v1.IdentityService.Register:input_type -> platform.v1.RegisterRequest
-	2,  // 27: platform.v1.IdentityService.VerifyEmail:input_type -> platform.v1.VerifyEmailRequest
-	4,  // 28: platform.v1.IdentityService.ResendVerification:input_type -> platform.v1.ResendVerificationRequest
-	6,  // 29: platform.v1.IdentityService.RequestPasswordReset:input_type -> platform.v1.RequestPasswordResetRequest
-	8,  // 30: platform.v1.IdentityService.ResetPassword:input_type -> platform.v1.ResetPasswordRequest
-	10, // 31: platform.v1.IdentityService.ChangePassword:input_type -> platform.v1.ChangePasswordRequest
-	12, // 32: platform.v1.IdentityService.Login:input_type -> platform.v1.LoginRequest
-	14, // 33: platform.v1.IdentityService.GetProfile:input_type -> platform.v1.GetProfileRequest
-	16, // 34: platform.v1.IdentityService.UpdateProfile:input_type -> platform.v1.UpdateProfileRequest
-	18, // 35: platform.v1.IdentityService.ListSessions:input_type -> platform.v1.ListSessionsRequest
-	20, // 36: platform.v1.IdentityService.RevokeSession:input_type -> platform.v1.RevokeSessionRequest
-	22, // 37: platform.v1.IdentityService.Logout:input_type -> platform.v1.LogoutRequest
-	24, // 38: platform.v1.IdentityService.LogoutAll:input_type -> platform.v1.LogoutAllRequest
-	29, // 39: platform.v1.IdentityService.CreateOrganization:output_type -> platform.v1.CreateOrganizationResponse
-	31, // 40: platform.v1.IdentityService.ListOrganizations:output_type -> platform.v1.ListOrganizationsResponse
-	33, // 41: platform.v1.IdentityService.GetOrganization:output_type -> platform.v1.GetOrganizationResponse
-	35, // 42: platform.v1.IdentityService.UpdateOrganization:output_type -> platform.v1.UpdateOrganizationResponse
-	39, // 43: platform.v1.IdentityService.ListMembers:output_type -> platform.v1.ListMembersResponse
-	41, // 44: platform.v1.IdentityService.ListInvitations:output_type -> platform.v1.ListInvitationsResponse
-	43, // 45: platform.v1.IdentityService.ListIncomingInvitations:output_type -> platform.v1.ListIncomingInvitationsResponse
-	45, // 46: platform.v1.IdentityService.CreateInvitation:output_type -> platform.v1.CreateInvitationResponse
-	47, // 47: platform.v1.IdentityService.ResendInvitation:output_type -> platform.v1.ResendInvitationResponse
-	49, // 48: platform.v1.IdentityService.RevokeInvitation:output_type -> platform.v1.RevokeInvitationResponse
-	51, // 49: platform.v1.IdentityService.AcceptInvitation:output_type -> platform.v1.AcceptInvitationResponse
-	53, // 50: platform.v1.IdentityService.ChangeMemberRole:output_type -> platform.v1.ChangeMemberRoleResponse
-	55, // 51: platform.v1.IdentityService.RemoveMember:output_type -> platform.v1.RemoveMemberResponse
-	57, // 52: platform.v1.IdentityService.LeaveOrganization:output_type -> platform.v1.LeaveOrganizationResponse
-	1,  // 53: platform.v1.IdentityService.Register:output_type -> platform.v1.RegisterResponse
-	3,  // 54: platform.v1.IdentityService.VerifyEmail:output_type -> platform.v1.VerifyEmailResponse
-	5,  // 55: platform.v1.IdentityService.ResendVerification:output_type -> platform.v1.ResendVerificationResponse
-	7,  // 56: platform.v1.IdentityService.RequestPasswordReset:output_type -> platform.v1.RequestPasswordResetResponse
-	9,  // 57: platform.v1.IdentityService.ResetPassword:output_type -> platform.v1.ResetPasswordResponse
-	11, // 58: platform.v1.IdentityService.ChangePassword:output_type -> platform.v1.ChangePasswordResponse
-	13, // 59: platform.v1.IdentityService.Login:output_type -> platform.v1.LoginResponse
-	15, // 60: platform.v1.IdentityService.GetProfile:output_type -> platform.v1.GetProfileResponse
-	17, // 61: platform.v1.IdentityService.UpdateProfile:output_type -> platform.v1.UpdateProfileResponse
-	19, // 62: platform.v1.IdentityService.ListSessions:output_type -> platform.v1.ListSessionsResponse
-	21, // 63: platform.v1.IdentityService.RevokeSession:output_type -> platform.v1.RevokeSessionResponse
-	23, // 64: platform.v1.IdentityService.Logout:output_type -> platform.v1.LogoutResponse
-	25, // 65: platform.v1.IdentityService.LogoutAll:output_type -> platform.v1.LogoutAllResponse
-	39, // [39:66] is the sub-list for method output_type
-	12, // [12:39] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	73, // 12: platform.v1.OwnershipTransfer.expires_at:type_name -> google.protobuf.Timestamp
+	58, // 13: platform.v1.ProposeOwnershipTransferResponse.transfer:type_name -> platform.v1.OwnershipTransfer
+	58, // 14: platform.v1.GetOwnershipTransferResponse.transfer:type_name -> platform.v1.OwnershipTransfer
+	28, // 15: platform.v1.IdentityService.CreateOrganization:input_type -> platform.v1.CreateOrganizationRequest
+	30, // 16: platform.v1.IdentityService.ListOrganizations:input_type -> platform.v1.ListOrganizationsRequest
+	32, // 17: platform.v1.IdentityService.GetOrganization:input_type -> platform.v1.GetOrganizationRequest
+	34, // 18: platform.v1.IdentityService.UpdateOrganization:input_type -> platform.v1.UpdateOrganizationRequest
+	38, // 19: platform.v1.IdentityService.ListMembers:input_type -> platform.v1.ListMembersRequest
+	40, // 20: platform.v1.IdentityService.ListInvitations:input_type -> platform.v1.ListInvitationsRequest
+	42, // 21: platform.v1.IdentityService.ListIncomingInvitations:input_type -> platform.v1.ListIncomingInvitationsRequest
+	44, // 22: platform.v1.IdentityService.CreateInvitation:input_type -> platform.v1.CreateInvitationRequest
+	46, // 23: platform.v1.IdentityService.ResendInvitation:input_type -> platform.v1.ResendInvitationRequest
+	48, // 24: platform.v1.IdentityService.RevokeInvitation:input_type -> platform.v1.RevokeInvitationRequest
+	50, // 25: platform.v1.IdentityService.AcceptInvitation:input_type -> platform.v1.AcceptInvitationRequest
+	52, // 26: platform.v1.IdentityService.ChangeMemberRole:input_type -> platform.v1.ChangeMemberRoleRequest
+	54, // 27: platform.v1.IdentityService.RemoveMember:input_type -> platform.v1.RemoveMemberRequest
+	56, // 28: platform.v1.IdentityService.LeaveOrganization:input_type -> platform.v1.LeaveOrganizationRequest
+	59, // 29: platform.v1.IdentityService.ProposeOwnershipTransfer:input_type -> platform.v1.ProposeOwnershipTransferRequest
+	61, // 30: platform.v1.IdentityService.GetOwnershipTransfer:input_type -> platform.v1.GetOwnershipTransferRequest
+	63, // 31: platform.v1.IdentityService.AcceptOwnershipTransfer:input_type -> platform.v1.AcceptOwnershipTransferRequest
+	65, // 32: platform.v1.IdentityService.DeclineOwnershipTransfer:input_type -> platform.v1.DeclineOwnershipTransferRequest
+	67, // 33: platform.v1.IdentityService.RevokeOwnershipTransfer:input_type -> platform.v1.RevokeOwnershipTransferRequest
+	69, // 34: platform.v1.IdentityService.RequestOrganizationDeletion:input_type -> platform.v1.RequestOrganizationDeletionRequest
+	71, // 35: platform.v1.IdentityService.RestoreOrganization:input_type -> platform.v1.RestoreOrganizationRequest
+	0,  // 36: platform.v1.IdentityService.Register:input_type -> platform.v1.RegisterRequest
+	2,  // 37: platform.v1.IdentityService.VerifyEmail:input_type -> platform.v1.VerifyEmailRequest
+	4,  // 38: platform.v1.IdentityService.ResendVerification:input_type -> platform.v1.ResendVerificationRequest
+	6,  // 39: platform.v1.IdentityService.RequestPasswordReset:input_type -> platform.v1.RequestPasswordResetRequest
+	8,  // 40: platform.v1.IdentityService.ResetPassword:input_type -> platform.v1.ResetPasswordRequest
+	10, // 41: platform.v1.IdentityService.ChangePassword:input_type -> platform.v1.ChangePasswordRequest
+	12, // 42: platform.v1.IdentityService.Login:input_type -> platform.v1.LoginRequest
+	14, // 43: platform.v1.IdentityService.GetProfile:input_type -> platform.v1.GetProfileRequest
+	16, // 44: platform.v1.IdentityService.UpdateProfile:input_type -> platform.v1.UpdateProfileRequest
+	18, // 45: platform.v1.IdentityService.ListSessions:input_type -> platform.v1.ListSessionsRequest
+	20, // 46: platform.v1.IdentityService.RevokeSession:input_type -> platform.v1.RevokeSessionRequest
+	22, // 47: platform.v1.IdentityService.Logout:input_type -> platform.v1.LogoutRequest
+	24, // 48: platform.v1.IdentityService.LogoutAll:input_type -> platform.v1.LogoutAllRequest
+	29, // 49: platform.v1.IdentityService.CreateOrganization:output_type -> platform.v1.CreateOrganizationResponse
+	31, // 50: platform.v1.IdentityService.ListOrganizations:output_type -> platform.v1.ListOrganizationsResponse
+	33, // 51: platform.v1.IdentityService.GetOrganization:output_type -> platform.v1.GetOrganizationResponse
+	35, // 52: platform.v1.IdentityService.UpdateOrganization:output_type -> platform.v1.UpdateOrganizationResponse
+	39, // 53: platform.v1.IdentityService.ListMembers:output_type -> platform.v1.ListMembersResponse
+	41, // 54: platform.v1.IdentityService.ListInvitations:output_type -> platform.v1.ListInvitationsResponse
+	43, // 55: platform.v1.IdentityService.ListIncomingInvitations:output_type -> platform.v1.ListIncomingInvitationsResponse
+	45, // 56: platform.v1.IdentityService.CreateInvitation:output_type -> platform.v1.CreateInvitationResponse
+	47, // 57: platform.v1.IdentityService.ResendInvitation:output_type -> platform.v1.ResendInvitationResponse
+	49, // 58: platform.v1.IdentityService.RevokeInvitation:output_type -> platform.v1.RevokeInvitationResponse
+	51, // 59: platform.v1.IdentityService.AcceptInvitation:output_type -> platform.v1.AcceptInvitationResponse
+	53, // 60: platform.v1.IdentityService.ChangeMemberRole:output_type -> platform.v1.ChangeMemberRoleResponse
+	55, // 61: platform.v1.IdentityService.RemoveMember:output_type -> platform.v1.RemoveMemberResponse
+	57, // 62: platform.v1.IdentityService.LeaveOrganization:output_type -> platform.v1.LeaveOrganizationResponse
+	60, // 63: platform.v1.IdentityService.ProposeOwnershipTransfer:output_type -> platform.v1.ProposeOwnershipTransferResponse
+	62, // 64: platform.v1.IdentityService.GetOwnershipTransfer:output_type -> platform.v1.GetOwnershipTransferResponse
+	64, // 65: platform.v1.IdentityService.AcceptOwnershipTransfer:output_type -> platform.v1.AcceptOwnershipTransferResponse
+	66, // 66: platform.v1.IdentityService.DeclineOwnershipTransfer:output_type -> platform.v1.DeclineOwnershipTransferResponse
+	68, // 67: platform.v1.IdentityService.RevokeOwnershipTransfer:output_type -> platform.v1.RevokeOwnershipTransferResponse
+	70, // 68: platform.v1.IdentityService.RequestOrganizationDeletion:output_type -> platform.v1.RequestOrganizationDeletionResponse
+	72, // 69: platform.v1.IdentityService.RestoreOrganization:output_type -> platform.v1.RestoreOrganizationResponse
+	1,  // 70: platform.v1.IdentityService.Register:output_type -> platform.v1.RegisterResponse
+	3,  // 71: platform.v1.IdentityService.VerifyEmail:output_type -> platform.v1.VerifyEmailResponse
+	5,  // 72: platform.v1.IdentityService.ResendVerification:output_type -> platform.v1.ResendVerificationResponse
+	7,  // 73: platform.v1.IdentityService.RequestPasswordReset:output_type -> platform.v1.RequestPasswordResetResponse
+	9,  // 74: platform.v1.IdentityService.ResetPassword:output_type -> platform.v1.ResetPasswordResponse
+	11, // 75: platform.v1.IdentityService.ChangePassword:output_type -> platform.v1.ChangePasswordResponse
+	13, // 76: platform.v1.IdentityService.Login:output_type -> platform.v1.LoginResponse
+	15, // 77: platform.v1.IdentityService.GetProfile:output_type -> platform.v1.GetProfileResponse
+	17, // 78: platform.v1.IdentityService.UpdateProfile:output_type -> platform.v1.UpdateProfileResponse
+	19, // 79: platform.v1.IdentityService.ListSessions:output_type -> platform.v1.ListSessionsResponse
+	21, // 80: platform.v1.IdentityService.RevokeSession:output_type -> platform.v1.RevokeSessionResponse
+	23, // 81: platform.v1.IdentityService.Logout:output_type -> platform.v1.LogoutResponse
+	25, // 82: platform.v1.IdentityService.LogoutAll:output_type -> platform.v1.LogoutAllResponse
+	49, // [49:83] is the sub-list for method output_type
+	15, // [15:49] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_identity_proto_init() }
@@ -3003,7 +3772,7 @@ func file_platform_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_identity_proto_rawDesc), len(file_platform_v1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   58,
+			NumMessages:   73,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -28,6 +28,7 @@ type Member struct {
 }
 
 type StaffAccess interface {
+	OwnershipAccess
 	InvitationAccess
 	UserID() string
 	Members(context.Context, string) ([]Member, error)
@@ -60,7 +61,7 @@ type change struct {
 	action, kind, object string
 }
 
-// Only permission and limit failures detected before mutation may commit a denial.
+// Only permission, confirmation and limit failures detected before mutation may commit a denial.
 func (s *Staff) change(ctx context.Context, session, id string, event change, apply func(SessionAccess, Organization, *change) error) error {
 	var denied error
 	err := s.Sessions.WithSession(ctx, session, func(a SessionAccess) error {
@@ -75,7 +76,7 @@ func (s *Staff) change(ctx context.Context, session, id string, event change, ap
 			event.object = id
 		}
 		err = apply(a, o, &event)
-		if errors.Is(err, ErrForbidden) || errors.Is(err, ErrRateLimited) {
+		if errors.Is(err, ErrForbidden) || errors.Is(err, ErrRateLimited) || errors.Is(err, ErrCurrentPassword) || errors.Is(err, ErrSettings) {
 			denied = err
 		} else if err != nil {
 			return err

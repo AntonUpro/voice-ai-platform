@@ -62,10 +62,15 @@ func (r Sessions) ConsumeReset(ctx context.Context, digest [32]byte, clock func(
 	})
 }
 
-func (a *access) ChangePassword(ctx context.Context, replace func(string) (string, error)) error {
+func (a *access) PasswordHash(ctx context.Context) (string, error) {
 	var previous string
 	err := a.tx.QueryRow(ctx, `SELECT digest FROM users u CROSS JOIN LATERAL lock_login(u.email) l
  WHERE u.id=$1 AND l.account=u.id`, a.user).Scan(&previous)
+	return previous, err
+}
+
+func (a *access) ChangePassword(ctx context.Context, replace func(string) (string, error)) error {
+	previous, err := a.PasswordHash(ctx)
 	if err != nil {
 		return err
 	}

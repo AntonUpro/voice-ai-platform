@@ -24,6 +24,16 @@ export interface IdentityServiceCreateInvitationBody {
   role?: string;
 }
 
+export interface IdentityServiceProposeOwnershipTransferBody {
+  recipientId?: string;
+  password?: string;
+}
+
+export interface IdentityServiceRequestOrganizationDeletionBody {
+  name?: string;
+  password?: string;
+}
+
 export interface IdentityServiceUpdateOrganizationBody {
   name?: string;
   timezone?: string;
@@ -42,6 +52,8 @@ export interface RpcStatus {
 }
 
 export type V1AcceptInvitationResponse = object;
+
+export type V1AcceptOwnershipTransferResponse = object;
 
 export type V1ChangeMemberRoleResponse = object;
 
@@ -65,8 +77,14 @@ export interface V1CreateOrganizationResponse {
   organization?: V1Organization;
 }
 
+export type V1DeclineOwnershipTransferResponse = object;
+
 export interface V1GetOrganizationResponse {
   organization?: V1Organization;
+}
+
+export interface V1GetOwnershipTransferResponse {
+  transfer?: V1OwnershipTransfer;
 }
 
 export interface V1GetProfileResponse {
@@ -132,9 +150,20 @@ export interface V1Organization {
   status?: string;
 }
 
+export interface V1OwnershipTransfer {
+  id?: string;
+  recipientId?: string;
+  /** @format date-time */
+  expiresAt?: string;
+}
+
 export interface V1PingResponse {
   status?: string;
   service?: string;
+}
+
+export interface V1ProposeOwnershipTransferResponse {
+  transfer?: V1OwnershipTransfer;
 }
 
 export interface V1RegisterRequest {
@@ -146,6 +175,8 @@ export interface V1RegisterRequest {
 export type V1RegisterResponse = object;
 
 export type V1RemoveMemberResponse = object;
+
+export type V1RequestOrganizationDeletionResponse = object;
 
 export interface V1RequestPasswordResetRequest {
   email?: string;
@@ -170,7 +201,11 @@ export interface V1ResetPasswordRequest {
 
 export type V1ResetPasswordResponse = object;
 
+export type V1RestoreOrganizationResponse = object;
+
 export type V1RevokeInvitationResponse = object;
+
+export type V1RevokeOwnershipTransferResponse = object;
 
 export type V1RevokeSessionResponse = object;
 
@@ -956,6 +991,141 @@ export class Api<
         method: "PATCH",
         body: body,
         type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceProposeOwnershipTransfer
+     * @request POST:/api/v1/organizations/{organizationId}/ownership-transfers
+     */
+    identityServiceProposeOwnershipTransfer: (
+      organizationId: string,
+      body: IdentityServiceProposeOwnershipTransferBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ProposeOwnershipTransferResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/ownership-transfers`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceGetOwnershipTransfer
+     * @request GET:/api/v1/organizations/{organizationId}/ownership-transfers/current
+     */
+    identityServiceGetOwnershipTransfer: (
+      organizationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1GetOwnershipTransferResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/ownership-transfers/current`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceAcceptOwnershipTransfer
+     * @request POST:/api/v1/organizations/{organizationId}/ownership-transfers/{transferId}/accept
+     */
+    identityServiceAcceptOwnershipTransfer: (
+      organizationId: string,
+      transferId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1AcceptOwnershipTransferResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/ownership-transfers/${transferId}/accept`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceDeclineOwnershipTransfer
+     * @request POST:/api/v1/organizations/{organizationId}/ownership-transfers/{transferId}/decline
+     */
+    identityServiceDeclineOwnershipTransfer: (
+      organizationId: string,
+      transferId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1DeclineOwnershipTransferResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/ownership-transfers/${transferId}/decline`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceRevokeOwnershipTransfer
+     * @request POST:/api/v1/organizations/{organizationId}/ownership-transfers/{transferId}/revoke
+     */
+    identityServiceRevokeOwnershipTransfer: (
+      organizationId: string,
+      transferId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1RevokeOwnershipTransferResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/ownership-transfers/${transferId}/revoke`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceRequestOrganizationDeletion
+     * @request POST:/api/v1/organizations/{organizationId}/request-deletion
+     */
+    identityServiceRequestOrganizationDeletion: (
+      organizationId: string,
+      body: IdentityServiceRequestOrganizationDeletionBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1RequestOrganizationDeletionResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/request-deletion`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceRestoreOrganization
+     * @request POST:/api/v1/organizations/{organizationId}/restore
+     */
+    identityServiceRestoreOrganization: (
+      organizationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1RestoreOrganizationResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/restore`,
+        method: "POST",
         format: "json",
         ...params,
       }),
