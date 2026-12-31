@@ -11,6 +11,13 @@ import UiNotice from '../components/ui/UiNotice.vue'
 import UiTable from '../components/ui/UiTable.vue'
 import { organizations, demoScenarios, type Scenario } from './demo'
 
+defineProps<{
+  profile: { name: string; email: string }
+  busy: boolean
+  logoutError: string
+}>()
+defineEmits<{ logout: [] }>()
+
 const route = useRoute()
 const current = computed(() => organizations.find((org) => org.id === route.params.organizationId))
 const archive = computed(() => route.query.view === 'archive')
@@ -92,13 +99,21 @@ function toggleArchive(row: Scenario) {
     v-if="current"
     :current="current"
     :organizations="organizations"
-    :profile="{ name: 'Анна Орлова', email: 'anna@example.test' }"
+    :profile="profile"
     :navigation="[
       { label: 'Сценарии', to: route.path, active: !archive },
-      { label: 'Архив', to: { path: route.path, query: { view: 'archive' } }, active: archive },
+      {
+        label: 'Архив',
+        to: { path: route.path, query: { view: 'archive' } },
+        active: archive,
+      },
     ]"
   >
     <template #profile="{ close }">
+      <button type="button" :disabled="busy" @click="$emit('logout')">
+        {{ busy ? 'Выходим…' : 'Выйти' }}
+      </button>
+      <UiNotice v-if="logoutError" error>{{ logoutError }}</UiNotice>
       <button
         type="button"
         @click="
@@ -187,7 +202,10 @@ function toggleArchive(row: Scenario) {
     </UiConfirm>
   </CabinetLayout>
   <main v-else class="missing">
-    Организация недоступна. <RouterLink to="/app">Открыть демо</RouterLink>
+    Организация недоступна.
+    <UiButton :disabled="busy" @click="$emit('logout')">Выйти</UiButton>
+    <UiNotice v-if="logoutError" error>{{ logoutError }}</UiNotice>
+    <RouterLink to="/app">Открыть демо</RouterLink>
   </main>
 </template>
 
