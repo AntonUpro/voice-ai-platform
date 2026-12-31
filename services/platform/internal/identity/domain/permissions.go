@@ -14,6 +14,7 @@ type Permission string
 const (
 	ViewSettings                    Permission = "view_settings"
 	ViewAgentsAndScenarios          Permission = "view_agents_and_scenarios"
+	ViewDrafts                      Permission = "view_drafts"
 	EditAgentsAndScenarios          Permission = "edit_agents_and_scenarios"
 	PublishScenarios                Permission = "publish_scenarios"
 	SimulateText                    Permission = "simulate_text"
@@ -39,7 +40,7 @@ func (r Role) Allows(p Permission) bool {
 	switch p {
 	case ViewSettings, ViewAgentsAndScenarios, SimulateText, ViewMaskedHistory, ViewAnalytics:
 		return r == Owner || r == Admin || r == Operator || r == Viewer
-	case StartTestCall, CreateCampaign, ViewFullHistory, ReadTranscript:
+	case ViewDrafts, StartTestCall, CreateCampaign, ViewFullHistory, ReadTranscript:
 		return r == Owner || r == Admin || r == Operator
 	case EditAgentsAndScenarios, PublishScenarios, StartCampaign, ConfigureIntegrationsAndNumbers, ManageStaff, EditSettings, ReadAudit:
 		return r == Owner || r == Admin

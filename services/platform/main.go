@@ -16,6 +16,9 @@ import (
 
 	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	platformv1 "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
+	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/application"
+	agentpg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/repository/postgres"
+	agentgrpc "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/transport/grpc"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/domain"
@@ -104,6 +107,10 @@ func run(logger *slog.Logger) error {
 	if err := sessionRepo.Check(connectCtx); err != nil {
 		return err
 	}
+	agentRepo := agentpg.Repository{Sessions: sessionRepo, Now: time.Now}
+	if err := agentRepo.Check(connectCtx); err != nil {
+		return err
+	}
 	sessions := &identity.Sessions{Repository: sessionRepo, Now: time.Now, Limit: limit, Window: window}
 
 	dailyLimit, err := strconv.Atoi(env("INVITATION_DAILY_LIMIT", "50"))
@@ -129,6 +136,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	grpcServer := grpc.NewServer()
+	platformv1.RegisterAgentServiceServer(grpcServer, &agentgrpc.Server{Service: agents.Service{Repository: agentRepo}})
 	platformv1.RegisterIdentityServiceServer(grpcServer, &identitygrpc.Server{Registration: registration, Sessions: sessions, Passwords: passwords, Staff: staff})
 	platformv1.RegisterSystemServiceServer(grpcServer, &systemServer{db: db})
 	org, token := os.Getenv("VOICE_ORGANIZATION_ID"), os.Getenv("VOICE_SERVICE_TOKEN")

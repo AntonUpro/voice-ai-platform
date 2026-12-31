@@ -105,10 +105,18 @@ func clientInfo(agent string) (string, string) {
 }
 
 func (s *Sessions) WithSession(ctx context.Context, token string, fn func(SessionAccess) error) error {
-	if token == "" {
-		return ErrUnauthorized
+	digest, err := SessionDigest(token)
+	if err != nil {
+		return err
 	}
-	return s.Repository.WithSession(ctx, sha256.Sum256([]byte(token)), s.Now, fn)
+	return s.Repository.WithSession(ctx, digest, s.Now, fn)
+}
+
+func SessionDigest(token string) ([32]byte, error) {
+	if token == "" {
+		return [32]byte{}, ErrUnauthorized
+	}
+	return sha256.Sum256([]byte(token)), nil
 }
 
 func (s *Sessions) Rename(ctx context.Context, token, name string) error {

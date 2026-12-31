@@ -17,6 +17,7 @@ import {
   type Run,
 } from '../components/cabinet/cabinet'
 import CabinetLayout from '../components/cabinet/CabinetLayout.vue'
+import AgentsPage from './AgentsPage.vue'
 import AuditPage from './AuditPage.vue'
 import PersonalPage from './PersonalPage.vue'
 import SettingsPage from './SettingsPage.vue'
@@ -50,9 +51,16 @@ const navigation = computed(() => {
           to: '/app/organizations/' + current.id + '/audit',
         },
       )
+    items.unshift({
+      label: 'Агенты',
+      to: '/app/organizations/' + current.id + '/agents',
+    })
     items.unshift({ label: 'Настройки', to: settings(current.id) })
   }
-  return items.map((item) => ({ ...item, active: route.path === item.to }))
+  return items.map((item) => ({
+    ...item,
+    active: route.path === item.to || (route.name === 'agents' && item.to.endsWith('/agents')),
+  }))
 })
 
 function clear() {
@@ -160,7 +168,10 @@ const run: Run = async (action, message, destination) => {
         error.value = 'Проверьте название и часовой пояс организации.'
       } else error.value = 'Проверьте введённые данные.'
     } else if (status === 409) {
-      error.value = 'Пользователь уже приглашён или состоит в организации.'
+      error.value =
+        route.name === 'agents'
+          ? 'Черновик изменён другим сотрудником. Скопируйте свои правки и обновите страницу.'
+          : 'Пользователь уже приглашён или состоит в организации.'
     } else error.value = requestError(reason)
   }
   window.scrollTo(0, 0)
@@ -237,18 +248,27 @@ onUnmounted(() => {
     <div
       class="workspace"
       :key="
-        [
-          route.path,
-          data.current?.role,
-          data.current?.name,
-          data.current?.timezone,
-          data.profile.name,
-        ].join('|')
+        route.name === 'agents'
+          ? [route.path, data.current?.role].join('|')
+          : [
+              route.path,
+              data.current?.role,
+              data.current?.name,
+              data.current?.timezone,
+              data.profile.name,
+            ].join('|')
       "
       :inert="busy"
     >
+      <AgentsPage
+        v-if="data.current && route.name === 'agents'"
+        :organization="data.current"
+        :agents="data.agents"
+        :agent="data.agent"
+        :run="run"
+      />
       <AuditPage
-        v-if="data.current && route.name === 'audit'"
+        v-else-if="data.current && route.name === 'audit'"
         :audit="data.audit"
         :page="auditTokens.length + 1"
         @change="changeAuditPage"

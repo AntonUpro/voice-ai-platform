@@ -1,0 +1,167 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { identity } from '../api/identity'
+import type { V1Agent } from '../api/generated/Api'
+import { canManage, type Organization, type Run } from '../components/cabinet/cabinet'
+import UiField from '../components/ui/UiField.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiForm from '../components/ui/UiForm.vue'
+
+const props = defineProps<{
+  organization: Organization
+  agents: V1Agent[]
+  agent?: V1Agent
+  run: Run
+}>()
+const route = useRoute()
+const { id, role } = props.organization
+const base = '/app/organizations/' + id + '/agents'
+const editable = canManage(role)
+const search = ref('')
+const status = ref('')
+const states: Record<string, string> = {
+  draft: 'Черновик',
+  published: 'Опубликован',
+  archived: 'В архиве',
+}
+const filtered = computed(() => {
+  const query = search.value.trim().toLowerCase()
+  return props.agents.filter(
+    (a) => (!status.value || status.value === a.status) && a.title?.toLowerCase().includes(query),
+  )
+})
+
+// Keep the revision paired with the local fields when the cabinet refreshes on focus.
+const title = ref(props.agent?.title ?? '')
+const name = ref(props.agent?.name ?? '')
+const description = ref(props.agent?.description ?? '')
+const revision = ref(props.agent?.revision)
+function save() {
+  return props.run(async () => {
+    const body = {
+      title: title.value.trim(),
+      name: name.value.trim(),
+      description: description.value,
+    }
+    if (route.params.agentId === 'new') {
+      const { data } = await identity.agentServiceCreateAgent(id, body)
+      if (!data.agent?.id) throw new Error()
+      return base + '/' + data.agent.id
+    }
+    const { data } = await identity.agentServiceUpdateAgent(id, String(route.params.agentId), {
+      ...body,
+      expectedRevision: revision.value,
+    })
+    revision.value = data.agent?.revision
+    title.value = body.title
+    name.value = body.name
+  }, 'Черновик сохранён')
+}
+</script>
+
+<template>
+  <template v-if="!route.params.agentId">
+    <div class="row">
+      <h1>Агенты</h1>
+      <UiButton v-if="editable" primary @click="$router.push(base + '/new')"
+        >Создать агента</UiButton
+      >
+    </div>
+    <div class="filters">
+      <UiField v-model="search" name="search" type="search" label="Поиск по названию" />
+      <label
+        >Состояние<select v-model="status">
+          <option value="">Все состояния</option>
+          <option v-for="(label, key) in states" :key="key" :value="key">
+            {{ label }}
+          </option>
+        </select></label
+      >
+    </div>
+    <p v-if="!filtered.length" role="status">
+      {{ search || status ? 'Агенты не найдены.' : 'Агентов пока нет.' }}
+    </p>
+    <div class="cards">
+      <RouterLink v-for="item in filtered" :key="item.id" class="panel" :to="base + '/' + item.id">
+        <small>{{ states[item.status ?? ''] }} · Редакция {{ item.revision }}</small>
+        <h2>{{ item.title }}</h2>
+        <p>{{ item.name || 'Имя не задано' }}</p>
+        <small v-if="item.description">{{ item.description }}</small>
+      </RouterLink>
+    </div>
+  </template>
+  <template v-else>
+    <RouterLink :to="base">← Все агенты</RouterLink>
+    <template v-if="agent || (editable && route.params.agentId === 'new')">
+      <h1>{{ agent?.title ?? 'Новый агент' }}</h1>
+      <small v-if="agent">Черновик · Редакция {{ editable ? revision : agent.revision }}</small>
+      <UiForm v-if="editable" class="panel" submit-label="Сохранить черновик" @submit="save">
+        <UiField
+          v-model="title"
+          name="title"
+          maxlength="256"
+          label="Название в кабинете"
+          required
+          pattern=".*\S.*"
+        />
+        <UiField v-model="name" name="name" maxlength="256" label="Имя агента в разговоре" />
+        <label
+          >Описание<textarea
+            v-model="description"
+            name="description"
+            maxlength="4096"
+            rows="4"
+          ></textarea>
+        </label>
+      </UiForm>
+      <section v-else class="panel">
+        <small>Имя агента в разговоре</small>
+        <p>{{ agent?.name || 'Не задано' }}</p>
+        <small>Описание</small>
+        <p>{{ agent?.description || 'Нет описания' }}</p>
+      </section>
+    </template>
+    <p v-else role="status">Агент недоступен.</p>
+  </template>
+</template>
+
+<style scoped>
+.filters,
+.cards {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.cards a {
+  margin: 8px 0;
+  font-weight: 400;
+}
+.cards a:hover,
+.cards a:focus-visible {
+  border-color: #a4f5c2;
+}
+.cards h2 {
+  margin: 12px 0;
+}
+textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  background: #101827;
+  border: 1px solid #ffffff36;
+  border-radius: 8px;
+  padding: 11px 13px;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  margin-top: 7px;
+}
+section p {
+  white-space: pre-wrap;
+}
+</style>

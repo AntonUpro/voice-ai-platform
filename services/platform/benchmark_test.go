@@ -15,6 +15,8 @@ import (
 	"time"
 
 	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
+	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/application"
+	agentpg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/repository/postgres"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/repository/postgres"
@@ -96,7 +98,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					email, token := rand.Text()+"@example.invalid", rand.Text()
@@ -115,9 +117,26 @@ func BenchmarkPostgres(b *testing.B) {
 					if err != nil {
 						b.Fatal(err)
 					}
+					agentService := agents.Service{Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
+					var agent agents.Agent
+					fixtureCount := map[string]int{"ListAgents": 20, "GetAgent": 1, "UpdateAgent": 1}
+					for range fixtureCount[op] {
+						agent, err = agentService.Save(ctx, token, o.ID, agents.Agent{Title: "Shop"})
+						if err != nil {
+							b.Fatal(err)
+						}
+					}
 					return func() error {
 						var err error
 						switch op {
+						case "GetAgent":
+							_, err = agentService.Get(ctx, token, o.ID, agent.ID)
+						case "CreateAgent":
+							_, err = agentService.Save(ctx, token, o.ID, agents.Agent{Title: "Shop"})
+						case "UpdateAgent":
+							agent, err = agentService.Save(ctx, token, o.ID, agent)
+						case "ListAgents":
+							_, err = agentService.List(ctx, token, o.ID)
 						case "Create":
 							_, err = sessions.CreateOrganization(ctx, token, "Shop", "")
 						case "List":

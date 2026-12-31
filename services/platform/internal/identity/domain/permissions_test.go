@@ -8,7 +8,7 @@ func TestIdentityPermissions(t *testing.T) {
 		roles      string // owner, admin, operator, viewer, unknown
 	}{
 		{ViewSettings, "++++-"}, {ViewAgentsAndScenarios, "++++-"}, {EditAgentsAndScenarios, "++---"},
-		{PublishScenarios, "++---"}, {SimulateText, "++++-"}, {StartTestCall, "+++--"},
+		{PublishScenarios, "++---"}, {SimulateText, "++++-"}, {ViewDrafts, "+++--"}, {StartTestCall, "+++--"},
 		{CreateCampaign, "+++--"}, {StartCampaign, "++---"}, {ViewMaskedHistory, "++++-"},
 		{ViewFullHistory, "+++--"}, {ReadTranscript, "+++--"}, {ViewAnalytics, "++++-"},
 		{ConfigureIntegrationsAndNumbers, "++---"}, {ManageStaff, "++---"}, {EditSettings, "++---"},

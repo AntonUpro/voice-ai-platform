@@ -10,6 +10,20 @@
  * ---------------------------------------------------------------
  */
 
+export interface AgentServiceCreateAgentBody {
+  title?: string;
+  name?: string;
+  description?: string;
+}
+
+export interface AgentServiceUpdateAgentBody {
+  title?: string;
+  name?: string;
+  description?: string;
+  /** @format int32 */
+  expectedRevision?: number;
+}
+
 export interface IdentityServiceAcceptInvitationBody {
   invitationId?: string;
   token?: string;
@@ -55,6 +69,16 @@ export type V1AcceptInvitationResponse = object;
 
 export type V1AcceptOwnershipTransferResponse = object;
 
+export interface V1Agent {
+  id?: string;
+  title?: string;
+  name?: string;
+  description?: string;
+  /** @format int32 */
+  revision?: number;
+  status?: string;
+}
+
 export interface V1AuditEvent {
   id?: string;
   organizationId?: string;
@@ -77,6 +101,10 @@ export interface V1ChangePasswordRequest {
 
 export type V1ChangePasswordResponse = object;
 
+export interface V1CreateAgentResponse {
+  agent?: V1Agent;
+}
+
 export interface V1CreateInvitationResponse {
   invitation?: V1Invitation;
 }
@@ -97,6 +125,10 @@ export interface V1DeleteAccountRequest {
 }
 
 export type V1DeleteAccountResponse = object;
+
+export interface V1GetAgentResponse {
+  agent?: V1Agent;
+}
 
 export interface V1GetOrganizationResponse {
   organization?: V1Organization;
@@ -122,6 +154,10 @@ export interface V1Invitation {
 }
 
 export type V1LeaveOrganizationResponse = object;
+
+export interface V1ListAgentsResponse {
+  agents?: V1Agent[];
+}
 
 export interface V1ListAuditEventsResponse {
   events?: V1AuditEvent[];
@@ -232,6 +268,10 @@ export type V1RevokeInvitationResponse = object;
 export type V1RevokeOwnershipTransferResponse = object;
 
 export type V1RevokeSessionResponse = object;
+
+export interface V1UpdateAgentResponse {
+  agent?: V1Agent;
+}
 
 export interface V1UpdateOrganizationResponse {
   organization?: V1Organization;
@@ -858,6 +898,86 @@ export class Api<
       this.request<V1UpdateOrganizationResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}`,
         method: "PATCH",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
+     * @name AgentServiceListAgents
+     * @request GET:/api/v1/organizations/{organizationId}/agents
+     */
+    agentServiceListAgents: (
+      organizationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ListAgentsResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/agents`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
+     * @name AgentServiceCreateAgent
+     * @request POST:/api/v1/organizations/{organizationId}/agents
+     */
+    agentServiceCreateAgent: (
+      organizationId: string,
+      body: AgentServiceCreateAgentBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1CreateAgentResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/agents`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
+     * @name AgentServiceGetAgent
+     * @request GET:/api/v1/organizations/{organizationId}/agents/{agentId}
+     */
+    agentServiceGetAgent: (
+      organizationId: string,
+      agentId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1GetAgentResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/agents/${agentId}`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
+     * @name AgentServiceUpdateAgent
+     * @request PUT:/api/v1/organizations/{organizationId}/agents/{agentId}
+     */
+    agentServiceUpdateAgent: (
+      organizationId: string,
+      agentId: string,
+      body: AgentServiceUpdateAgentBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1UpdateAgentResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/agents/${agentId}`,
+        method: "PUT",
         body: body,
         type: ContentType.Json,
         format: "json",

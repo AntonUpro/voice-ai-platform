@@ -1,0 +1,87 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	app "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/application"
+	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/domain"
+	identitypg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/repository/postgres"
+	"github.com/jackc/pgx/v5"
+)
+
+type Repository struct {
+	Sessions identitypg.Sessions
+	Now      func() time.Time
+}
+
+func (r Repository) Check(ctx context.Context) error {
+	var ready bool
+	err := r.Sessions.DB.QueryRow(ctx, "SELECT row_security_active('agents') AND row_security_active('agent_drafts')").Scan(&ready)
+	if err != nil || !ready {
+		return errors.New("agents require migration 015 and active row security")
+	}
+	return nil
+}
+
+func (r Repository) WithOrganization(ctx context.Context, token, org string, write bool, fn func(domain.Role, app.Drafts) error) error {
+	return r.Sessions.WithOrganization(ctx, token, org, write, r.Now, func(tx pgx.Tx, o identity.Organization, user string) error {
+		return fn(o.Role, drafts{tx, o.ID, user})
+	})
+}
+
+type drafts struct {
+	tx        pgx.Tx
+	org, user string
+}
+
+const selectAgents = `SELECT a.id::text,a.title,d.name,a.description,d.revision
+ FROM agents a JOIN agent_drafts d ON (d.organization_id,d.agent_id)=(a.organization_id,a.id)
+ WHERE a.organization_id=$1`
+
+func (d drafts) List(ctx context.Context) ([]app.Agent, error) {
+	rows, err := d.tx.Query(ctx, selectAgents+" ORDER BY a.title,a.id", d.org)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[app.Agent])
+}
+
+func (d drafts) Get(ctx context.Context, id string) (app.Agent, error) {
+	var a app.Agent
+	err := d.tx.QueryRow(ctx, selectAgents+" AND a.id=$2", d.org, id).Scan(&a.ID, &a.Title, &a.Name, &a.Description, &a.Revision)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return a, app.ErrNotFound
+	}
+	return a, err
+}
+
+func (d drafts) CreateWithAudit(ctx context.Context, a app.Agent) (app.Agent, error) {
+	err := d.tx.QueryRow(ctx, `WITH created AS (
+ INSERT INTO agents(organization_id,title,description) VALUES ($1,$2,$3) RETURNING organization_id,id
+ ), logged AS (
+ INSERT INTO organization_events(organization_id,actor_id,action,object_type,object_id,occurred_at,success)
+ SELECT organization_id,$4,'create_agent','agent',id,now(),true FROM created
+ )
+ INSERT INTO agent_drafts(organization_id,agent_id,updated_by,name)
+ SELECT organization_id,id,$4,$5 FROM created RETURNING agent_id::text,revision`, d.org, a.Title, a.Description, d.user, a.Name).Scan(&a.ID, &a.Revision)
+	return a, err
+}
+
+func (d drafts) Update(ctx context.Context, a app.Agent) (app.Agent, error) {
+	err := d.tx.QueryRow(ctx, `UPDATE agent_drafts SET name=$3,updated_by=$4,updated_at=clock_timestamp(),revision=revision+1
+ WHERE organization_id=$1 AND agent_id=$2 AND revision=$5 RETURNING revision`, d.org, a.ID, a.Name, d.user, a.Revision).Scan(&a.Revision)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if _, err = d.Get(ctx, a.ID); err != nil {
+			return a, err
+		}
+		return a, app.ErrConflict
+	}
+	if err != nil {
+		return a, err
+	}
+	_, err = d.tx.Exec(ctx, "UPDATE agents SET title=$3,description=$4 WHERE organization_id=$1 AND id=$2", d.org, a.ID, a.Title, a.Description)
+	return a, err
+}

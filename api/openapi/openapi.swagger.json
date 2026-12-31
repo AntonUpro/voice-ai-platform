@@ -10,6 +10,9 @@
       "name": "SystemService"
     },
     {
+      "name": "AgentService"
+    },
+    {
       "name": "IdentityService"
     }
   ],
@@ -561,6 +564,150 @@
         ],
         "tags": [
           "IdentityService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/agents": {
+      "get": {
+        "operationId": "AgentService_ListAgents",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAgentsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      },
+      "post": {
+        "operationId": "AgentService_CreateAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AgentServiceCreateAgentBody"
+            }
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/agents/{agentId}": {
+      "get": {
+        "operationId": "AgentService_GetAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      },
+      "put": {
+        "operationId": "AgentService_UpdateAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AgentServiceUpdateAgentBody"
+            }
+          }
+        ],
+        "tags": [
+          "AgentService"
         ]
       }
     },
@@ -1191,6 +1338,38 @@
     }
   },
   "definitions": {
+    "AgentServiceCreateAgentBody": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "AgentServiceUpdateAgentBody": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
     "IdentityServiceAcceptInvitationBody": {
       "type": "object",
       "properties": {
@@ -1288,6 +1467,30 @@
     "v1AcceptOwnershipTransferResponse": {
       "type": "object"
     },
+    "v1Agent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
+    },
     "v1AuditEvent": {
       "type": "object",
       "properties": {
@@ -1336,6 +1539,14 @@
     "v1ChangePasswordResponse": {
       "type": "object"
     },
+    "v1CreateAgentResponse": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "$ref": "#/definitions/v1Agent"
+        }
+      }
+    },
     "v1CreateInvitationResponse": {
       "type": "object",
       "properties": {
@@ -1376,6 +1587,14 @@
     },
     "v1DeleteAccountResponse": {
       "type": "object"
+    },
+    "v1GetAgentResponse": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "$ref": "#/definitions/v1Agent"
+        }
+      }
     },
     "v1GetOrganizationResponse": {
       "type": "object",
@@ -1430,6 +1649,18 @@
     },
     "v1LeaveOrganizationResponse": {
       "type": "object"
+    },
+    "v1ListAgentsResponse": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Agent"
+          }
+        }
+      }
     },
     "v1ListAuditEventsResponse": {
       "type": "object",
@@ -1675,6 +1906,14 @@
     },
     "v1RevokeSessionResponse": {
       "type": "object"
+    },
+    "v1UpdateAgentResponse": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "$ref": "#/definitions/v1Agent"
+        }
+      }
     },
     "v1UpdateOrganizationResponse": {
       "type": "object",

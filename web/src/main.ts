@@ -63,6 +63,11 @@ const router = createRouter({
       component: cabinet,
     },
     {
+      path: '/app/organizations/:organizationId/agents/:agentId(new|[a-f0-9-]{36})?',
+      name: 'agents',
+      component: cabinet,
+    },
+    {
       path: '/app/organizations/:organizationId/audit',
       name: 'audit',
       component: cabinet,

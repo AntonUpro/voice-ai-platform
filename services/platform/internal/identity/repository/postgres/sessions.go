@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	app "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -87,6 +88,28 @@ func (r Sessions) Login(ctx context.Context, l app.Login, clock func() time.Time
 }
 
 func (r Sessions) WithSession(ctx context.Context, digest [32]byte, clock func() time.Time, fn func(app.SessionAccess) error) error {
+	return r.withSession(ctx, digest, clock, func(a *access) error { return fn(a) })
+}
+
+// WithOrganization keeps session validation, membership and the caller's SQL in one transaction.
+func (r Sessions) WithOrganization(ctx context.Context, token, id string, write bool, clock func() time.Time, fn func(pgx.Tx, app.Organization, string) error) error {
+	digest, err := app.SessionDigest(token)
+	if err != nil {
+		return err
+	}
+	return r.withSession(ctx, digest, clock, func(a *access) error {
+		if !organization.ValidID(id) {
+			return app.ErrOrganizationNotFound
+		}
+		org, err := a.Organization(ctx, id, write)
+		if err != nil {
+			return err
+		}
+		return fn(a.tx, org, a.user)
+	})
+}
+
+func (r Sessions) withSession(ctx context.Context, digest [32]byte, clock func() time.Time, fn func(*access) error) error {
 	return pgx.BeginFunc(ctx, r.DB, func(tx pgx.Tx) error {
 		a := access{tx: tx}
 		err := tx.QueryRow(ctx, "SELECT id::text FROM lock_session($1) id WHERE id IS NOT NULL", digest[:]).Scan(&a.user)

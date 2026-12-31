@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+package platform.v1;
+
+import "google/api/annotations.proto";
+
+option go_package = "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1";
+
+service AgentService {
+  rpc CreateAgent(CreateAgentRequest) returns (CreateAgentResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/agents"
+      body: "*"
+    };
+  }
+  rpc GetAgent(GetAgentRequest) returns (GetAgentResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/organizations/{organization_id}/agents/{agent_id}"
+    };
+  }
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/organizations/{organization_id}/agents"
+    };
+  }
+  rpc UpdateAgent(UpdateAgentRequest) returns (UpdateAgentResponse) {
+    option (google.api.http) = {
+      put: "/api/v1/organizations/{organization_id}/agents/{agent_id}"
+      body: "*"
+    };
+  }
+}
+
+message Agent {
+  string id = 1;
+  string title = 2;
+  string name = 3;
+  string description = 4;
+  int32 revision = 5;
+  string status = 6;
+}
+
+message CreateAgentRequest {
+  string organization_id = 1;
+  string title = 2;
+  string name = 3;
+  string description = 4;
+}
+
+message CreateAgentResponse {
+  Agent agent = 1;
+}
+
+message GetAgentRequest {
+  string organization_id = 1;
+  string agent_id = 2;
+}
+
+message GetAgentResponse {
+  Agent agent = 1;
+}
+
+message ListAgentsRequest {
+  string organization_id = 1;
+}
+
+message ListAgentsResponse {
+  repeated Agent agents = 1;
+}
+
+message UpdateAgentRequest {
+  string organization_id = 1;
+  string agent_id = 2;
+  string title = 3;
+  string name = 4;
+  string description = 5;
+  int32 expected_revision = 6;
+}
+
+message UpdateAgentResponse {
+  Agent agent = 1;
+}

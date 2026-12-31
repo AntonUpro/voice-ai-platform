@@ -13,5 +13,6 @@
 \i /migrations/012_ownership.sql
 \i /migrations/013_audit.sql
 \i /migrations/014_restorable_organizations.sql
+\i /migrations/015_agents.sql
 \getenv app_password VOICE_APP_PASSWORD
 ALTER ROLE voice_app PASSWORD :'app_password';

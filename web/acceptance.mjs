@@ -5,7 +5,7 @@ import { chromium } from 'playwright'
 const origin = process.env.WEB_ORIGIN
 const mail = 'http://127.0.0.1:' + process.env.MAILPIT_HTTP_PORT + '/api/v1/'
 const password = 'Сосновая тропа у озера 315'
-const field = (page, name) => page.locator('input[name="' + name + '"]')
+const field = (page, name) => page.locator('[name="' + name + '"]')
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const see = (page, text) => page.getByText(text, { exact: true }).first().waitFor()
 const settings = (id) => '/app/organizations/' + id + '/settings'
@@ -83,6 +83,138 @@ async function update(tab, status) {
   assert.equal(response, status)
 }
 
+async function checkAgents(browser, anna, boris, admin, viewer) {
+  const agents = api(anna.id) + '/agents'
+  const draft = {
+    title: 'Продажи Москва №3',
+    name: 'Анна',
+    description: 'Заказы',
+  }
+  const created = await admin.request.post(agents, {
+    headers: { Origin: origin },
+    data: draft,
+  })
+  assert.equal(created.status(), 200)
+  const { agent } = await created.json()
+  const saved = await (await anna.page.request.get(agents + '/' + agent.id)).json()
+  assert.deepEqual(saved.agent, {
+    ...draft,
+    id: agent.id,
+    revision: 1,
+    status: 'draft',
+  })
+  const { members } = await (await admin.request.get(api(anna.id) + '/members')).json()
+  const { events } = await (await admin.request.get(api(anna.id) + '/audit')).json()
+  const event = events.find((e) => e.action === 'create_agent' && e.objectId === agent.id)
+  assert.equal(event.organizationId, anna.id)
+  assert.equal(event.actorId, members.find((m) => m.email === boris.email).userId)
+  assert.equal(event.objectType, 'agent')
+  assert.ok(event.success && event.occurredAt)
+
+  const headers = { Origin: origin }
+  const invalid = await admin.request.post(agents, {
+    headers,
+    data: { ...draft, description: 'я'.repeat(4097) },
+  })
+  assert.equal(invalid.status(), 400)
+  const edit = { headers, data: { ...draft, expectedRevision: 1 } }
+  const otherAgents = api(boris.id) + '/agents'
+  const wrong = otherAgents + '/' + agent.id
+  assert.equal((await admin.request.get(wrong)).status(), 404)
+  assert.equal((await admin.request.put(wrong, edit)).status(), 404)
+  const writes = await Promise.all(
+    [admin, anna.page].map((p) => p.request.put(agents + '/' + agent.id, edit)),
+  )
+  assert.deepEqual(writes.map((r) => r.status()).sort(), [200, 409])
+
+  const adminList = await admin.context().newPage()
+  const path = (org) => '/app/organizations/' + org + '/agents'
+  await adminList.goto(path(anna.id))
+  await see(adminList, draft.title)
+  const tab = await boris.page.context().newPage()
+  await tab.goto(settings(boris.id))
+  await tab.getByRole('link', { name: 'Агенты' }).click()
+  await see(tab, 'Агентов пока нет.')
+  assert.equal(await tab.locator('nav [aria-current="page"]').count(), 1)
+  await button(tab, 'Создать агента').click()
+  for (const [key, value] of Object.entries(draft)) await field(tab, key).fill(value)
+  await button(tab, 'Сохранить черновик').click()
+  await tab.waitForURL(/agents\/[a-f0-9-]{36}$/)
+  const id = new URL(tab.url()).pathname.split('/').at(-1)
+  await field(tab, 'description').fill('Доставка')
+  const changed = await boris.page.request.patch(api(boris.id), {
+    headers, data: { name: 'Boris Shop' },
+  })
+  assert.equal(changed.status(), 200)
+  await tab.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await tab.getByRole('button', { name: /Boris Shop/ }).waitFor()
+  assert.equal(await field(tab, 'description').inputValue(), 'Доставка')
+  await button(tab, 'Сохранить черновик').click()
+  await see(tab, 'Черновик сохранён')
+  await tab.reload()
+  await field(tab, 'name').waitFor()
+  for (const [key, value] of Object.entries({
+    ...draft,
+    description: 'Доставка',
+  }))
+    assert.equal(await field(tab, key).inputValue(), value)
+  await tab.getByRole('link', { name: 'Агенты', exact: true }).click()
+  await field(tab, 'search').fill('нет совпадений')
+  await see(tab, 'Агенты не найдены.')
+  await field(tab, 'search').fill('мОСКВА')
+  await tab.getByLabel('Состояние').selectOption('published')
+  await see(tab, 'Агенты не найдены.')
+  await tab.getByLabel('Состояние').selectOption('draft')
+  await tab.getByText(draft.title, { exact: true }).click()
+  await tab.waitForURL('**/agents/' + id)
+  const list = async (page, path) => (await (await page.request.get(path)).json()).agents ?? []
+  assert.deepEqual(
+    (await list(admin, agents)).map((a) => a.id),
+    [agent.id],
+  )
+  assert.deepEqual(
+    (await list(tab, otherAgents)).map((a) => a.id),
+    [id],
+  )
+  await adminList.reload()
+  await see(adminList, 'Заказы')
+  assert.equal(await adminList.getByText('Доставка').count(), 0)
+  const item = otherAgents + '/' + id
+  const denied = async () => {
+    assert.equal((await viewer.request.post(otherAgents, { headers, data: draft })).status(), 403)
+    assert.equal((await viewer.request.put(item, edit)).status(), 403)
+  }
+  assert.deepEqual(await list(viewer, otherAgents), [])
+  assert.equal((await viewer.request.get(item)).status(), 404)
+  await denied()
+  const reader = await viewer.context().newPage()
+  await reader.goto(path(boris.id))
+  await see(reader, 'Агентов пока нет.')
+  assert.equal(await button(reader, 'Создать агента').count(), 0)
+  await boris.page.reload()
+  await boris.page.getByLabel('Роль · ' + anna.email).selectOption('operator')
+  await see(boris.page, 'Роль изменена')
+  await denied()
+  await reader.goto(tab.url())
+  await see(reader, 'Доставка')
+  assert.equal(await button(reader, 'Сохранить черновик').count(), 0)
+  const fresh = await browser.newContext({ baseURL: origin })
+  try {
+    const page = await fresh.newPage()
+    await page.goto(path(anna.id))
+    await field(page, 'email').fill(boris.email)
+    await field(page, 'password').fill(password)
+    await button(page, 'Войти').click()
+    await see(page, draft.title)
+    await page.getByText(draft.title, { exact: true }).click()
+    await field(page, 'name').waitFor()
+    assert.equal(await field(page, 'name').inputValue(), draft.name)
+  } finally {
+    await fresh.close()
+  }
+  console.log('Agents, audit, concurrent saves, organization and role isolation passed')
+}
+
 const browser = await chromium.launch()
 try {
   const anna = await user(browser, 'Anna', 1280)
@@ -95,6 +227,8 @@ try {
   assert.equal(await button(viewer, 'Сохранить настройки').count(), 0)
   await Promise.all([update(anna.page, 200), update(viewer, 403), update(admin, 200)])
   console.log('Mailpit verification, mutual invitations and independent tabs passed')
+
+  await checkAgents(browser, anna, boris, admin, viewer)
 
   await boris.page.reload()
   await boris.page.getByLabel('Роль · ' + anna.email).selectOption('admin')
@@ -129,6 +263,7 @@ try {
   assert.equal((await anna.page.request.get(api(anna.id))).status(), 401)
   await update(admin, 200)
   console.log('HTTP 401/403/404, promotion, removal and session revocation passed')
+  assert.equal((await anna.page.request.get(api(anna.id) + '/agents')).status(), 401)
 } finally {
   await browser.close()
 }

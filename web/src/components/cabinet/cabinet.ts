@@ -2,6 +2,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { identity } from '../../api/identity'
 import type {
   V1Organization,
+  V1Agent,
   V1UserSession,
   V1ListAuditEventsResponse,
   V1Invitation,
@@ -49,9 +50,22 @@ export async function loadCabinet(
   let members: Member[] = []
   let transfer: Required<V1OwnershipTransfer> | undefined
   let sessions: V1UserSession[] = []
+  let agents: V1Agent[] = []
+  let agent: V1Agent | undefined
   let audit: V1ListAuditEventsResponse = {}
   if (page === 'profile') {
     sessions = (await identity.identityServiceListSessions(params)).data.sessions ?? []
+  } else if (page === 'agents' && current) {
+    const agentId = String(route.params.agentId ?? '')
+    if (!agentId) {
+      agents = (await identity.agentServiceListAgents(current.id, params)).data.agents ?? []
+    } else if (agentId !== 'new') {
+      try {
+        agent = (await identity.agentServiceGetAgent(current.id, agentId, params)).data.agent
+      } catch (reason) {
+        if (!(reason instanceof Response && reason.status === 404)) throw reason
+      }
+    }
   } else if (page === 'audit' && current && canManage(current.role)) {
     audit = (
       await identity.identityServiceListAuditEvents(current.id, { pageToken, pageSize: 10 }, params)
@@ -80,6 +94,8 @@ export async function loadCabinet(
     profile: { name: profile.name, email: profile.email },
     sessions,
     audit,
+    agents,
+    agent,
     organizations,
     active,
     current,

@@ -25,6 +25,9 @@ echo 'PostgreSQL / Voice / RLS'
 sql "$admin" -c 'CREATE DATABASE history'
 VOICE_TEST_DATABASE_URL="postgresql://postgres@/history?host=$tmp&port=5432" go test -count=1 -v -run '^TestPostgresVoice$' ./services/platform/internal/voice
 migrate "$admin"
+echo "PostgreSQL / Agents / RLS"
+sql "$admin" -f services/platform/testdata/identity.sql
+sql "postgresql://voice_app@/postgres?host=$tmp&port=5432" -f services/platform/testdata/agents.sql
 echo 'PostgreSQL / Identity'
 IDENTITY_TEST_DATABASE_URL="$admin" go test -count=1 -v -run '^TestPostgres' ./services/platform/internal/identity
 
