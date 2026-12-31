@@ -5,8 +5,13 @@ INSERT INTO agents (organization_id,title)
 VALUES (current_setting('app.organization_id')::uuid,'Shop') RETURNING id AS agent_id \gset
 INSERT INTO agent_drafts (organization_id,agent_id,name)
 VALUES (current_setting('app.organization_id')::uuid, :'agent_id', 'Анна');
+INSERT INTO testing_model_usage (organization_id,purpose,model,unit,quantity)
+VALUES (current_setting('app.organization_id')::uuid,'voice_preview','silero-v5-6-ru','character',5);
 DO $$
 BEGIN
+    IF (SELECT count(*) FROM testing_limits) <> 1 OR (SELECT count(*) FROM testing_model_usage) <> 1 THEN
+        RAISE EXCEPTION 'missing own testing data';
+    END IF;
     IF (SELECT count(*) FROM agents) <> 1 OR (SELECT count(*) FROM agent_drafts) <> 1 THEN
         RAISE EXCEPTION 'missing own agent';
     END IF;
@@ -17,6 +22,9 @@ BEGIN;
 SET LOCAL app.organization_id = '22222222-2222-4222-8222-222222222222';
 DO $$
 BEGIN
+    IF EXISTS (SELECT FROM testing_limits) OR EXISTS (SELECT FROM testing_model_usage) THEN
+        RAISE EXCEPTION 'testing data outside organization scope';
+    END IF;
     IF EXISTS (SELECT FROM agents) OR EXISTS (SELECT FROM agent_drafts) THEN
         RAISE EXCEPTION 'foreign agent visible';
     END IF;
@@ -32,6 +40,9 @@ ROLLBACK;
 
 DO $$
 BEGIN
+    IF EXISTS (SELECT FROM testing_limits) OR EXISTS (SELECT FROM testing_model_usage) THEN
+        RAISE EXCEPTION 'testing data outside organization scope';
+    END IF;
     IF EXISTS (SELECT FROM agents) OR EXISTS (SELECT FROM agent_drafts) THEN
         RAISE EXCEPTION 'agent visible outside organization scope';
     END IF;

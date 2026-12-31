@@ -18,6 +18,7 @@ import (
 	platformv1 "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/application"
 	agentpg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/repository/postgres"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/silero"
 	agentgrpc "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/transport/grpc"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
@@ -140,7 +141,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	grpcServer := grpc.NewServer()
-	platformv1.RegisterAgentServiceServer(grpcServer, &agentgrpc.Server{Service: agents.Service{Repository: agentRepo, Models: models}})
+	platformv1.RegisterAgentServiceServer(grpcServer, &agentgrpc.Server{Service: agents.Service{Repository: agentRepo, Models: models, Synthesizer: silero.Client{URL: env("SPEECH_URL", "http://127.0.0.1:18089")}}})
 	platformv1.RegisterIdentityServiceServer(grpcServer, &identitygrpc.Server{Registration: registration, Sessions: sessions, Passwords: passwords, Staff: staff})
 	platformv1.RegisterSystemServiceServer(grpcServer, &systemServer{db: db})
 	org, token := os.Getenv("VOICE_ORGANIZATION_ID"), os.Getenv("VOICE_SERVICE_TOKEN")

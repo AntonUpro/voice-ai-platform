@@ -205,7 +205,12 @@ function resetUnsupported() {
           </label>
         </div>
       </template>
-      <VoiceSample :org="org" :speech="speech" :available="!!selected?.hasSample" />
+      <VoiceSample
+        :org="org"
+        :speech="speech"
+        :available="!!selected?.hasSample"
+        :preview="!samplesOnly && !!selected && !tts?.unavailableReason && !unsupported.length"
+      />
     </template>
     <small v-else-if="!readonly && models.some((m) => m.unavailableReason)">
       {{

@@ -1,13 +1,14 @@
 import io
 import wave
+from typing import Literal
 
 from fastapi import FastAPI, UploadFile, File, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .stt import transcribe_pcm
 from .stream import ProtocolError, recognize
-from .tts import synthesize, SAMPLE_RATE as TTS_SR
+from .tts import preview, synthesize, SAMPLE_RATE as TTS_SR
 
 app = FastAPI(title="Speech Service (RU)")
 
@@ -17,6 +18,20 @@ app = FastAPI(title="Speech Service (RU)")
 class TTSRequest(BaseModel):
     text: str
     format: str = "wav"  # "wav" или "raw" (PCM16 48kHz)
+
+
+class PreviewRequest(BaseModel):
+    model: Literal["silero-v5-6-ru"]
+    voice: Literal["aidar", "eugene"]
+    text: str = Field(min_length=1, max_length=200)
+    speedPercent: int = Field(default=100, ge=75, le=125)
+    pitchSemitones: int = Field(default=0, ge=-4, le=4)
+
+
+@app.post("/voice-preview")
+def voice_preview(req: PreviewRequest):
+    pcm = preview(req.text, req.voice, req.speedPercent, req.pitchSemitones)
+    return Response(content=_pcm16_to_wav(pcm, 24000), media_type="audio/wav")
 
 
 @app.get("/health")

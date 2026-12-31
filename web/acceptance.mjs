@@ -290,6 +290,15 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   assert.equal(initial.asr, speech.asr)
   assert.equal(initial.tts, speech.tts)
   assert.equal(initial.llm, speech.llm)
+  const synthesize = async (page, text) => {
+    await field(page, 'previewText').fill(text)
+    await button(page, 'Прослушать свой текст').click()
+    await page.waitForFunction(() => {
+      const audio = document.querySelector('audio[aria-label="Свой текст"]')
+      return audio?.currentTime > 0 && !audio.error
+    })
+  }
+  await synthesize(tab, 'Привет')
   const interrupt = field(tab, 'allowInterruption')
   assert.ok(await interrupt.isChecked())
   await interrupt.uncheck()
@@ -326,6 +335,11 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   await field(tab, 'pitchSemitones').fill('-2')
   await listen(tab)
   assert.ok(await tab.locator('audio').evaluate((a) => a.playbackRate > 1.2 && a.duration > 1.1))
+  await synthesize(tab, 'Заказ')
+  await field(tab, 'previewText').fill('Сбой')
+  await button(tab, 'Прослушать свой текст').click()
+  await see(tab, 'Синтез выбранным голосом недоступен. Попробуйте позже.')
+  assert.equal(await tab.locator('audio[src]').count(), 0)
   await field(tab, 'description').fill('Доставка')
   const changed = await boris.page.request.patch(api(boris.id), {
     headers,
@@ -420,6 +434,21 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
       403,
     )
   }
+  const preview = (page, org, text, settings = speech) =>
+    page.request.post(api(org) + '/voice-preview', {
+      headers,
+      data: { speech: settings, text },
+    })
+  assert.equal((await preview(viewer, boris.id, 'Заказ')).status(), 403)
+  for (const settings of [{ tts: 'offline' }, { voice: 'test' }, { speedPercent: 126 }]) {
+    assert.equal((await preview(admin, anna.id, 'Заказ', { ...speech, ...settings })).status(), 400)
+  }
+  for (const text of ['  ', 'я'.repeat(201), 'а\0б']) {
+    assert.equal((await preview(admin, anna.id, text)).status(), 400)
+  }
+  const spoken = await preview(admin, anna.id, 'Заказ')
+  assert.equal(spoken.status(), 200)
+  assert.equal(Buffer.from((await spoken.json()).wav, 'base64').toString('ascii', 0, 4), 'RIFF')
   assert.deepEqual(await list(viewer, otherAgents), [])
   assert.equal((await viewer.request.get(item)).status(), 404)
   await denied()
@@ -427,6 +456,7 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   await reader.goto(path(boris.id))
   await see(reader, 'Агентов пока нет.')
   await listen(reader)
+  assert.equal(await field(reader, 'previewText').count(), 0)
   assert.equal(await button(reader, 'Создать агента').count(), 0)
   await boris.page.reload()
   await boris.page.getByLabel('Роль · ' + anna.email).selectOption('operator')
@@ -441,6 +471,12 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
     minimum.classificationContext,
   )
   await listen(reader)
+  await synthesize(reader, 'Оператор')
+  const last = await Promise.all([reader, tab].map((page) => preview(page, boris.id, 'Лимит')))
+  assert.deepEqual(last.map((r) => r.status()).sort(), [200, 429])
+  await field(reader, 'previewText').fill('Лимит')
+  await button(reader, 'Прослушать свой текст').click()
+  await see(reader, 'Лимит тестирования организации исчерпан.')
   assert.equal(await button(reader, 'Сохранить черновик').count(), 0)
   const fresh = await browser.newContext({ baseURL: origin })
   try {

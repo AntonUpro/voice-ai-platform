@@ -1386,6 +1386,44 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/voice-preview": {
+      "post": {
+        "operationId": "AgentService_PreviewVoice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PreviewVoiceResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AgentServicePreviewVoiceBody"
+            }
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      }
+    },
     "/api/v1/system/ping": {
       "get": {
         "operationId": "SystemService_Ping",
@@ -1427,6 +1465,17 @@
         },
         "behavior": {
           "$ref": "#/definitions/v1AgentBehavior"
+        }
+      }
+    },
+    "AgentServicePreviewVoiceBody": {
+      "type": "object",
+      "properties": {
+        "speech": {
+          "$ref": "#/definitions/v1AgentSpeech"
+        },
+        "text": {
+          "type": "string"
         }
       }
     },
@@ -2042,6 +2091,15 @@
         },
         "service": {
           "type": "string"
+        }
+      }
+    },
+    "v1PreviewVoiceResponse": {
+      "type": "object",
+      "properties": {
+        "wav": {
+          "type": "string",
+          "format": "byte"
         }
       }
     },

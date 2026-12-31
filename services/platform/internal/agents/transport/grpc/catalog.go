@@ -53,3 +53,11 @@ func (s *Server) GetVoiceSample(ctx context.Context, r *pb.GetVoiceSampleRequest
 	}
 	return &pb.GetVoiceSampleResponse{Wav: wav}, nil
 }
+
+func (s *Server) PreviewVoice(ctx context.Context, r *pb.PreviewVoiceRequest) (*pb.PreviewVoiceResponse, error) {
+	wav, err := s.Service.PreviewVoice(ctx, token(ctx), r.OrganizationId, speech(r.Speech), r.Text)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.PreviewVoiceResponse{Wav: wav}, nil
+}

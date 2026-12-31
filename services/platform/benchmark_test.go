@@ -16,6 +16,7 @@ import (
 
 	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/application"
+	agentdomain "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
 	agentpg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/repository/postgres"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
@@ -41,6 +42,14 @@ func (q *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.T
 func (*queryCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 type operation func() error
+
+// Measure PostgreSQL independently of inference latency.
+type benchmarkSynthesizer struct{}
+
+func (benchmarkSynthesizer) Supports(string, string, string) bool { return true }
+func (benchmarkSynthesizer) Synthesize(context.Context, agentdomain.Speech, string) ([]byte, error) {
+	return []byte("audio"), nil
+}
 
 // Run against disposable fixtures only. Each worker owns a separate voice session.
 func BenchmarkPostgres(b *testing.B) {
@@ -98,7 +107,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog", "VoiceSample"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					email, token := rand.Text()+"@example.invalid", rand.Text()
@@ -128,7 +137,7 @@ func BenchmarkPostgres(b *testing.B) {
 							}
 						}
 					}
-					agentService := agents.Service{Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
+					agentService := agents.Service{Synthesizer: benchmarkSynthesizer{}, Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
 					var agent agents.Agent
 					fixtureCount := map[string]int{"ListAgents": 20, "GetAgent": 1, "UpdateAgent": 1}
 					for range fixtureCount[op] {
@@ -140,6 +149,8 @@ func BenchmarkPostgres(b *testing.B) {
 					return func() error {
 						var err error
 						switch op {
+						case "PreviewVoice":
+							_, err = agentService.PreviewVoice(ctx, token, o.ID, &agentdomain.Speech{Language: "ru", TTS: "silero-v5-6-ru", Voice: "aidar"}, "Заказ")
 						case "VoiceSample":
 							_, err = agentService.VoiceSample(ctx, token, o.ID, "silero-v5-6-ru", "eugene")
 						case "Catalog":

@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	AgentService_GetModelCatalog_FullMethodName = "/platform.v1.AgentService/GetModelCatalog"
 	AgentService_GetVoiceSample_FullMethodName  = "/platform.v1.AgentService/GetVoiceSample"
+	AgentService_PreviewVoice_FullMethodName    = "/platform.v1.AgentService/PreviewVoice"
 	AgentService_CreateAgent_FullMethodName     = "/platform.v1.AgentService/CreateAgent"
 	AgentService_GetAgent_FullMethodName        = "/platform.v1.AgentService/GetAgent"
 	AgentService_ListAgents_FullMethodName      = "/platform.v1.AgentService/ListAgents"
@@ -33,6 +34,7 @@ const (
 type AgentServiceClient interface {
 	GetModelCatalog(ctx context.Context, in *GetModelCatalogRequest, opts ...grpc.CallOption) (*GetModelCatalogResponse, error)
 	GetVoiceSample(ctx context.Context, in *GetVoiceSampleRequest, opts ...grpc.CallOption) (*GetVoiceSampleResponse, error)
+	PreviewVoice(ctx context.Context, in *PreviewVoiceRequest, opts ...grpc.CallOption) (*PreviewVoiceResponse, error)
 	CreateAgent(ctx context.Context, in *CreateAgentRequest, opts ...grpc.CallOption) (*CreateAgentResponse, error)
 	GetAgent(ctx context.Context, in *GetAgentRequest, opts ...grpc.CallOption) (*GetAgentResponse, error)
 	ListAgents(ctx context.Context, in *ListAgentsRequest, opts ...grpc.CallOption) (*ListAgentsResponse, error)
@@ -61,6 +63,16 @@ func (c *agentServiceClient) GetVoiceSample(ctx context.Context, in *GetVoiceSam
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetVoiceSampleResponse)
 	err := c.cc.Invoke(ctx, AgentService_GetVoiceSample_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PreviewVoice(ctx context.Context, in *PreviewVoiceRequest, opts ...grpc.CallOption) (*PreviewVoiceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PreviewVoiceResponse)
+	err := c.cc.Invoke(ctx, AgentService_PreviewVoice_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -113,6 +125,7 @@ func (c *agentServiceClient) UpdateAgent(ctx context.Context, in *UpdateAgentReq
 type AgentServiceServer interface {
 	GetModelCatalog(context.Context, *GetModelCatalogRequest) (*GetModelCatalogResponse, error)
 	GetVoiceSample(context.Context, *GetVoiceSampleRequest) (*GetVoiceSampleResponse, error)
+	PreviewVoice(context.Context, *PreviewVoiceRequest) (*PreviewVoiceResponse, error)
 	CreateAgent(context.Context, *CreateAgentRequest) (*CreateAgentResponse, error)
 	GetAgent(context.Context, *GetAgentRequest) (*GetAgentResponse, error)
 	ListAgents(context.Context, *ListAgentsRequest) (*ListAgentsResponse, error)
@@ -132,6 +145,9 @@ func (UnimplementedAgentServiceServer) GetModelCatalog(context.Context, *GetMode
 }
 func (UnimplementedAgentServiceServer) GetVoiceSample(context.Context, *GetVoiceSampleRequest) (*GetVoiceSampleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetVoiceSample not implemented")
+}
+func (UnimplementedAgentServiceServer) PreviewVoice(context.Context, *PreviewVoiceRequest) (*PreviewVoiceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PreviewVoice not implemented")
 }
 func (UnimplementedAgentServiceServer) CreateAgent(context.Context, *CreateAgentRequest) (*CreateAgentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateAgent not implemented")
@@ -198,6 +214,24 @@ func _AgentService_GetVoiceSample_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).GetVoiceSample(ctx, req.(*GetVoiceSampleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PreviewVoice_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PreviewVoiceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PreviewVoice(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PreviewVoice_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PreviewVoice(ctx, req.(*PreviewVoiceRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -288,6 +322,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetVoiceSample",
 			Handler:    _AgentService_GetVoiceSample_Handler,
+		},
+		{
+			MethodName: "PreviewVoice",
+			Handler:    _AgentService_PreviewVoice_Handler,
 		},
 		{
 			MethodName: "CreateAgent",

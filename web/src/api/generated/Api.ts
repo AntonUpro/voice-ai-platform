@@ -19,6 +19,11 @@ export interface AgentServiceCreateAgentBody {
   behavior?: V1AgentBehavior;
 }
 
+export interface AgentServicePreviewVoiceBody {
+  speech?: V1AgentSpeech;
+  text?: string;
+}
+
 export interface AgentServiceUpdateAgentBody {
   title?: string;
   name?: string;
@@ -292,6 +297,11 @@ export interface V1ParameterRange {
 export interface V1PingResponse {
   status?: string;
   service?: string;
+}
+
+export interface V1PreviewVoiceResponse {
+  /** @format byte */
+  wav?: Blob;
 }
 
 export interface V1ProposeOwnershipTransferResponse {
@@ -1427,6 +1437,27 @@ export class Api<
       this.request<V1RestoreOrganizationResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/restore`,
         method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
+     * @name AgentServicePreviewVoice
+     * @request POST:/api/v1/organizations/{organizationId}/voice-preview
+     */
+    agentServicePreviewVoice: (
+      organizationId: string,
+      body: AgentServicePreviewVoiceBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1PreviewVoiceResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/voice-preview`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
         format: "json",
         ...params,
       }),

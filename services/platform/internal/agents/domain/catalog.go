@@ -100,11 +100,22 @@ func (c Catalog) Voice(tts, voice string) (Voice, bool) {
 	return Voice{}, false
 }
 
+func (c Catalog) SynthesisModel(s Speech) (Model, bool) {
+	if _, ok := c.Voice(s.TTS, s.Voice); ok {
+		for _, m := range c {
+			if m.ID == s.TTS && m.Language == s.Language && m.SpeedPercent.allows(s.SpeedPercent) && m.PitchSemitones.allows(s.PitchSemitones) {
+				return m, true
+			}
+		}
+	}
+	return Model{}, false
+}
+
 func (c Catalog) Accepts(s Speech) bool {
-	if _, ok := c.Voice(s.TTS, s.Voice); !ok {
+	if _, ok := c.SynthesisModel(s); !ok {
 		return false
 	}
-	var asr, tts, llm bool
+	var asr, llm bool
 	for _, m := range c {
 		if m.Language != s.Language || m.UnavailableReason != "" {
 			continue
@@ -114,9 +125,7 @@ func (c Catalog) Accepts(s Speech) bool {
 			asr = asr || m.ID == s.ASR
 		case LLM:
 			llm = llm || m.ID == s.LLM
-		case TTS:
-			tts = tts || m.ID == s.TTS && m.SpeedPercent.allows(s.SpeedPercent) && m.PitchSemitones.allows(s.PitchSemitones)
 		}
 	}
-	return asr && tts && llm
+	return asr && llm
 }

@@ -17,6 +17,12 @@ service AgentService {
       get: "/api/v1/organizations/{organization_id}/model-catalog/{tts}/voices/{voice}/sample"
     };
   }
+  rpc PreviewVoice(PreviewVoiceRequest) returns (PreviewVoiceResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/voice-preview"
+      body: "*"
+    };
+  }
   rpc CreateAgent(CreateAgentRequest) returns (CreateAgentResponse) {
     option (google.api.http) = {
       post: "/api/v1/organizations/{organization_id}/agents"
@@ -153,5 +159,15 @@ message GetVoiceSampleRequest {
 }
 
 message GetVoiceSampleResponse {
+  bytes wav = 1;
+}
+
+message PreviewVoiceRequest {
+  string organization_id = 1;
+  AgentSpeech speech = 2;
+  string text = 3;
+}
+
+message PreviewVoiceResponse {
   bytes wav = 1;
 }

@@ -27,10 +27,12 @@ type Agent struct {
 }
 
 type Repository interface {
+	FinishPreview(ctx context.Context, org, id string, used bool) error
 	WithOrganization(ctx context.Context, token, org string, write bool, fn func(domain.Role, Drafts) error) error
 }
 
 type Drafts interface {
+	ReservePreview(ctx context.Context, model, unit string, quantity int) (string, error)
 	List(context.Context) ([]Agent, error)
 	Get(context.Context, string) (Agent, error)
 	CreateWithAudit(context.Context, Agent) (Agent, error)
@@ -38,8 +40,9 @@ type Drafts interface {
 }
 
 type Service struct {
-	Repository Repository
-	Models     agents.Catalog
+	Synthesizer Synthesizer
+	Repository  Repository
+	Models      agents.Catalog
 }
 
 func (s Service) Catalog(ctx context.Context, token, org string) (agents.Catalog, error) {

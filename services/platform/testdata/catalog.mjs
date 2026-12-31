@@ -43,3 +43,45 @@ for (const [id, hz] of [
     wav.writeInt16LE(1500 * Math.sin((2 * Math.PI * hz * i) / 8000), 44 + 2 * i)
   writeFileSync(dir + '/' + id + '.wav', wav)
 }
+
+// Require the actual Silero wire format. A changed or omitted control must fail.
+const { createServer } = await import('node:http')
+const { json } = await import('node:stream/consumers')
+const { isDeepStrictEqual } = await import('node:util')
+let requests = 0
+const server = createServer(async (req, res) => {
+  const body = await json(req)
+  const { text, ...settings } = body
+  requests++
+  const expected = {
+    model: 'silero-v5-6-ru',
+    voice: 'aidar',
+    speedPercent: 110,
+    pitchSemitones: -2,
+  }
+  if (text === 'Привет') {
+    expected.voice = 'eugene'
+    delete expected.speedPercent
+    delete expected.pitchSemitones
+  }
+  if (text === 'Оператор') delete expected.pitchSemitones
+  if (
+    req.method !== 'POST' ||
+    req.url !== '/voice-preview' ||
+    !isDeepStrictEqual(settings, expected) ||
+    !['Привет', 'Заказ', 'Оператор', 'Лимит'].includes(text)
+  ) {
+    res.writeHead(503).end()
+    return
+  }
+  res
+    .writeHead(200, { 'Content-Type': 'audio/wav' })
+    .end(readFileSync(dir + '/' + expected.voice + '.wav'))
+})
+server.listen(0, '127.0.0.1', () =>
+  writeFileSync(process.argv[2], 'http://127.0.0.1:' + server.address().port),
+)
+process.on('SIGTERM', () => {
+  writeFileSync(process.argv[2] + '.count', String(requests))
+  server.close()
+})

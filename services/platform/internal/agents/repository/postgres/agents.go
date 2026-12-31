@@ -6,6 +6,7 @@ import (
 	"time"
 
 	app "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/application"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/domain"
 	identitypg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/repository/postgres"
@@ -20,10 +21,11 @@ type Repository struct {
 func (r Repository) Check(ctx context.Context) error {
 	var ready bool
 	err := r.Sessions.DB.QueryRow(ctx, `SELECT row_security_active('agents') AND row_security_active('agent_drafts')
+ AND row_security_active('testing_limits') AND row_security_active('testing_model_usage')
  AND 5 = (SELECT count(*) FROM pg_attribute
  WHERE attrelid='agent_drafts'::regclass AND attname IN ('speech','allow_interruption','response_timeout_seconds','max_duration_minutes','classification_context') AND NOT attisdropped)`).Scan(&ready)
 	if err != nil || !ready {
-		return errors.New("agents require migration 017 and active row security")
+		return errors.New("agents require migration 018 and active row security")
 	}
 	return nil
 }
@@ -99,4 +101,34 @@ func (d drafts) Update(ctx context.Context, a app.Agent) (app.Agent, error) {
 	}
 	_, err = d.tx.Exec(ctx, "UPDATE agents SET title=$3,description=$4 WHERE organization_id=$1 AND id=$2", d.org, a.ID, a.Title, a.Description)
 	return a, err
+}
+
+// WithOrganization holds the organization row lock until the reservation commits.
+func (d drafts) ReservePreview(ctx context.Context, model, unit string, quantity int) (string, error) {
+	var id string
+	err := d.tx.QueryRow(ctx, `INSERT INTO testing_model_usage(organization_id,purpose,model,unit,quantity,reserved_until)
+ SELECT $1,'voice_preview',$2,$3,$4,clock_timestamp()+interval '1 minute'
+ WHERE NOT EXISTS (
+ SELECT FROM testing_limits l WHERE l.organization_id=$1 AND l.unit=$3
+ AND l.max_units < $4::integer + (SELECT COALESCE(sum(quantity),0) FROM testing_model_usage
+ WHERE organization_id=$1 AND unit=$3 AND (reserved_until IS NULL OR reserved_until>clock_timestamp())))
+ RETURNING id::text`, d.org, model, unit, quantity).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", app.ErrLimit
+	}
+	return id, err
+}
+
+func (r Repository) FinishPreview(ctx context.Context, org, id string, used bool) error {
+	return dbscope.Organization(ctx, r.Sessions.DB, org, func(tx pgx.Tx) error {
+		query := "DELETE FROM testing_model_usage"
+		if used {
+			query = "UPDATE testing_model_usage SET reserved_until=NULL"
+		}
+		result, err := tx.Exec(ctx, query+" WHERE organization_id=$1 AND id=$2 AND reserved_until IS NOT NULL", org, id)
+		if err == nil && result.RowsAffected() != 1 {
+			return errors.New("missing preview reservation")
+		}
+		return err
+	})
 }
