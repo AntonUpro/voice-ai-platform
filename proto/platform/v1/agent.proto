@@ -49,6 +49,7 @@ message Agent {
   int32 revision = 5;
   string status = 6;
   AgentSpeech speech = 7;
+  AgentBehavior behavior = 8;
 }
 
 message CreateAgentRequest {
@@ -57,6 +58,7 @@ message CreateAgentRequest {
   string name = 3;
   string description = 4;
   AgentSpeech speech = 5;
+  AgentBehavior behavior = 6;
 }
 
 message CreateAgentResponse {
@@ -88,10 +90,19 @@ message UpdateAgentRequest {
   string description = 5;
   int32 expected_revision = 6;
   AgentSpeech speech = 7;
+  AgentBehavior behavior = 8;
 }
 
 message UpdateAgentResponse {
   Agent agent = 1;
+}
+
+// Omitted fields keep their values on update and use platform defaults on creation.
+message AgentBehavior {
+  optional bool allow_interruption = 1;
+  optional int32 response_timeout_seconds = 2; // 1–60, default 15
+  optional int32 max_duration_minutes = 3; // 1–60, default 5
+  optional string classification_context = 4; // Hybrid only, up to 4096 characters
 }
 
 message AgentSpeech {

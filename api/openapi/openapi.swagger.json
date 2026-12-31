@@ -1424,6 +1424,9 @@
         },
         "speech": {
           "$ref": "#/definitions/v1AgentSpeech"
+        },
+        "behavior": {
+          "$ref": "#/definitions/v1AgentBehavior"
         }
       }
     },
@@ -1445,6 +1448,9 @@
         },
         "speech": {
           "$ref": "#/definitions/v1AgentSpeech"
+        },
+        "behavior": {
+          "$ref": "#/definitions/v1AgentBehavior"
         }
       }
     },
@@ -1569,8 +1575,34 @@
         },
         "speech": {
           "$ref": "#/definitions/v1AgentSpeech"
+        },
+        "behavior": {
+          "$ref": "#/definitions/v1AgentBehavior"
         }
       }
+    },
+    "v1AgentBehavior": {
+      "type": "object",
+      "properties": {
+        "allowInterruption": {
+          "type": "boolean"
+        },
+        "responseTimeoutSeconds": {
+          "type": "integer",
+          "format": "int32",
+          "title": "1–60, default 15"
+        },
+        "maxDurationMinutes": {
+          "type": "integer",
+          "format": "int32",
+          "title": "1–60, default 5"
+        },
+        "classificationContext": {
+          "type": "string",
+          "title": "Hybrid only, up to 4096 characters"
+        }
+      },
+      "description": "Omitted fields keep their values on update and use platform defaults on creation."
     },
     "v1AgentModel": {
       "type": "object",

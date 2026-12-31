@@ -2,8 +2,9 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { identity } from '../api/identity'
+import AgentBehavior from '../components/cabinet/AgentBehavior.vue'
 import AgentSpeech from '../components/cabinet/AgentSpeech.vue'
-import type { V1Agent, V1AgentModel, V1AgentSpeech } from '../api/generated/Api'
+import type { V1Agent, V1AgentBehavior, V1AgentModel, V1AgentSpeech } from '../api/generated/Api'
 import { canManage, type Organization, type Run } from '../components/cabinet/cabinet'
 import UiField from '../components/ui/UiField.vue'
 import UiButton from '../components/ui/UiButton.vue'
@@ -39,6 +40,13 @@ const title = ref(props.agent?.title ?? '')
 const name = ref(props.agent?.name ?? '')
 const description = ref(props.agent?.description ?? '')
 const speech = ref<V1AgentSpeech>({ ...props.agent?.speech })
+const behavior = ref<V1AgentBehavior>({
+  allowInterruption: true,
+  responseTimeoutSeconds: 15,
+  maxDurationMinutes: 5,
+  classificationContext: '',
+  ...props.agent?.behavior,
+})
 const revision = ref(props.agent?.revision)
 function save() {
   return props.run(async () => {
@@ -46,6 +54,7 @@ function save() {
       title: title.value.trim(),
       name: name.value.trim(),
       description: description.value,
+      behavior: behavior.value,
       speech: speech.value.language ? speech.value : undefined,
     }
     if (route.params.agentId === 'new') {
@@ -128,6 +137,7 @@ function save() {
           ></textarea>
         </label>
         <AgentSpeech v-model="speech" :org="id" :models="models" />
+        <AgentBehavior v-model="behavior" />
       </UiForm>
       <section v-else class="panel">
         <small>Имя агента в разговоре</small>
@@ -135,6 +145,7 @@ function save() {
         <small>Описание</small>
         <p>{{ agent?.description || 'Нет описания' }}</p>
         <AgentSpeech :model-value="agent?.speech ?? {}" :org="id" :models="models" readonly />
+        <AgentBehavior :model-value="agent?.behavior ?? {}" readonly />
       </section>
     </template>
     <p v-else role="status">Агент недоступен.</p>

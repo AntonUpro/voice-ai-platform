@@ -15,6 +15,8 @@ export interface AgentServiceCreateAgentBody {
   name?: string;
   description?: string;
   speech?: V1AgentSpeech;
+  /** Omitted fields keep their values on update and use platform defaults on creation. */
+  behavior?: V1AgentBehavior;
 }
 
 export interface AgentServiceUpdateAgentBody {
@@ -24,6 +26,8 @@ export interface AgentServiceUpdateAgentBody {
   /** @format int32 */
   expectedRevision?: number;
   speech?: V1AgentSpeech;
+  /** Omitted fields keep their values on update and use platform defaults on creation. */
+  behavior?: V1AgentBehavior;
 }
 
 export interface IdentityServiceAcceptInvitationBody {
@@ -80,6 +84,25 @@ export interface V1Agent {
   revision?: number;
   status?: string;
   speech?: V1AgentSpeech;
+  /** Omitted fields keep their values on update and use platform defaults on creation. */
+  behavior?: V1AgentBehavior;
+}
+
+/** Omitted fields keep their values on update and use platform defaults on creation. */
+export interface V1AgentBehavior {
+  allowInterruption?: boolean;
+  /**
+   * 1–60, default 15
+   * @format int32
+   */
+  responseTimeoutSeconds?: number;
+  /**
+   * 1–60, default 5
+   * @format int32
+   */
+  maxDurationMinutes?: number;
+  /** Hybrid only, up to 4096 characters */
+  classificationContext?: string;
 }
 
 export interface V1AgentModel {

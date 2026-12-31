@@ -155,6 +155,12 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   assert.deepEqual(saved.agent, {
     ...draft,
     speech,
+    behavior: {
+      allowInterruption: true,
+      responseTimeoutSeconds: 15,
+      maxDurationMinutes: 5,
+      classificationContext: '',
+    },
     id: agent.id,
     revision: 1,
     status: 'draft',
@@ -206,6 +212,57 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
     })
     assert.equal(response.status(), 400)
   }
+  const url = agents + '/' + agent.id
+  const read = async () => (await (await admin.request.get(url)).json()).agent
+  const change = (expectedRevision, behavior) =>
+    admin.request.put(url, {
+      headers,
+      data: { ...draft, expectedRevision, behavior },
+    })
+  const minimum = {
+    allowInterruption: false,
+    responseTimeoutSeconds: 1,
+    maxDurationMinutes: 1,
+    classificationContext: 'ПВЗ — пункт выдачи заказов.',
+  }
+  assert.equal((await change(2, minimum)).status(), 200)
+  assert.deepEqual((await read()).behavior, minimum)
+  for (const invalid of [
+    { responseTimeoutSeconds: 0 },
+    { responseTimeoutSeconds: 61 },
+    { maxDurationMinutes: 0 },
+    { maxDurationMinutes: 61 },
+    { classificationContext: 'я'.repeat(4097) },
+    { classificationContext: 'x\0' },
+  ]) {
+    assert.equal((await change(3, invalid)).status(), 400)
+  }
+  assert.deepEqual((await read()).behavior, minimum)
+  assert.equal((await change(3, { responseTimeoutSeconds: 60 })).status(), 200)
+  assert.deepEqual((await read()).behavior, {
+    ...minimum,
+    responseTimeoutSeconds: 60,
+  })
+  const context = 'я'.repeat(4096)
+  assert.equal(
+    (
+      await change(4, {
+        maxDurationMinutes: 60,
+        classificationContext: context,
+      })
+    ).status(),
+    200,
+  )
+  assert.equal((await change(5)).status(), 200)
+  assert.deepEqual((await read()).behavior, {
+    allowInterruption: false,
+    responseTimeoutSeconds: 60,
+    maxDurationMinutes: 60,
+    classificationContext: context,
+  })
+  const audit = await admin.request.get(api(anna.id) + '/audit')
+  assert.equal(audit.status(), 200)
+  assert.ok(!(await audit.text()).includes(minimum.classificationContext))
   const adminList = await admin.context().newPage()
   const path = (org) => '/app/organizations/' + org + '/agents'
   await adminList.goto(path(anna.id))
@@ -233,6 +290,22 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   assert.equal(initial.asr, speech.asr)
   assert.equal(initial.tts, speech.tts)
   assert.equal(initial.llm, speech.llm)
+  const interrupt = field(tab, 'allowInterruption')
+  assert.ok(await interrupt.isChecked())
+  await interrupt.uncheck()
+  for (const [key, initial, next] of [
+    ['responseTimeoutSeconds', '15', '60'],
+    ['maxDurationMinutes', '5', '1'],
+  ]) {
+    const input = field(tab, key)
+    assert.equal(await input.inputValue(), initial)
+    for (const invalid of ['0', '61', '1.5', '']) {
+      await input.fill(invalid)
+      assert.ok(await input.evaluate((el) => el.matches(':invalid')))
+    }
+    await input.fill(next)
+  }
+  await field(tab, 'classificationContext').fill(minimum.classificationContext)
   await field(tab, 'voice').selectOption({ label: 'Айдар · silero-v5-6-ru' })
   await listen(tab)
   await tab.getByText('Расширенные настройки', { exact: true }).click()
@@ -261,6 +334,13 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   await see(tab, 'Черновик сохранён')
   await tab.reload()
   await field(tab, 'name').waitFor()
+  assert.equal(await interrupt.isChecked(), false)
+  assert.equal(await field(tab, 'responseTimeoutSeconds').inputValue(), '60')
+  assert.equal(await field(tab, 'maxDurationMinutes').inputValue(), '1')
+  assert.equal(
+    await field(tab, 'classificationContext').inputValue(),
+    minimum.classificationContext,
+  )
   for (const [key, value] of Object.entries({
     ...draft,
     description: 'Доставка',
@@ -325,7 +405,15 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   const item = otherAgents + '/' + id
   const denied = async () => {
     assert.equal((await viewer.request.post(otherAgents, { headers, data: draft })).status(), 403)
-    assert.equal((await viewer.request.put(item, edit)).status(), 403)
+    assert.equal(
+      (
+        await viewer.request.put(item, {
+          headers,
+          data: { ...edit.data, behavior: minimum },
+        })
+      ).status(),
+      403,
+    )
   }
   assert.deepEqual(await list(viewer, otherAgents), [])
   assert.equal((await viewer.request.get(item)).status(), 404)
@@ -342,6 +430,11 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   await catalog(reader, boris.id)
   await reader.goto(tab.url())
   await see(reader, 'Доставка')
+  assert.ok(await field(reader, 'allowInterruption').isDisabled())
+  assert.equal(
+    await field(reader, 'classificationContext').inputValue(),
+    minimum.classificationContext,
+  )
   await listen(reader)
   assert.equal(await button(reader, 'Сохранить черновик').count(), 0)
   const fresh = await browser.newContext({ baseURL: origin })
