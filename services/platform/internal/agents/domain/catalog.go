@@ -15,12 +15,21 @@ type Voice struct {
 	WAV      []byte `json:"-"`
 }
 
+type ModelKind string
+
+const (
+	ASR ModelKind = "asr"
+	TTS ModelKind = "tts"
+	LLM ModelKind = "llm"
+)
+
 type Model struct {
-	ID, Kind, Language, Unit, UnavailableReason string
-	Streaming                                   bool
-	Organizations                               []string
-	Voices                                      []Voice
-	SpeedPercent, PitchSemitones                *Range
+	Kind                                  ModelKind
+	ID, Language, Unit, UnavailableReason string
+	Streaming                             bool
+	Organizations                         []string
+	Voices                                []Voice
+	SpeedPercent, PitchSemitones          *Range
 }
 
 type Catalog []Model
@@ -30,7 +39,7 @@ var identifier = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 func (c Catalog) Validate() error {
 	seen := map[string]bool{}
 	for _, m := range c {
-		if !identifier.MatchString(m.ID) || seen[m.ID] || m.Language == "" || m.Unit == "" || (m.Kind != "asr" && m.Kind != "tts" && m.Kind != "llm") {
+		if !identifier.MatchString(m.ID) || seen[m.ID] || m.Language == "" || m.Unit == "" || (m.Kind != ASR && m.Kind != TTS && m.Kind != LLM) {
 			return errors.New("invalid or duplicate model")
 		}
 		seen[m.ID] = true
@@ -39,7 +48,7 @@ func (c Catalog) Validate() error {
 				return errors.New("invalid model organization")
 			}
 		}
-		if m.Kind != "tts" && (len(m.Voices) > 0 || m.SpeedPercent != nil || m.PitchSemitones != nil) {
+		if m.Kind != TTS && (len(m.Voices) > 0 || m.SpeedPercent != nil || m.PitchSemitones != nil) {
 			return errors.New("voice settings require tts")
 		}
 		if r := m.SpeedPercent; r != nil && (r.Min < 50 || r.Min > 100 || r.Max < 100 || r.Max > 200) {
@@ -80,7 +89,7 @@ func (r *Range) allows(value *int32) bool {
 
 func (c Catalog) Voice(tts, voice string) (Voice, bool) {
 	for _, m := range c {
-		if m.Kind == "tts" && m.ID == tts && m.UnavailableReason == "" {
+		if m.Kind == TTS && m.ID == tts && m.UnavailableReason == "" {
 			for _, v := range m.Voices {
 				if v.ID == voice {
 					return v, true
@@ -101,11 +110,11 @@ func (c Catalog) Accepts(s Speech) bool {
 			continue
 		}
 		switch m.Kind {
-		case "asr":
+		case ASR:
 			asr = asr || m.ID == s.ASR
-		case "llm":
+		case LLM:
 			llm = llm || m.ID == s.LLM
-		case "tts":
+		case TTS:
 			tts = tts || m.ID == s.TTS && m.SpeedPercent.allows(s.SpeedPercent) && m.PitchSemitones.allows(s.PitchSemitones)
 		}
 	}

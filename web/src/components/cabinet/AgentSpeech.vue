@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { V1AgentModel, V1AgentSpeech } from '../../api/generated/Api'
+import UiButton from '../ui/UiButton.vue'
 import VoiceSample from './VoiceSample.vue'
 
 const props = defineProps<{
@@ -23,10 +24,11 @@ const languages = computed(() => [
 function options(kind: Kind, language = speech.value.language) {
   return props.models.filter((m) => m.kind === kind && m.language === language)
 }
+function selectable(model: V1AgentModel) {
+  return !model.unavailableReason && (model.kind !== 'tts' || !!model.voices?.length)
+}
 function first(kind: Kind, language: string) {
-  return options(kind, language).find(
-    (m) => !m.unavailableReason && (kind !== 'tts' || m.voices?.length),
-  )
+  return options(kind, language).find(selectable)
 }
 function compatible(language?: string) {
   return (
@@ -77,8 +79,15 @@ function value(event: Event) {
   return (event.target as HTMLSelectElement).value
 }
 const unavailable = computed(() =>
-  kinds.filter((k) => !options(k).some((m) => m.id === speech.value[k] && !m.unavailableReason)),
+  kinds.filter((k) => !options(k).some((m) => m.id === speech.value[k] && selectable(m))),
 )
+const parameters = ['speedPercent', 'pitchSemitones'] as const
+const unsupported = computed(() =>
+  parameters.filter((key) => tts.value && !tts.value[key] && speech.value[key] != null),
+)
+function resetUnsupported() {
+  for (const key of unsupported.value) delete speech.value[key]
+}
 </script>
 
 <template>
@@ -115,7 +124,7 @@ const unavailable = computed(() =>
               v-for="voice in voices"
               :key="voice.key"
               :value="voice.key"
-              :disabled="!!voice.model.unavailableReason"
+              :disabled="!selectable(voice.model)"
             >
               {{ voice.name }} · {{ voice.model.id
               }}{{ voice.model.unavailableReason ? ' · ' + voice.model.unavailableReason : '' }}
@@ -136,10 +145,17 @@ const unavailable = computed(() =>
                 @change="changeModel(kind, value($event))"
               >
                 <option
+                  v-if="!options(kind).some((m) => m.id === speech[kind])"
+                  :value="speech[kind]"
+                  disabled
+                >
+                  {{ speech[kind] }} · недоступна
+                </option>
+                <option
                   v-for="m in options(kind)"
                   :key="m.id"
                   :value="m.id"
-                  :disabled="!!m.unavailableReason || (kind === 'tts' && !m.voices?.length)"
+                  :disabled="!selectable(m)"
                 >
                   {{ m.id }}{{ m.unavailableReason ? ' · ' + m.unavailableReason : '' }}
                 </option>
@@ -154,6 +170,12 @@ const unavailable = computed(() =>
             'Модель недоступна. Проверьте расширенные настройки.'
           }}</small
         >
+        <div v-if="unsupported.length">
+          <p role="alert">Модель больше не поддерживает часть сохранённых параметров голоса.</p>
+          <UiButton v-if="!readonly" @click="resetUnsupported"
+            >Сбросить неподдерживаемые параметры</UiButton
+          >
+        </div>
         <div v-if="tts?.speedPercent || tts?.pitchSemitones" class="options">
           <label v-if="tts?.speedPercent"
             >Скорость, %

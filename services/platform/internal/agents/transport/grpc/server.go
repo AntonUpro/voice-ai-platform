@@ -33,6 +33,8 @@ func rpcError(err error) error {
 		return status.Error(codes.PermissionDenied, "insufficient permissions")
 	case errors.Is(err, identity.ErrOrganizationNotFound), errors.Is(err, app.ErrNotFound):
 		return status.Error(codes.NotFound, "agent or organization not found")
+	case errors.Is(err, app.ErrSample):
+		return status.Error(codes.NotFound, app.ErrSample.Error())
 	case errors.Is(err, app.ErrConflict):
 		return status.Error(codes.Aborted, app.ErrConflict.Error())
 	case errors.Is(err, app.ErrSpeech):

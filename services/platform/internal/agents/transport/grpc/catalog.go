@@ -5,8 +5,6 @@ import (
 
 	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 func parameter(r *domain.Range) *pb.ParameterRange {
@@ -23,7 +21,7 @@ func (s *Server) GetModelCatalog(ctx context.Context, r *pb.GetModelCatalogReque
 	}
 	out := &pb.GetModelCatalogResponse{}
 	for _, m := range models {
-		model := &pb.AgentModel{Id: m.ID, Kind: m.Kind,
+		model := &pb.AgentModel{Id: m.ID, Kind: string(m.Kind),
 			Language: m.Language, Unit: m.Unit, Streaming: m.Streaming, UnavailableReason: m.UnavailableReason,
 			SpeedPercent: parameter(m.SpeedPercent), PitchSemitones: parameter(m.PitchSemitones)}
 		for _, v := range m.Voices {
@@ -49,13 +47,9 @@ func speechMessage(s *domain.Speech) *pb.AgentSpeech {
 }
 
 func (s *Server) GetVoiceSample(ctx context.Context, r *pb.GetVoiceSampleRequest) (*pb.GetVoiceSampleResponse, error) {
-	models, err := s.Service.Catalog(ctx, token(ctx), r.OrganizationId)
+	wav, err := s.Service.VoiceSample(ctx, token(ctx), r.OrganizationId, r.Tts, r.Voice)
 	if err != nil {
 		return nil, rpcError(err)
 	}
-	voice, ok := models.Voice(r.Tts, r.Voice)
-	if !ok || len(voice.WAV) == 0 {
-		return nil, status.Error(codes.NotFound, "voice sample unavailable")
-	}
-	return &pb.GetVoiceSampleResponse{Wav: voice.WAV}, nil
+	return &pb.GetVoiceSampleResponse{Wav: wav}, nil
 }

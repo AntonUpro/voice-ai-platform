@@ -98,7 +98,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog", "VoiceSample"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					email, token := rand.Text()+"@example.invalid", rand.Text()
@@ -121,6 +121,13 @@ func BenchmarkPostgres(b *testing.B) {
 					if err != nil {
 						b.Fatal(err)
 					}
+					if op == "VoiceSample" {
+						for _, m := range models {
+							if m.ID == "silero-v5-6-ru" {
+								m.Voices[0].WAV = make([]byte, 480000)
+							}
+						}
+					}
 					agentService := agents.Service{Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
 					var agent agents.Agent
 					fixtureCount := map[string]int{"ListAgents": 20, "GetAgent": 1, "UpdateAgent": 1}
@@ -133,6 +140,8 @@ func BenchmarkPostgres(b *testing.B) {
 					return func() error {
 						var err error
 						switch op {
+						case "VoiceSample":
+							_, err = agentService.VoiceSample(ctx, token, o.ID, "silero-v5-6-ru", "eugene")
 						case "Catalog":
 							_, err = agentService.Catalog(ctx, token, o.ID)
 						case "GetAgent":

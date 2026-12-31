@@ -235,7 +235,7 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   assert.equal(initial.llm, speech.llm)
   await field(tab, 'voice').selectOption({ label: 'Айдар · silero-v5-6-ru' })
   await listen(tab)
-  await tab.getByText('Расширенные настройки').click()
+  await tab.getByText('Расширенные настройки', { exact: true }).click()
   await field(tab, 'asr').selectOption('other-asr')
   await field(tab, 'llm').selectOption('other-llm')
   await field(tab, 'tts').selectOption('other-tts')
@@ -266,7 +266,7 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
     description: 'Доставка',
   }))
     assert.equal(await field(tab, key).inputValue(), value)
-  await tab.getByText('Расширенные настройки').click()
+  await tab.getByText('Расширенные настройки', { exact: true }).click()
   for (const [key, value] of Object.entries({
     asr: 'other-asr',
     llm: 'other-llm',
@@ -279,6 +279,28 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
     await field(tab, 'voice').locator('option:checked').innerText(),
     'Айдар · silero-v5-6-ru',
   )
+  // A catalog refresh must not select a replacement for a previously saved provider.
+  const catalogPath = '**/organizations/' + boris.id + '/model-catalog'
+  await tab.route(catalogPath, async (route) => {
+    const response = await route.fetch()
+    const { models } = await response.json()
+    const available = models.filter((m) => m.id !== 'other-asr')
+    delete available.find((m) => m.id === speech.tts).pitchSemitones
+    await route.fulfill({ response, json: { models: available } })
+  })
+  await tab.reload()
+  await tab.getByText('Расширенные настройки', { exact: true }).click()
+  assert.equal(await field(tab, 'asr').inputValue(), 'other-asr')
+  await field(tab, 'asr').selectOption(speech.asr)
+  assert.equal(await field(tab, 'pitchSemitones').count(), 0)
+  await button(tab, 'Сбросить неподдерживаемые параметры').click({ timeout: 3000 })
+  await button(tab, 'Сохранить черновик').click()
+  await see(tab, 'Черновик сохранён')
+  const reset = (await (await tab.request.get(otherAgents + '/' + id)).json()).agent.speech
+  assert.equal(reset.pitchSemitones, undefined)
+  assert.equal(reset.speedPercent, 110)
+  assert.equal(reset.llm, 'other-llm')
+  await tab.unroute(catalogPath)
   await tab.getByRole('link', { name: 'Агенты', exact: true }).click()
   await field(tab, 'search').fill('нет совпадений')
   await see(tab, 'Агенты не найдены.')

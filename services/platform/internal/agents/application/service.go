@@ -13,6 +13,7 @@ import (
 )
 
 var (
+	ErrSample   = errors.New("voice sample unavailable")
 	ErrNotFound = errors.New("agent not found")
 	ErrInvalid  = errors.New("invalid agent details")
 	ErrSpeech   = errors.New("incompatible or unavailable agent speech")
@@ -51,6 +52,18 @@ func (s Service) Catalog(ctx context.Context, token, org string) (agents.Catalog
 		return nil
 	})
 	return models, err
+}
+
+func (s Service) VoiceSample(ctx context.Context, token, org, tts, voice string) ([]byte, error) {
+	models, err := s.Catalog(ctx, token, org)
+	if err != nil {
+		return nil, err
+	}
+	v, ok := models.Voice(tts, voice)
+	if !ok || len(v.WAV) == 0 {
+		return nil, ErrSample
+	}
+	return v.WAV, nil
 }
 
 func (s Service) List(ctx context.Context, token, org string) ([]Agent, error) {
