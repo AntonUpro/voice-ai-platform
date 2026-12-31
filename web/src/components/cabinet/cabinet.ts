@@ -2,6 +2,8 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { identity } from '../../api/identity'
 import type {
   V1Organization,
+  V1UserSession,
+  V1ListAuditEventsResponse,
   V1Invitation,
   V1Member,
   V1OwnershipTransfer,
@@ -29,7 +31,11 @@ export function settings(id: string) {
   return '/app/organizations/' + id + '/settings'
 }
 
-export async function loadCabinet(route: RouteLocationNormalizedLoaded, signal: AbortSignal) {
+export async function loadCabinet(
+  route: RouteLocationNormalizedLoaded,
+  signal: AbortSignal,
+  pageToken?: string,
+) {
   const id = route.params.organizationId
   const page = route.name
   const params = { signal, cache: 'no-store' as const }
@@ -42,7 +48,15 @@ export async function loadCabinet(route: RouteLocationNormalizedLoaded, signal: 
   let invitations: Invitation[] = []
   let members: Member[] = []
   let transfer: Required<V1OwnershipTransfer> | undefined
-  if (page === 'organizations') {
+  let sessions: V1UserSession[] = []
+  let audit: V1ListAuditEventsResponse = {}
+  if (page === 'profile') {
+    sessions = (await identity.identityServiceListSessions(params)).data.sessions ?? []
+  } else if (page === 'audit' && current && canManage(current.role)) {
+    audit = (
+      await identity.identityServiceListAuditEvents(current.id, { pageToken, pageSize: 10 }, params)
+    ).data
+  } else if (page === 'organizations') {
     invitations =
       ((await identity.identityServiceListIncomingInvitations(params)).data
         .invitations as Invitation[]) ?? []
@@ -64,6 +78,8 @@ export async function loadCabinet(route: RouteLocationNormalizedLoaded, signal: 
   }
   return {
     profile: { name: profile.name, email: profile.email },
+    sessions,
+    audit,
     organizations,
     active,
     current,
@@ -73,3 +89,6 @@ export async function loadCabinet(route: RouteLocationNormalizedLoaded, signal: 
   }
 }
 export type Cabinet = Awaited<ReturnType<typeof loadCabinet>>
+
+export const ownershipRestriction =
+  'Пока вы владеете хотя бы одной организацией, удалить учётную запись нельзя. Передайте владение администратору или дождитесь постановки организации в очередь на очистку. После запроса удаления владение сохраняется до постановки в очередь по истечении 30 дней.'

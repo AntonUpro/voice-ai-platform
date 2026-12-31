@@ -10,6 +10,7 @@ import {
   type Invitation,
   type Run,
 } from '../components/cabinet/cabinet'
+import SecuritySettings from '../components/cabinet/SecuritySettings.vue'
 import OrganizationForm from '../components/cabinet/OrganizationForm.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiConfirm from '../components/ui/UiConfirm.vue'
@@ -60,6 +61,11 @@ function leave(org: Organization) {
         pattern=".*\S.*"
       />
     </UiForm>
+    <SecuritySettings
+      :sessions="data.sessions"
+      :owner="data.organizations.some((o) => o.role === 'owner')"
+      :run="run"
+    />
   </template>
   <template v-else>
     <h1>Мои организации</h1>

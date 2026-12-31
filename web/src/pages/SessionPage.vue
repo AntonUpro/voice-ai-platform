@@ -1,15 +1,23 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { identity, requestError, sessionChanges, invitationLink } from '../api/identity'
+import {
+  identity,
+  passwordRejected,
+  requestError,
+  sessionChanges,
+  invitationLink,
+} from '../api/identity'
 import {
   canManage,
+  ownershipRestriction,
   loadCabinet,
   settings,
   type Cabinet,
   type Run,
 } from '../components/cabinet/cabinet'
 import CabinetLayout from '../components/cabinet/CabinetLayout.vue'
+import AuditPage from './AuditPage.vue'
 import PersonalPage from './PersonalPage.vue'
 import SettingsPage from './SettingsPage.vue'
 import MembersPage from './MembersPage.vue'
@@ -22,6 +30,7 @@ const data = shallowRef<Cabinet>()
 const error = ref('')
 const notice = ref('')
 const busy = ref(false)
+const auditTokens = ref<string[]>([])
 let pending: AbortController | undefined
 const navigation = computed(() => {
   const current = data.value?.current
@@ -31,10 +40,16 @@ const navigation = computed(() => {
   ]
   if (current) {
     if (canManage(current.role))
-      items.unshift({
-        label: 'Сотрудники',
-        to: '/app/organizations/' + current.id + '/members',
-      })
+      items.unshift(
+        {
+          label: 'Сотрудники',
+          to: '/app/organizations/' + current.id + '/members',
+        },
+        {
+          label: 'Журнал аудита',
+          to: '/app/organizations/' + current.id + '/audit',
+        },
+      )
     items.unshift({ label: 'Настройки', to: settings(current.id) })
   }
   return items.map((item) => ({ ...item, active: route.path === item.to }))
@@ -61,9 +76,9 @@ function begin() {
 
 async function load(retry = true, remember = false, signal = begin()): Promise<void> {
   const id = String(route.params.organizationId ?? '')
-  const staff = route.name === 'members'
+  const restricted = route.name === 'members' || route.name === 'audit'
   try {
-    const next = await loadCabinet(route, signal)
+    const next = await loadCabinet(route, signal, auditTokens.value.at(-1))
     if (signal.aborted) return
     const key = 'last-organization:' + next.profile.email
     if (route.path === '/app') {
@@ -75,11 +90,11 @@ async function load(retry = true, remember = false, signal = begin()): Promise<v
           : undefined
       return void router.replace(target ? settings(target.id) : '/app/organizations')
     }
-    if (id && !next.current) return void router.replace('/app/organizations')
-    if (next.current) {
-      if (staff && !canManage(next.current.role)) return void router.replace(settings(id))
-      if (remember) localStorage.setItem(key, id)
+    if (id && (!next.current || (restricted && !canManage(next.current.role)))) {
+      data.value = undefined
+      return void router.replace(next.current ? settings(id) : '/app/organizations')
     }
+    if (next.current && remember) localStorage.setItem(key, id)
 
     data.value = next
   } catch (reason) {
@@ -134,12 +149,16 @@ const run: Run = async (action, message, destination) => {
       await load()
     } else if (status === 400) {
       const detail = (reason as { error?: { message?: string } }).error?.message
-      error.value =
-        detail === 'incorrect current password'
-          ? 'Неверный пароль. Попробуйте ещё раз.'
-          : detail === 'invalid organization settings'
-            ? 'Проверьте название и часовой пояс организации.'
-            : 'Проверьте введённые данные.'
+      if (detail === 'transfer ownership or wait for organization cleanup to be queued') {
+        error.value = ownershipRestriction
+      } else if (reason instanceof Response && passwordRejected(reason)) {
+        error.value =
+          'Выберите другой пароль. Распространённые пароли и пароли из утечек запрещены.'
+      } else if (detail === 'incorrect current password') {
+        error.value = 'Неверный пароль. Попробуйте ещё раз.'
+      } else if (detail === 'invalid organization settings') {
+        error.value = 'Проверьте название и часовой пояс организации.'
+      } else error.value = 'Проверьте введённые данные.'
     } else if (status === 409) {
       error.value = 'Пользователь уже приглашён или состоит в организации.'
     } else error.value = requestError(reason)
@@ -147,7 +166,16 @@ const run: Run = async (action, message, destination) => {
   window.scrollTo(0, 0)
 }
 
+function changeAuditPage(token?: string) {
+  if (token) auditTokens.value.push(token)
+  else auditTokens.value.pop()
+  clear()
+  void load()
+  window.scrollTo(0, 0)
+}
+
 function refresh() {
+  auditTokens.value = []
   clear()
   void load(true, true)
 }
@@ -219,8 +247,14 @@ onUnmounted(() => {
       "
       :inert="busy"
     >
+      <AuditPage
+        v-if="data.current && route.name === 'audit'"
+        :audit="data.audit"
+        :page="auditTokens.length + 1"
+        @change="changeAuditPage"
+      />
       <MembersPage
-        v-if="data.current && route.name === 'members'"
+        v-else-if="data.current && route.name === 'members'"
         :organization="data.current"
         :members="data.members"
         :invitations="data.invitations"
