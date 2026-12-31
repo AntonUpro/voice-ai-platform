@@ -3,17 +3,24 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	platformv1 "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
+	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/domain"
+	identitypg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/repository/postgres"
+	identitygrpc "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/transport/grpc"
 	mail "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/application"
 	maildb "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/repository/postgres"
 	mailsmtp "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/smtp"
@@ -76,6 +83,29 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	registrations := identitypg.Registrations{DB: db}
+	if err := registrations.Check(connectCtx); err != nil {
+		return err
+	}
+	registration, err := registrationService(registrations, queue)
+	if err != nil {
+		return err
+	}
+
+	limit, err := strconv.Atoi(env("LOGIN_FAILURE_LIMIT", "10"))
+	if err != nil || limit < 1 {
+		return errors.New("invalid LOGIN_FAILURE_LIMIT")
+	}
+	window, err := time.ParseDuration(env("LOGIN_FAILURE_WINDOW", "15m"))
+	if err != nil || window <= 0 {
+		return errors.New("invalid LOGIN_FAILURE_WINDOW")
+	}
+	sessionRepo := identitypg.Sessions{DB: db}
+	if err := sessionRepo.Check(connectCtx); err != nil {
+		return err
+	}
+	sessions := &identity.Sessions{Repository: sessionRepo, Now: time.Now, Limit: limit, Window: window}
+
 	address := ":" + env("PLATFORM_GRPC_PORT", "9000")
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
@@ -83,6 +113,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	grpcServer := grpc.NewServer()
+	platformv1.RegisterIdentityServiceServer(grpcServer, &identitygrpc.Server{Registration: registration, Sessions: sessions})
 	platformv1.RegisterSystemServiceServer(grpcServer, &systemServer{db: db})
 	org, token := os.Getenv("VOICE_ORGANIZATION_ID"), os.Getenv("VOICE_SERVICE_TOKEN")
 	if org != "" || token != "" {
@@ -146,4 +177,34 @@ func mailQueue(outbox *maildb.Outbox) (*mail.Queue, error) {
 		return nil, err
 	}
 	return mail.New(outbox, sender, interval, time.Now), nil
+}
+
+func registrationService(repo identity.RegistrationRepository, queue *mail.Queue) (*identity.Registration, error) {
+	limit, err := strconv.Atoi(env("REGISTRATION_HOURLY_LIMIT", "10"))
+	if err != nil || limit < 1 {
+		return nil, errors.New("invalid REGISTRATION_HOURLY_LIMIT")
+	}
+	origin, err := url.Parse(env("WEB_ORIGIN", "http://localhost:5173"))
+	if err != nil || (origin.Scheme != "http" && origin.Scheme != "https") || origin.Hostname() == "" || origin.User != nil ||
+		(origin.Path != "" && origin.Path != "/") || origin.RawQuery != "" || origin.Fragment != "" || origin.ForceQuery {
+		return nil, errors.New("invalid WEB_ORIGIN")
+	}
+	var extra io.Reader = strings.NewReader("")
+	if path := os.Getenv("PASSWORD_BLOCKLIST_FILE"); path != "" {
+		f, err := os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		extra = f
+	}
+	list, err := domain.ReadBlocklist(extra)
+	if err != nil {
+		return nil, err
+	}
+	return &identity.Registration{
+		Repository: repo, Queue: queue,
+		HourlyLimit: limit, Origin: origin.Scheme + "://" + origin.Host,
+		Blocklist: list, Now: time.Now,
+	}, nil
 }

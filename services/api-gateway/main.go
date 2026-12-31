@@ -12,7 +12,7 @@ import (
 	"time"
 
 	platformv1 "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
-	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
+	"github.com/AntonUpro/voice-ai-platform/services/api-gateway/internal/httpapi"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
@@ -31,7 +31,7 @@ func run(logger *slog.Logger) error {
 	defer stop()
 
 	serviceAddress := env("SYSTEM_SERVICE_ADDR", "localhost:9000")
-	mux := runtime.NewServeMux()
+	mux := httpapi.NewMux()
 	if err := platformv1.RegisterSystemServiceHandlerFromEndpoint(
 		ctx,
 		mux,
@@ -46,11 +46,14 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	defer conn.Close()
+	if err := platformv1.RegisterIdentityServiceHandler(ctx, mux, conn); err != nil {
+		return err
+	}
 	healthClient := healthpb.NewHealthClient(conn)
 	systemClient := platformv1.NewSystemServiceClient(conn)
 
 	root := http.NewServeMux()
-	root.Handle("/api/", mux)
+	root.Handle("/api/", httpapi.Protect(mux, strings.TrimSuffix(env("WEB_ORIGIN", "http://localhost:5173"), "/")))
 	root.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -66,12 +69,13 @@ func run(logger *slog.Logger) error {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	root.HandleFunc("GET /openapi/openapi.swagger.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
 		http.ServeFile(w, r, env("OPENAPI_FILE", "api/openapi/openapi.swagger.json"))
 	})
 
 	server := &http.Server{
 		Addr:              ":" + env("GATEWAY_PORT", "8080"),
-		Handler:           withCORS(root),
+		Handler:           root,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	go func() {
@@ -86,19 +90,6 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	return nil
-}
-
-func withCORS(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-Id")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
 }
 
 func env(key, fallback string) string {

@@ -22,10 +22,67 @@ export interface RpcStatus {
   details?: ProtobufAny[];
 }
 
+export interface V1GetProfileResponse {
+  name?: string;
+  email?: string;
+}
+
+export interface V1ListSessionsResponse {
+  sessions?: V1UserSession[];
+}
+
+export interface V1LoginRequest {
+  email?: string;
+  password?: string;
+}
+
+export type V1LoginResponse = object;
+
+export type V1LogoutAllResponse = object;
+
+export type V1LogoutResponse = object;
+
 export interface V1PingResponse {
   status?: string;
   service?: string;
 }
+
+export interface V1RegisterRequest {
+  name?: string;
+  email?: string;
+  password?: string;
+}
+
+export type V1RegisterResponse = object;
+
+export interface V1ResendVerificationRequest {
+  email?: string;
+}
+
+export type V1ResendVerificationResponse = object;
+
+export type V1RevokeSessionResponse = object;
+
+export interface V1UpdateProfileRequest {
+  name?: string;
+}
+
+export type V1UpdateProfileResponse = object;
+
+export interface V1UserSession {
+  id?: string;
+  device?: string;
+  browser?: string;
+  /** @format date-time */
+  lastActiveAt?: string;
+  current?: boolean;
+}
+
+export interface V1VerifyEmailRequest {
+  token?: string;
+}
+
+export type V1VerifyEmailResponse = object;
 
 export type QueryParamsType = Record<string | number, any>;
 export type ResponseFormat = keyof Omit<Body, "body" | "bodyUsed">;
@@ -292,6 +349,178 @@ export class Api<
   SecurityDataType extends unknown,
 > extends HttpClient<SecurityDataType> {
   api = {
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceLogin
+     * @request POST:/api/v1/identity/login
+     */
+    identityServiceLogin: (body: V1LoginRequest, params: RequestParams = {}) =>
+      this.request<V1LoginResponse, RpcStatus>({
+        path: `/api/v1/identity/login`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceLogout
+     * @request POST:/api/v1/identity/logout
+     */
+    identityServiceLogout: (params: RequestParams = {}) =>
+      this.request<V1LogoutResponse, RpcStatus>({
+        path: `/api/v1/identity/logout`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceLogoutAll
+     * @request POST:/api/v1/identity/logout-all
+     */
+    identityServiceLogoutAll: (params: RequestParams = {}) =>
+      this.request<V1LogoutAllResponse, RpcStatus>({
+        path: `/api/v1/identity/logout-all`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceGetProfile
+     * @request GET:/api/v1/identity/profile
+     */
+    identityServiceGetProfile: (params: RequestParams = {}) =>
+      this.request<V1GetProfileResponse, RpcStatus>({
+        path: `/api/v1/identity/profile`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceUpdateProfile
+     * @request PATCH:/api/v1/identity/profile
+     */
+    identityServiceUpdateProfile: (
+      body: V1UpdateProfileRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1UpdateProfileResponse, RpcStatus>({
+        path: `/api/v1/identity/profile`,
+        method: "PATCH",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceRegister
+     * @request POST:/api/v1/identity/register
+     */
+    identityServiceRegister: (
+      body: V1RegisterRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1RegisterResponse, RpcStatus>({
+        path: `/api/v1/identity/register`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceResendVerification
+     * @request POST:/api/v1/identity/resend-verification
+     */
+    identityServiceResendVerification: (
+      body: V1ResendVerificationRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ResendVerificationResponse, RpcStatus>({
+        path: `/api/v1/identity/resend-verification`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceListSessions
+     * @request GET:/api/v1/identity/sessions
+     */
+    identityServiceListSessions: (params: RequestParams = {}) =>
+      this.request<V1ListSessionsResponse, RpcStatus>({
+        path: `/api/v1/identity/sessions`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceRevokeSession
+     * @request DELETE:/api/v1/identity/sessions/{id}
+     */
+    identityServiceRevokeSession: (id: string, params: RequestParams = {}) =>
+      this.request<V1RevokeSessionResponse, RpcStatus>({
+        path: `/api/v1/identity/sessions/${id}`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceVerifyEmail
+     * @request POST:/api/v1/identity/verify-email
+     */
+    identityServiceVerifyEmail: (
+      body: V1VerifyEmailRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1VerifyEmailResponse, RpcStatus>({
+        path: `/api/v1/identity/verify-email`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
     /**
      * No description
      *

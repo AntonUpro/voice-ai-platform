@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"runtime"
 	"slices"
@@ -61,6 +62,20 @@ func BenchmarkPostgres(b *testing.B) {
 		b.Fatal(err)
 	}
 
+	b.Run("Register", func(b *testing.B) {
+		registration := identity.Registration{
+			Repository: postgres.Registrations{DB: db}, Queue: mail.New(nil, nil, time.Minute, time.Now),
+			HourlyLimit: 100000, Origin: "https://example.invalid", Now: time.Now,
+		}
+		measure(b, &queries, func() operation {
+			var addr [16]byte
+			rand.Read(addr[:])
+			ip := netip.AddrFrom16(addr)
+			return func() error {
+				return registration.Register(ctx, ip, "Test", rand.Text()+"@example.invalid", rand.Text())
+			}
+		})
+	})
 	b.Run("Self", func(b *testing.B) {
 		profiles := postgres.NewProfileRepository(db)
 		measure(b, &queries, func() operation {

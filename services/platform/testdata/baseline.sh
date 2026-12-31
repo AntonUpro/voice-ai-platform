@@ -17,7 +17,11 @@ postgres --version
 go version
 VOICE_TEST_DATABASE_URL="$admin" go test -race -count=1 -run '^TestPostgresVoice$' ./services/platform/internal/voice
 psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/006_mail.sql
+psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/007_registration.sql
+psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/008_sessions.sql
 MAIL_TEST_MAILPIT=0 MAIL_TEST_DATABASE_URL="$app" go test -race -count=1 -run '^TestPostgresMail$' ./services/platform/internal/mail
+
+IDENTITY_TEST_DATABASE_URL="$admin" go test -race -count=1 -run '^TestPostgres(Registration|Sessions)$' ./services/platform/internal/identity
 
 for run in 1 2 3; do
     name="baseline$run"
@@ -26,6 +30,8 @@ for run in 1 2 3; do
         psql -Xq "postgresql://postgres@/$name?host=$tmp" -v ON_ERROR_STOP=1 -f "$file"
     done
     PLATFORM_BENCH_DATABASE_URL="postgresql://voice_app@/$name?host=$tmp" \
-        go test -run '^$' -bench '^BenchmarkPostgres$' -benchtime=2000x -cpu=4 -benchmem ./services/platform
+        go test -run '^$' -bench '^BenchmarkPostgres$/(Self|Append|Enqueue)$' -benchtime=2000x -cpu=4 -benchmem ./services/platform
 done
+PLATFORM_BENCH_DATABASE_URL="postgresql://voice_app@/$name?host=$tmp" \
+    go test -run '^$' -bench '^BenchmarkPostgres$/^Register$' -benchtime=20x -cpu=4 -benchmem ./services/platform
 go test -run '^$' -bench '^BenchmarkAppendMemory$' -count=3 -cpu=4 -benchmem ./services/platform/internal/voice

@@ -38,6 +38,10 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_RESEND_INTERVAL: ${MAIL_RESEND_INTERVAL:-1m}
+      REGISTRATION_HOURLY_LIMIT: ${REGISTRATION_HOURLY_LIMIT:-10}
+      LOGIN_FAILURE_LIMIT: ${LOGIN_FAILURE_LIMIT:-10}
+      LOGIN_FAILURE_WINDOW: ${LOGIN_FAILURE_WINDOW:-15m}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
       VOICE_ORGANIZATION_ID: ${VOICE_ORGANIZATION_ID:-}
       VOICE_SERVICE_TOKEN: ${VOICE_SERVICE_TOKEN:-}
     depends_on:
@@ -50,6 +54,7 @@ services:
       dockerfile: services/api-gateway/Dockerfile
     environment:
       GATEWAY_PORT: 8080
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
       SYSTEM_SERVICE_ADDR: platform:9000
     ports:
       - "${GATEWAY_PORT:-8080}:8080"

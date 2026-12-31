@@ -5,5 +5,7 @@
 \i /migrations/004_identity.sql
 \i /migrations/005_isolation.sql
 \i /migrations/006_mail.sql
+\i /migrations/007_registration.sql
+\i /migrations/008_sessions.sql
 \getenv app_password VOICE_APP_PASSWORD
 ALTER ROLE voice_app PASSWORD :'app_password';

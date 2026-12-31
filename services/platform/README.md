@@ -13,6 +13,8 @@ psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/003_voice_outcom
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/004_identity.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/005_isolation.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/006_mail.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/007_registration.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/008_sessions.sql
 psql "$MIGRATION_DATABASE_URL" -c '\password voice_app'
 ```
 
@@ -62,15 +64,52 @@ FROM organizations o JOIN memberships m ON m.organization_id = o.id
 JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' ORDER BY o.name;
 ```
 
-7. На базе после 004 остановите Platform, примените 005 и 006 и настройте подключение приложения по разделу выше. Для существующего тома без таблиц выполните весь блок подготовки. Проверьте через `psql "$DATABASE_URL"` на хосте с доступом к БД, что `SELECT current_user, row_security_active('voice_calls'), count(*) FROM voice_calls;` возвращает `voice_app`, `t` и ноль.
+7. На базе после 004 остановите Platform, примените 005–008 и настройте подключение приложения по разделу выше. Для существующего тома без таблиц выполните весь блок подготовки. Проверьте через `psql "$DATABASE_URL"` на хосте с доступом к БД, что `SELECT current_user, row_security_active('voice_calls'), count(*) FROM voice_calls;` возвращает `voice_app`, `t` и ноль.
 8. Обновите инициатора звонков, Platform и dialer. Укажите соответствующий UUID в обоих процессах, запустите Platform, затем dialer и возобновите выдачу допусков. При необходимости возврата к текстовым ключам восстановите резервную копию и прежнюю конфигурацию до возобновления записи.
+
+## Вход и пользовательские сессии
+
+Задайте одинаковый `WEB_ORIGIN` для Platform и API Gateway. Кабинет обращается к API через тот же origin. Для всех изменяющих запросов, включая регистрацию и вход, Gateway требует один заголовок `Origin`, совпадающий с `WEB_ORIGIN`. При ручной проверке локального стенда укажите `-H 'Origin: http://localhost:5173'` в curl. Без заголовка или при несовпадении шлюз отвечает 403.
+
+| Метод и путь относительно `/api/v1/identity/` | Действие |
+| --- | --- |
+| `POST login` | Принимает `email` и `password`. После подтверждения email устанавливает cookie `__Host-session` с атрибутами `Path=/`, `HttpOnly`, `Secure` и `SameSite=Lax` |
+| `GET profile` | Возвращает имя и email |
+| `PATCH profile` | Изменяет только `name` |
+| `GET sessions` | Возвращает активные устройства, браузеры, время активности и признак текущей сессии |
+| `DELETE sessions/{id}` | Отзывает свою сессию по ID из списка. Для чужого ID возвращает 404 |
+| `POST logout` и `POST logout-all` | Завершает текущую сессию или все сессии пользователя |
+
+Вне localhost используйте HTTPS. Platform хранит SHA-256 от случайного секрета cookie. Список устройств содержит отдельный UUID. При завершении текущей сессии Gateway удаляет cookie. После 24 часов бездействия, 30 суток с момента входа или отзыва следующий защищённый запрос получает 401.
+
+По умолчанию после 10 неудачных входов на одну учётную запись за 15 минут следующие попытки получают 429, пока самая ранняя ошибка не выйдет из скользящего окна. В Platform это настраивают `LOGIN_FAILURE_LIMIT` и `LOGIN_FAILURE_WINDOW`.
+
+## Регистрация
+
+[IdentityService](../../proto/platform/v1/identity.proto) принимает POST с JSON через API Gateway. Успешный ответ — `200 {}`. Регистрация не создаёт организацию или сессию. До подтверждения адреса профиль новой учётной записи закрыт.
+
+| Путь | Поля | Результат |
+| --- | --- | --- |
+| `/api/v1/identity/register` | `name`, `email`, `password` | Новая учётная запись и письмо в одной транзакции. При совпадении email без учёта регистра ответ тот же, данные не меняются |
+| `/api/v1/identity/resend-verification` | `email` | Для неподтверждённой записи с паролем заменяет ссылку. Интервал задаёт `MAIL_RESEND_INTERVAL` |
+| `/api/v1/identity/verify-email` | `token` | Однократное подтверждение в течение 24 часов. Просроченная или использованная ссылка даёт 400 |
+
+Ссылка в письме имеет вид `WEB_ORIGIN/verify-email#token=…`. По умолчанию `WEB_ORIGIN=http://localhost:5173`. Пока экран Vue в разработке, передавайте значение после `#token=` в теле POST. Не записывайте содержимое запросов в журнал.
+
+`REGISTRATION_HOURLY_LIMIT` задаёт число попыток с IP за скользящий час, по умолчанию 10. Превышение этого лимита или интервала повторного письма даёт 429. Platform использует IP непосредственного соединения с Gateway, который grpc-gateway добавляет последним в `X-Forwarded-For`. За обратным прокси клиенты разделяют лимит его адреса. Оставляйте gRPC Platform доступным только внутри доверенной сети.
+
+Пароль содержит 15–128 символов Unicode и хешируется целиком с помощью Argon2id. Проверка работает локально. Помимо распространённых шаблонов, [встроенный список](internal/identity/domain/compromised.sha256) содержит 41 SHA-256 для строк допустимой длины из `@zxcvbn-ts/language-common` 4.2.0 в нижнем регистре ([источник](internal/identity/domain/NOTICE.md)). Для расширения списка задайте процессу Platform `PASSWORD_BLOCKLIST_FILE` с путём к файлу, содержащему по одному SHA-256 в hex на строку. Файл читается при запуске. В Compose подключите его через том и передайте путь внутри контейнера.
+
+Для проверки [регистрации](internal/identity/postgres_test.go) и [сессий](internal/identity/sessions_test.go) с PostgreSQL используйте одноразовую БД после миграций 001–008 с локальной аутентификацией trust через закрытый Unix-сокет. В `IDENTITY_TEST_DATABASE_URL` укажите подключение владельца. Тест открывает второе подключение под ролью `voice_app`. [Скрипт замеров](testdata/baseline.sh) создаёт такой стенд автоматически.
 
 ## Системные письма
 
-Если база уже на версии 005, перед запуском обновлённой Platform выполните от владельца таблиц [миграцию 006](../../migrations/006_mail.sql).
+Если база уже на версии 005, перед запуском обновлённой Platform выполните от владельца таблиц [миграцию 006](../../migrations/006_mail.sql), [007](../../migrations/007_registration.sql) и [008](../../migrations/008_sessions.sql). Пропустите уже применённые миграции.
 
 ```sh
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/006_mail.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/007_registration.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/008_sessions.sql
 ```
 
 [Queue.Enqueue](internal/mail/application/queue.go) принимает [postgres.InTx(tx)](internal/mail/repository/postgres/outbox.go), где `tx` — открытая транзакция прикладной операции. Репозиторий одной SQL-командой резервирует лимит и добавляет письмо. При любой ошибке вызывающий код откатывает изменение вместе с заданием и лимитом. Повторный запрос того же действия для того же email без учёта регистра возвращает `domain.ErrRateLimited` до истечения интервала. Подтверждение адреса, сброс пароля, приглашение и передача владения имеют отдельные лимиты.
@@ -138,7 +177,7 @@ COMMIT;
 
 Инициатор сначала добавляет граф в `voice_scenario_versions` с ключом организации и версии. Для изменения графа создайте новую версию. При создании звонка укажите `scenario_version` и объект `scenario_variables` со строковыми значениями. Поле `graph_version` вычисляет PostgreSQL. Связь между организациями запрещена составным внешним ключом. После вставки менять организацию, версию или переменные звонка нельзя даже до первого Open.
 
-На новой тестовой базе после 006 от роли миграций один раз создайте [организацию и владельца](testdata/identity.sql). Для обоих сервисов задайте `VOICE_ORGANIZATION_ID=11111111-1111-4111-8111-111111111111`. Для повторной выдачи [допусков](testdata/admissions.sql) запускайте только вторую команду.
+На новой тестовой базе после 008 от роли миграций один раз создайте [организацию и владельца](testdata/identity.sql). Для обоих сервисов задайте `VOICE_ORGANIZATION_ID=11111111-1111-4111-8111-111111111111`. Для повторной выдачи [допусков](testdata/admissions.sql) запускайте только вторую команду.
 
 ```sh
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f services/platform/testdata/identity.sql
