@@ -139,8 +139,15 @@ func TestPostgresOrganizations(t *testing.T) {
 	}
 	exec("UPDATE memberships SET role='operator' WHERE organization_id=$1 AND user_id=$2", a, userID)
 	expect(patch(a, user, change), 403, nil)
+	update.OrganizationId = a
+	if _, err := server.UpdateOrganization(direct, update); status.Code(err) != codes.PermissionDenied {
+		t.Fatal("demoted member", err)
+	}
 	exec("DELETE FROM memberships WHERE organization_id=$1 AND user_id=$2", a, userID)
 	expect(patch(a, user, change), 404, nil)
+	if _, err := server.UpdateOrganization(direct, update); status.Code(err) != codes.NotFound {
+		t.Fatal("removed member", err)
+	}
 	if got := list(user); len(got) != 1 || got[0].Id != b {
 		t.Fatal(got)
 	}
@@ -151,7 +158,7 @@ func TestPostgresOrganizations(t *testing.T) {
  count(*) FILTER(WHERE action='update_organization' AND actor_id=$2 AND object_type='organization' AND object_id=$3 AND organization_id=$3 AND success),
  count(*) FILTER(WHERE action='update_organization' AND actor_id=$2 AND object_id=organization_id AND NOT success)
  FROM organization_events WHERE occurred_at=$4 AND organization_id IN ($3,$5,$6)`, ownerID, userID, a, now, b, c).Scan(&created, &granted, &changed, &denied))
-	if created != 3 || granted != 3 || changed != 2 || denied != 3 {
+	if created != 3 || granted != 3 || changed != 2 || denied != 4 {
 		t.Fatalf("events %d %d %d %d", created, granted, changed, denied)
 	}
 	var mutable bool
@@ -166,5 +173,14 @@ func TestPostgresOrganizations(t *testing.T) {
 	expect(patch(b, owner, change), 500, nil)
 	if len(list(owner)) != 3 || get(b).Name != "Shop" {
 		t.Fatal("unaudited change committed")
+	}
+	remaining := &pb.GetOrganizationRequest{OrganizationId: b}
+	if _, err := server.GetOrganization(direct, remaining); err != nil {
+		t.Fatal(err)
+	}
+	expect(request("DELETE", "sessions/"+sessions.Sessions[0].Id, user, "", ""), 200, nil)
+	expect(request("GET", path+"/"+b, user, "", ""), 401, nil)
+	if _, err := server.GetOrganization(direct, remaining); status.Code(err) != codes.Unauthenticated {
+		t.Fatal("revoked session", err)
 	}
 }

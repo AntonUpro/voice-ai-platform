@@ -88,3 +88,7 @@ run = "local-models/dialer/run.sh up"
 [tasks.sip-down]
 description = "Остановить SIP-стенд без остановки моделей"
 run = "local-models/dialer/run.sh down"
+
+[tasks.identity-acceptance]
+description = "Проверить Identity с PostgreSQL, Mailpit и Chromium"
+run = "bash services/platform/testdata/acceptance.sh"

@@ -64,6 +64,7 @@ REST-маршруты задаются `google.api.http`-аннотациями 
 | `mise run proto-breaking` | Проверить совместимость с веткой `main` |
 | `mise run format` | Отформатировать Go и frontend-код |
 | `mise run architecture` | Проверить зависимости Go-пакетов |
+| `mise run identity-acceptance` | [Проверить Identity с PostgreSQL, Mailpit и Chromium](docs/identity-acceptance.md) |
 | `mise run lint` | Проверить архитектуру, запустить `go vet` и проверку типов frontend |
 | `mise run vendor` | Обновить закоммиченные Go-зависимости в `vendor/` |
 

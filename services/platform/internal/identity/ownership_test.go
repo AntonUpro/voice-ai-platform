@@ -227,6 +227,7 @@ func TestPostgresOwnershipCleanup(t *testing.T) {
 	checkList(1)
 	f.now = f.now.Add(time.Microsecond)
 	checkList(0)
+	f.deleteAccount(owner, f.password, 400)
 	f.post(org+"/restore", owner, 404)
 	state(1, 0)
 	// Force failure at the last write, after ownership has been released.
@@ -251,6 +252,8 @@ func TestPostgresOwnershipCleanup(t *testing.T) {
 	f.check(err)
 	state(0, 1)
 	f.post(org+"/restore", owner, 404)
+	f.deleteAccount(owner, f.password, 200)
+	state(0, 1)
 }
 
 func (f *staffFixture) event(org string, actor employee, action string, success bool, want int) {
