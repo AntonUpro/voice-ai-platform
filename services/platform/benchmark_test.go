@@ -95,7 +95,8 @@ func BenchmarkPostgres(b *testing.B) {
 	b.Run("Organizations", func(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
-		for _, op := range []string{"Create", "List", "Get", "Update"} {
+		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					email, token := rand.Text()+"@example.invalid", rand.Text()
@@ -123,6 +124,10 @@ func BenchmarkPostgres(b *testing.B) {
 							_, err = sessions.ListOrganizations(ctx, token)
 						case "Get":
 							_, err = sessions.GetOrganization(ctx, token, o.ID)
+						case "Members":
+							_, err = staff.ListMembers(ctx, token, o.ID)
+						case "Invite":
+							_, err = staff.CreateInvitation(ctx, token, o.ID, rand.Text()+"@example.invalid", "viewer")
 						case "Update":
 							name := rand.Text()
 							_, err = sessions.UpdateOrganization(ctx, token, o.ID, &name, nil)

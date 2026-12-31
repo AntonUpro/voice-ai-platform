@@ -17,6 +17,7 @@ import (
 
 type Server struct {
 	pb.UnimplementedIdentityServiceServer
+	Staff        *application.Staff
 	Registration *application.Registration
 	Sessions     *application.Sessions
 	Passwords    *application.Passwords
@@ -46,6 +47,12 @@ func (s *Server) ResendVerification(ctx context.Context, r *pb.ResendVerificatio
 
 func rpcError(err error) error {
 	switch {
+	case errors.Is(err, application.ErrStaffNotFound):
+		return status.Error(codes.NotFound, err.Error())
+	case errors.Is(err, application.ErrInvalidInvitation):
+		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, application.ErrAlreadyInvited):
+		return status.Error(codes.AlreadyExists, err.Error())
 	case errors.Is(err, application.ErrOrganizationNotFound):
 		return status.Error(codes.NotFound, application.ErrOrganizationNotFound.Error())
 	case errors.Is(err, application.ErrForbidden):

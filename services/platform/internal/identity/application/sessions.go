@@ -38,6 +38,7 @@ type Login struct {
 // SessionAccess is scoped to the authenticated user for the transaction.
 type SessionAccess interface {
 	OrganizationAccess
+	StaffAccess
 	Profile(context.Context) (Profile, error)
 	Rename(context.Context, string) error
 	List(context.Context) ([]Session, error)

@@ -30,6 +30,59 @@ service IdentityService {
       body: "*"
     };
   }
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/organizations/{organization_id}/members"
+    };
+  }
+  rpc ListInvitations(ListInvitationsRequest) returns (ListInvitationsResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/organizations/{organization_id}/invitations"
+    };
+  }
+  rpc ListIncomingInvitations(ListIncomingInvitationsRequest) returns (ListIncomingInvitationsResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/identity/invitations"
+    };
+  }
+  rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/invitations"
+      body: "*"
+    };
+  }
+  rpc ResendInvitation(ResendInvitationRequest) returns (ResendInvitationResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/invitations/{invitation_id}/resend"
+    };
+  }
+  rpc RevokeInvitation(RevokeInvitationRequest) returns (RevokeInvitationResponse) {
+    option (google.api.http) = {
+      delete: "/api/v1/organizations/{organization_id}/invitations/{invitation_id}"
+    };
+  }
+  rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/invitations/accept"
+      body: "*"
+    };
+  }
+  rpc ChangeMemberRole(ChangeMemberRoleRequest) returns (ChangeMemberRoleResponse) {
+    option (google.api.http) = {
+      patch: "/api/v1/organizations/{organization_id}/members/{user_id}"
+      body: "*"
+    };
+  }
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {
+    option (google.api.http) = {
+      delete: "/api/v1/organizations/{organization_id}/members/{user_id}"
+    };
+  }
+  rpc LeaveOrganization(LeaveOrganizationRequest) returns (LeaveOrganizationResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/leave"
+    };
+  }
   rpc Register(RegisterRequest) returns (RegisterResponse) {
     option (google.api.http) = {
       post: "/api/v1/identity/register"
@@ -233,3 +286,97 @@ message UpdateOrganizationRequest {
 message UpdateOrganizationResponse {
   Organization organization = 1;
 }
+
+message Member {
+  string user_id = 1;
+  string name = 2;
+  string email = 3;
+  string role = 4;
+}
+
+message Invitation {
+  string id = 1;
+  string organization_id = 2;
+  string organization_name = 3;
+  string email = 4;
+  string role = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}
+
+message ListMembersRequest {
+  string organization_id = 1;
+}
+
+message ListMembersResponse {
+  repeated Member members = 1;
+}
+
+message ListInvitationsRequest {
+  string organization_id = 1;
+}
+
+message ListInvitationsResponse {
+  repeated Invitation invitations = 1;
+}
+
+message ListIncomingInvitationsRequest {}
+
+message ListIncomingInvitationsResponse {
+  repeated Invitation invitations = 1;
+}
+
+message CreateInvitationRequest {
+  string organization_id = 1;
+  string email = 2;
+  string role = 3;
+}
+
+message CreateInvitationResponse {
+  Invitation invitation = 1;
+}
+
+message ResendInvitationRequest {
+  string organization_id = 1;
+  string invitation_id = 2;
+}
+
+message ResendInvitationResponse {
+  Invitation invitation = 1;
+}
+
+message RevokeInvitationRequest {
+  string organization_id = 1;
+  string invitation_id = 2;
+}
+
+message RevokeInvitationResponse {}
+
+message AcceptInvitationRequest {
+  // Supply either the invitation ID from the inbox or the token from the email.
+  string organization_id = 1;
+  string invitation_id = 2;
+  string token = 3;
+}
+
+message AcceptInvitationResponse {}
+
+message ChangeMemberRoleRequest {
+  string organization_id = 1;
+  string user_id = 2;
+  string role = 3;
+}
+
+message ChangeMemberRoleResponse {}
+
+message RemoveMemberRequest {
+  string organization_id = 1;
+  string user_id = 2;
+}
+
+message RemoveMemberResponse {}
+
+message LeaveOrganizationRequest {
+  string organization_id = 1;
+}
+
+message LeaveOrganizationResponse {}

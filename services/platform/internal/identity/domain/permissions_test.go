@@ -23,3 +23,18 @@ func TestIdentityPermissions(t *testing.T) {
 		}
 	}
 }
+
+func TestManageRoles(t *testing.T) {
+	for _, tc := range []struct {
+		actor   Role
+		allowed string
+	}{
+		{Owner, "-+++-"}, {Admin, "--++-"}, {Operator, "-----"}, {Viewer, "-----"}, {"", "-----"},
+	} {
+		for i, target := range []Role{Owner, Admin, Operator, Viewer, ""} {
+			if tc.actor.CanManage(target) != (tc.allowed[i] == '+') {
+				t.Errorf("%q managing %q", tc.actor, target)
+			}
+		}
+	}
+}

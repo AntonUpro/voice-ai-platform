@@ -9,5 +9,6 @@
 \i /migrations/008_sessions.sql
 \i /migrations/009_passwords.sql
 \i /migrations/010_organizations.sql
+\i /migrations/011_invitations.sql
 \getenv app_password VOICE_APP_PASSWORD
 ALTER ROLE voice_app PASSWORD :'app_password';

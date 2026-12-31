@@ -10,6 +10,20 @@
  * ---------------------------------------------------------------
  */
 
+export interface IdentityServiceAcceptInvitationBody {
+  invitationId?: string;
+  token?: string;
+}
+
+export interface IdentityServiceChangeMemberRoleBody {
+  role?: string;
+}
+
+export interface IdentityServiceCreateInvitationBody {
+  email?: string;
+  role?: string;
+}
+
 export interface IdentityServiceUpdateOrganizationBody {
   name?: string;
   timezone?: string;
@@ -27,12 +41,20 @@ export interface RpcStatus {
   details?: ProtobufAny[];
 }
 
+export type V1AcceptInvitationResponse = object;
+
+export type V1ChangeMemberRoleResponse = object;
+
 export interface V1ChangePasswordRequest {
   currentPassword?: string;
   newPassword?: string;
 }
 
 export type V1ChangePasswordResponse = object;
+
+export interface V1CreateInvitationResponse {
+  invitation?: V1Invitation;
+}
 
 export interface V1CreateOrganizationRequest {
   name?: string;
@@ -50,6 +72,30 @@ export interface V1GetOrganizationResponse {
 export interface V1GetProfileResponse {
   name?: string;
   email?: string;
+}
+
+export interface V1Invitation {
+  id?: string;
+  organizationId?: string;
+  organizationName?: string;
+  email?: string;
+  role?: string;
+  /** @format date-time */
+  expiresAt?: string;
+}
+
+export type V1LeaveOrganizationResponse = object;
+
+export interface V1ListIncomingInvitationsResponse {
+  invitations?: V1Invitation[];
+}
+
+export interface V1ListInvitationsResponse {
+  invitations?: V1Invitation[];
+}
+
+export interface V1ListMembersResponse {
+  members?: V1Member[];
 }
 
 export interface V1ListOrganizationsResponse {
@@ -70,6 +116,13 @@ export type V1LoginResponse = object;
 export type V1LogoutAllResponse = object;
 
 export type V1LogoutResponse = object;
+
+export interface V1Member {
+  userId?: string;
+  name?: string;
+  email?: string;
+  role?: string;
+}
 
 export interface V1Organization {
   id?: string;
@@ -92,11 +145,17 @@ export interface V1RegisterRequest {
 
 export type V1RegisterResponse = object;
 
+export type V1RemoveMemberResponse = object;
+
 export interface V1RequestPasswordResetRequest {
   email?: string;
 }
 
 export type V1RequestPasswordResetResponse = object;
+
+export interface V1ResendInvitationResponse {
+  invitation?: V1Invitation;
+}
 
 export interface V1ResendVerificationRequest {
   email?: string;
@@ -110,6 +169,8 @@ export interface V1ResetPasswordRequest {
 }
 
 export type V1ResetPasswordResponse = object;
+
+export type V1RevokeInvitationResponse = object;
 
 export type V1RevokeSessionResponse = object;
 
@@ -427,6 +488,21 @@ export class Api<
      * No description
      *
      * @tags IdentityService
+     * @name IdentityServiceListIncomingInvitations
+     * @request GET:/api/v1/identity/invitations
+     */
+    identityServiceListIncomingInvitations: (params: RequestParams = {}) =>
+      this.request<V1ListIncomingInvitationsResponse, RpcStatus>({
+        path: `/api/v1/identity/invitations`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
      * @name IdentityServiceLogin
      * @request POST:/api/v1/identity/login
      */
@@ -702,6 +778,181 @@ export class Api<
     ) =>
       this.request<V1UpdateOrganizationResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}`,
+        method: "PATCH",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceListInvitations
+     * @request GET:/api/v1/organizations/{organizationId}/invitations
+     */
+    identityServiceListInvitations: (
+      organizationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ListInvitationsResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/invitations`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceCreateInvitation
+     * @request POST:/api/v1/organizations/{organizationId}/invitations
+     */
+    identityServiceCreateInvitation: (
+      organizationId: string,
+      body: IdentityServiceCreateInvitationBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1CreateInvitationResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/invitations`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceAcceptInvitation
+     * @request POST:/api/v1/organizations/{organizationId}/invitations/accept
+     */
+    identityServiceAcceptInvitation: (
+      organizationId: string,
+      body: IdentityServiceAcceptInvitationBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1AcceptInvitationResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/invitations/accept`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceRevokeInvitation
+     * @request DELETE:/api/v1/organizations/{organizationId}/invitations/{invitationId}
+     */
+    identityServiceRevokeInvitation: (
+      organizationId: string,
+      invitationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1RevokeInvitationResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/invitations/${invitationId}`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceResendInvitation
+     * @request POST:/api/v1/organizations/{organizationId}/invitations/{invitationId}/resend
+     */
+    identityServiceResendInvitation: (
+      organizationId: string,
+      invitationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ResendInvitationResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/invitations/${invitationId}/resend`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceLeaveOrganization
+     * @request POST:/api/v1/organizations/{organizationId}/leave
+     */
+    identityServiceLeaveOrganization: (
+      organizationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1LeaveOrganizationResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/leave`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceListMembers
+     * @request GET:/api/v1/organizations/{organizationId}/members
+     */
+    identityServiceListMembers: (
+      organizationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ListMembersResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/members`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceRemoveMember
+     * @request DELETE:/api/v1/organizations/{organizationId}/members/{userId}
+     */
+    identityServiceRemoveMember: (
+      organizationId: string,
+      userId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1RemoveMemberResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/members/${userId}`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceChangeMemberRole
+     * @request PATCH:/api/v1/organizations/{organizationId}/members/{userId}
+     */
+    identityServiceChangeMemberRole: (
+      organizationId: string,
+      userId: string,
+      body: IdentityServiceChangeMemberRoleBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ChangeMemberRoleResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/members/${userId}`,
         method: "PATCH",
         body: body,
         type: ContentType.Json,

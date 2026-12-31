@@ -49,3 +49,25 @@ func (r Role) Allows(p Permission) bool {
 		return false
 	}
 }
+
+// CanManage applies to both the current and proposed role.
+func (r Role) CanManage(target Role) bool {
+	switch target {
+	case Operator, Viewer:
+		return r.Allows(ManageStaff)
+	case Admin:
+		return r.Allows(ManageAdmins)
+	default:
+		return false
+	}
+}
+
+func (r Role) AssignableRoles() []string {
+	roles := []string{}
+	for _, target := range []Role{Admin, Operator, Viewer} {
+		if r.CanManage(target) {
+			roles = append(roles, string(target))
+		}
+	}
+	return roles
+}

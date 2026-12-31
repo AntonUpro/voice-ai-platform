@@ -40,7 +40,7 @@ type identityRequest func(method, path, token, body, agent string) *httptest.Res
 func identityHTTP(t *testing.T, ctx context.Context, clock func() time.Time) (*pgxpool.Pool, *queryCount, identityRequest, *transport.Server) {
 	url := os.Getenv("IDENTITY_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("requires disposable PostgreSQL with migrations 001–010")
+		t.Skip("requires disposable PostgreSQL with migrations 001–011")
 	}
 
 	check := func(err error) {
@@ -72,7 +72,8 @@ func identityHTTP(t *testing.T, ctx context.Context, clock func() time.Time) (*p
 		}
 		return md
 	}))
-	server := &transport.Server{Sessions: s, Passwords: passwords}
+	staff := &app.Staff{Sessions: s, Queue: passwords.Queue, Origin: passwords.Origin, DailyLimit: 50}
+	server := &transport.Server{Sessions: s, Passwords: passwords, Staff: staff}
 	check(pb.RegisterIdentityServiceHandlerServer(ctx, mux, server))
 	request := func(method, path, token, body, agent string) *httptest.ResponseRecorder {
 		if !strings.HasPrefix(path, "/") {

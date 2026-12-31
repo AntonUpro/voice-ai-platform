@@ -106,6 +106,12 @@ func run(logger *slog.Logger) error {
 	}
 	sessions := &identity.Sessions{Repository: sessionRepo, Now: time.Now, Limit: limit, Window: window}
 
+	dailyLimit, err := strconv.Atoi(env("INVITATION_DAILY_LIMIT", "50"))
+	if err != nil || dailyLimit < 1 {
+		return errors.New("invalid INVITATION_DAILY_LIMIT")
+	}
+	staff := &identity.Staff{Sessions: sessions, Queue: queue, Origin: registration.Origin, DailyLimit: dailyLimit}
+
 	resetLimit, err := strconv.Atoi(env("PASSWORD_RESET_HOURLY_LIMIT", "5"))
 	if err != nil || resetLimit < 1 {
 		return errors.New("invalid PASSWORD_RESET_HOURLY_LIMIT")
@@ -123,7 +129,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	grpcServer := grpc.NewServer()
-	platformv1.RegisterIdentityServiceServer(grpcServer, &identitygrpc.Server{Registration: registration, Sessions: sessions, Passwords: passwords})
+	platformv1.RegisterIdentityServiceServer(grpcServer, &identitygrpc.Server{Registration: registration, Sessions: sessions, Passwords: passwords, Staff: staff})
 	platformv1.RegisterSystemServiceServer(grpcServer, &systemServer{db: db})
 	org, token := os.Getenv("VOICE_ORGANIZATION_ID"), os.Getenv("VOICE_SERVICE_TOKEN")
 	if org != "" || token != "" {

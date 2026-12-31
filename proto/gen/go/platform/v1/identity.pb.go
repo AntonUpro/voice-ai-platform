@@ -1615,6 +1615,1063 @@ func (x *UpdateOrganizationResponse) GetOrganization() *Organization {
 	return nil
 }
 
+type Member struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Email         string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Member) Reset() {
+	*x = Member{}
+	mi := &file_platform_v1_identity_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Member) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Member) ProtoMessage() {}
+
+func (x *Member) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Member.ProtoReflect.Descriptor instead.
+func (*Member) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *Member) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *Member) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Member) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *Member) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+type Invitation struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	OrganizationId   string                 `protobuf:"bytes,2,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	OrganizationName string                 `protobuf:"bytes,3,opt,name=organization_name,json=organizationName,proto3" json:"organization_name,omitempty"`
+	Email            string                 `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
+	Role             string                 `protobuf:"bytes,5,opt,name=role,proto3" json:"role,omitempty"`
+	ExpiresAt        *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *Invitation) Reset() {
+	*x = Invitation{}
+	mi := &file_platform_v1_identity_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Invitation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Invitation) ProtoMessage() {}
+
+func (x *Invitation) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Invitation.ProtoReflect.Descriptor instead.
+func (*Invitation) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *Invitation) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Invitation) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *Invitation) GetOrganizationName() string {
+	if x != nil {
+		return x.OrganizationName
+	}
+	return ""
+}
+
+func (x *Invitation) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *Invitation) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *Invitation) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type ListMembersRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListMembersRequest) Reset() {
+	*x = ListMembersRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMembersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMembersRequest) ProtoMessage() {}
+
+func (x *ListMembersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMembersRequest.ProtoReflect.Descriptor instead.
+func (*ListMembersRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *ListMembersRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+type ListMembersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Members       []*Member              `protobuf:"bytes,1,rep,name=members,proto3" json:"members,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMembersResponse) Reset() {
+	*x = ListMembersResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMembersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMembersResponse) ProtoMessage() {}
+
+func (x *ListMembersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMembersResponse.ProtoReflect.Descriptor instead.
+func (*ListMembersResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ListMembersResponse) GetMembers() []*Member {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+type ListInvitationsRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListInvitationsRequest) Reset() {
+	*x = ListInvitationsRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInvitationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInvitationsRequest) ProtoMessage() {}
+
+func (x *ListInvitationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInvitationsRequest.ProtoReflect.Descriptor instead.
+func (*ListInvitationsRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *ListInvitationsRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+type ListInvitationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitations   []*Invitation          `protobuf:"bytes,1,rep,name=invitations,proto3" json:"invitations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListInvitationsResponse) Reset() {
+	*x = ListInvitationsResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInvitationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInvitationsResponse) ProtoMessage() {}
+
+func (x *ListInvitationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInvitationsResponse.ProtoReflect.Descriptor instead.
+func (*ListInvitationsResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *ListInvitationsResponse) GetInvitations() []*Invitation {
+	if x != nil {
+		return x.Invitations
+	}
+	return nil
+}
+
+type ListIncomingInvitationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListIncomingInvitationsRequest) Reset() {
+	*x = ListIncomingInvitationsRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListIncomingInvitationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListIncomingInvitationsRequest) ProtoMessage() {}
+
+func (x *ListIncomingInvitationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListIncomingInvitationsRequest.ProtoReflect.Descriptor instead.
+func (*ListIncomingInvitationsRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{42}
+}
+
+type ListIncomingInvitationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitations   []*Invitation          `protobuf:"bytes,1,rep,name=invitations,proto3" json:"invitations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListIncomingInvitationsResponse) Reset() {
+	*x = ListIncomingInvitationsResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListIncomingInvitationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListIncomingInvitationsResponse) ProtoMessage() {}
+
+func (x *ListIncomingInvitationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListIncomingInvitationsResponse.ProtoReflect.Descriptor instead.
+func (*ListIncomingInvitationsResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *ListIncomingInvitationsResponse) GetInvitations() []*Invitation {
+	if x != nil {
+		return x.Invitations
+	}
+	return nil
+}
+
+type CreateInvitationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	Email          string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	Role           string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CreateInvitationRequest) Reset() {
+	*x = CreateInvitationRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateInvitationRequest) ProtoMessage() {}
+
+func (x *CreateInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateInvitationRequest.ProtoReflect.Descriptor instead.
+func (*CreateInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *CreateInvitationRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *CreateInvitationRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *CreateInvitationRequest) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+type CreateInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitation    *Invitation            `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateInvitationResponse) Reset() {
+	*x = CreateInvitationResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateInvitationResponse) ProtoMessage() {}
+
+func (x *CreateInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateInvitationResponse.ProtoReflect.Descriptor instead.
+func (*CreateInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *CreateInvitationResponse) GetInvitation() *Invitation {
+	if x != nil {
+		return x.Invitation
+	}
+	return nil
+}
+
+type ResendInvitationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	InvitationId   string                 `protobuf:"bytes,2,opt,name=invitation_id,json=invitationId,proto3" json:"invitation_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ResendInvitationRequest) Reset() {
+	*x = ResendInvitationRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResendInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResendInvitationRequest) ProtoMessage() {}
+
+func (x *ResendInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResendInvitationRequest.ProtoReflect.Descriptor instead.
+func (*ResendInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *ResendInvitationRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *ResendInvitationRequest) GetInvitationId() string {
+	if x != nil {
+		return x.InvitationId
+	}
+	return ""
+}
+
+type ResendInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitation    *Invitation            `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResendInvitationResponse) Reset() {
+	*x = ResendInvitationResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResendInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResendInvitationResponse) ProtoMessage() {}
+
+func (x *ResendInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResendInvitationResponse.ProtoReflect.Descriptor instead.
+func (*ResendInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *ResendInvitationResponse) GetInvitation() *Invitation {
+	if x != nil {
+		return x.Invitation
+	}
+	return nil
+}
+
+type RevokeInvitationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	InvitationId   string                 `protobuf:"bytes,2,opt,name=invitation_id,json=invitationId,proto3" json:"invitation_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RevokeInvitationRequest) Reset() {
+	*x = RevokeInvitationRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeInvitationRequest) ProtoMessage() {}
+
+func (x *RevokeInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeInvitationRequest.ProtoReflect.Descriptor instead.
+func (*RevokeInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *RevokeInvitationRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *RevokeInvitationRequest) GetInvitationId() string {
+	if x != nil {
+		return x.InvitationId
+	}
+	return ""
+}
+
+type RevokeInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeInvitationResponse) Reset() {
+	*x = RevokeInvitationResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeInvitationResponse) ProtoMessage() {}
+
+func (x *RevokeInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeInvitationResponse.ProtoReflect.Descriptor instead.
+func (*RevokeInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{49}
+}
+
+type AcceptInvitationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Supply either the invitation ID from the inbox or the token from the email.
+	OrganizationId string `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	InvitationId   string `protobuf:"bytes,2,opt,name=invitation_id,json=invitationId,proto3" json:"invitation_id,omitempty"`
+	Token          string `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *AcceptInvitationRequest) Reset() {
+	*x = AcceptInvitationRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptInvitationRequest) ProtoMessage() {}
+
+func (x *AcceptInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptInvitationRequest.ProtoReflect.Descriptor instead.
+func (*AcceptInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *AcceptInvitationRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *AcceptInvitationRequest) GetInvitationId() string {
+	if x != nil {
+		return x.InvitationId
+	}
+	return ""
+}
+
+func (x *AcceptInvitationRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type AcceptInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptInvitationResponse) Reset() {
+	*x = AcceptInvitationResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptInvitationResponse) ProtoMessage() {}
+
+func (x *AcceptInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptInvitationResponse.ProtoReflect.Descriptor instead.
+func (*AcceptInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{51}
+}
+
+type ChangeMemberRoleRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	UserId         string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Role           string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ChangeMemberRoleRequest) Reset() {
+	*x = ChangeMemberRoleRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeMemberRoleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeMemberRoleRequest) ProtoMessage() {}
+
+func (x *ChangeMemberRoleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeMemberRoleRequest.ProtoReflect.Descriptor instead.
+func (*ChangeMemberRoleRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *ChangeMemberRoleRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *ChangeMemberRoleRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ChangeMemberRoleRequest) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+type ChangeMemberRoleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeMemberRoleResponse) Reset() {
+	*x = ChangeMemberRoleResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeMemberRoleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeMemberRoleResponse) ProtoMessage() {}
+
+func (x *ChangeMemberRoleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeMemberRoleResponse.ProtoReflect.Descriptor instead.
+func (*ChangeMemberRoleResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{53}
+}
+
+type RemoveMemberRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	UserId         string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RemoveMemberRequest) Reset() {
+	*x = RemoveMemberRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveMemberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveMemberRequest) ProtoMessage() {}
+
+func (x *RemoveMemberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveMemberRequest.ProtoReflect.Descriptor instead.
+func (*RemoveMemberRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *RemoveMemberRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *RemoveMemberRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type RemoveMemberResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveMemberResponse) Reset() {
+	*x = RemoveMemberResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveMemberResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveMemberResponse) ProtoMessage() {}
+
+func (x *RemoveMemberResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveMemberResponse.ProtoReflect.Descriptor instead.
+func (*RemoveMemberResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{55}
+}
+
+type LeaveOrganizationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *LeaveOrganizationRequest) Reset() {
+	*x = LeaveOrganizationRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LeaveOrganizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LeaveOrganizationRequest) ProtoMessage() {}
+
+func (x *LeaveOrganizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LeaveOrganizationRequest.ProtoReflect.Descriptor instead.
+func (*LeaveOrganizationRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *LeaveOrganizationRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+type LeaveOrganizationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LeaveOrganizationResponse) Reset() {
+	*x = LeaveOrganizationResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LeaveOrganizationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LeaveOrganizationResponse) ProtoMessage() {}
+
+func (x *LeaveOrganizationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LeaveOrganizationResponse.ProtoReflect.Descriptor instead.
+func (*LeaveOrganizationResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{57}
+}
+
 var File_platform_v1_identity_proto protoreflect.FileDescriptor
 
 const file_platform_v1_identity_proto_rawDesc = "" +
@@ -1694,12 +2751,83 @@ const file_platform_v1_identity_proto_rawDesc = "" +
 	"\x05_nameB\v\n" +
 	"\t_timezone\"[\n" +
 	"\x1aUpdateOrganizationResponse\x12=\n" +
-	"\forganization\x18\x01 \x01(\v2\x19.platform.v1.OrganizationR\forganization2\x9d\x11\n" +
+	"\forganization\x18\x01 \x01(\v2\x19.platform.v1.OrganizationR\forganization\"_\n" +
+	"\x06Member\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05email\x18\x03 \x01(\tR\x05email\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\"\xd7\x01\n" +
+	"\n" +
+	"Invitation\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
+	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12+\n" +
+	"\x11organization_name\x18\x03 \x01(\tR\x10organizationName\x12\x14\n" +
+	"\x05email\x18\x04 \x01(\tR\x05email\x12\x12\n" +
+	"\x04role\x18\x05 \x01(\tR\x04role\x129\n" +
+	"\n" +
+	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"=\n" +
+	"\x12ListMembersRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"D\n" +
+	"\x13ListMembersResponse\x12-\n" +
+	"\amembers\x18\x01 \x03(\v2\x13.platform.v1.MemberR\amembers\"A\n" +
+	"\x16ListInvitationsRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"T\n" +
+	"\x17ListInvitationsResponse\x129\n" +
+	"\vinvitations\x18\x01 \x03(\v2\x17.platform.v1.InvitationR\vinvitations\" \n" +
+	"\x1eListIncomingInvitationsRequest\"\\\n" +
+	"\x1fListIncomingInvitationsResponse\x129\n" +
+	"\vinvitations\x18\x01 \x03(\v2\x17.platform.v1.InvitationR\vinvitations\"l\n" +
+	"\x17CreateInvitationRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x12\x12\n" +
+	"\x04role\x18\x03 \x01(\tR\x04role\"S\n" +
+	"\x18CreateInvitationResponse\x127\n" +
+	"\n" +
+	"invitation\x18\x01 \x01(\v2\x17.platform.v1.InvitationR\n" +
+	"invitation\"g\n" +
+	"\x17ResendInvitationRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12#\n" +
+	"\rinvitation_id\x18\x02 \x01(\tR\finvitationId\"S\n" +
+	"\x18ResendInvitationResponse\x127\n" +
+	"\n" +
+	"invitation\x18\x01 \x01(\v2\x17.platform.v1.InvitationR\n" +
+	"invitation\"g\n" +
+	"\x17RevokeInvitationRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12#\n" +
+	"\rinvitation_id\x18\x02 \x01(\tR\finvitationId\"\x1a\n" +
+	"\x18RevokeInvitationResponse\"}\n" +
+	"\x17AcceptInvitationRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12#\n" +
+	"\rinvitation_id\x18\x02 \x01(\tR\finvitationId\x12\x14\n" +
+	"\x05token\x18\x03 \x01(\tR\x05token\"\x1a\n" +
+	"\x18AcceptInvitationResponse\"o\n" +
+	"\x17ChangeMemberRoleRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x12\n" +
+	"\x04role\x18\x03 \x01(\tR\x04role\"\x1a\n" +
+	"\x18ChangeMemberRoleResponse\"W\n" +
+	"\x13RemoveMemberRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\"\x16\n" +
+	"\x14RemoveMemberResponse\"C\n" +
+	"\x18LeaveOrganizationRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"\x1b\n" +
+	"\x19LeaveOrganizationResponse2\xef\x1d\n" +
 	"\x0fIdentityService\x12\x87\x01\n" +
 	"\x12CreateOrganization\x12&.platform.v1.CreateOrganizationRequest\x1a'.platform.v1.CreateOrganizationResponse\" \x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/api/v1/organizations\x12\x81\x01\n" +
 	"\x11ListOrganizations\x12%.platform.v1.ListOrganizationsRequest\x1a&.platform.v1.ListOrganizationsResponse\"\x1d\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1/organizations\x12\x8d\x01\n" +
 	"\x0fGetOrganization\x12#.platform.v1.GetOrganizationRequest\x1a$.platform.v1.GetOrganizationResponse\"/\x82\xd3\xe4\x93\x02)\x12'/api/v1/organizations/{organization_id}\x12\x99\x01\n" +
-	"\x12UpdateOrganization\x12&.platform.v1.UpdateOrganizationRequest\x1a'.platform.v1.UpdateOrganizationResponse\"2\x82\xd3\xe4\x93\x02,:\x01*2'/api/v1/organizations/{organization_id}\x12m\n" +
+	"\x12UpdateOrganization\x12&.platform.v1.UpdateOrganizationRequest\x1a'.platform.v1.UpdateOrganizationResponse\"2\x82\xd3\xe4\x93\x02,:\x01*2'/api/v1/organizations/{organization_id}\x12\x89\x01\n" +
+	"\vListMembers\x12\x1f.platform.v1.ListMembersRequest\x1a .platform.v1.ListMembersResponse\"7\x82\xd3\xe4\x93\x021\x12//api/v1/organizations/{organization_id}/members\x12\x99\x01\n" +
+	"\x0fListInvitations\x12#.platform.v1.ListInvitationsRequest\x1a$.platform.v1.ListInvitationsResponse\";\x82\xd3\xe4\x93\x025\x123/api/v1/organizations/{organization_id}/invitations\x12\x9a\x01\n" +
+	"\x17ListIncomingInvitations\x12+.platform.v1.ListIncomingInvitationsRequest\x1a,.platform.v1.ListIncomingInvitationsResponse\"$\x82\xd3\xe4\x93\x02\x1e\x12\x1c/api/v1/identity/invitations\x12\x9f\x01\n" +
+	"\x10CreateInvitation\x12$.platform.v1.CreateInvitationRequest\x1a%.platform.v1.CreateInvitationResponse\">\x82\xd3\xe4\x93\x028:\x01*\"3/api/v1/organizations/{organization_id}/invitations\x12\xb3\x01\n" +
+	"\x10ResendInvitation\x12$.platform.v1.ResendInvitationRequest\x1a%.platform.v1.ResendInvitationResponse\"R\x82\xd3\xe4\x93\x02L\"J/api/v1/organizations/{organization_id}/invitations/{invitation_id}/resend\x12\xac\x01\n" +
+	"\x10RevokeInvitation\x12$.platform.v1.RevokeInvitationRequest\x1a%.platform.v1.RevokeInvitationResponse\"K\x82\xd3\xe4\x93\x02E*C/api/v1/organizations/{organization_id}/invitations/{invitation_id}\x12\xa6\x01\n" +
+	"\x10AcceptInvitation\x12$.platform.v1.AcceptInvitationRequest\x1a%.platform.v1.AcceptInvitationResponse\"E\x82\xd3\xe4\x93\x02?:\x01*\":/api/v1/organizations/{organization_id}/invitations/accept\x12\xa5\x01\n" +
+	"\x10ChangeMemberRole\x12$.platform.v1.ChangeMemberRoleRequest\x1a%.platform.v1.ChangeMemberRoleResponse\"D\x82\xd3\xe4\x93\x02>:\x01*29/api/v1/organizations/{organization_id}/members/{user_id}\x12\x96\x01\n" +
+	"\fRemoveMember\x12 .platform.v1.RemoveMemberRequest\x1a!.platform.v1.RemoveMemberResponse\"A\x82\xd3\xe4\x93\x02;*9/api/v1/organizations/{organization_id}/members/{user_id}\x12\x99\x01\n" +
+	"\x11LeaveOrganization\x12%.platform.v1.LeaveOrganizationRequest\x1a&.platform.v1.LeaveOrganizationResponse\"5\x82\xd3\xe4\x93\x02/\"-/api/v1/organizations/{organization_id}/leave\x12m\n" +
 	"\bRegister\x12\x1c.platform.v1.RegisterRequest\x1a\x1d.platform.v1.RegisterResponse\"$\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/api/v1/identity/register\x12z\n" +
 	"\vVerifyEmail\x12\x1f.platform.v1.VerifyEmailRequest\x1a .platform.v1.VerifyEmailResponse\"(\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/api/v1/identity/verify-email\x12\x96\x01\n" +
 	"\x12ResendVerification\x12&.platform.v1.ResendVerificationRequest\x1a'.platform.v1.ResendVerificationResponse\"/\x82\xd3\xe4\x93\x02):\x01*\"$/api/v1/identity/resend-verification\x12\x9f\x01\n" +
@@ -1727,92 +2855,140 @@ func file_platform_v1_identity_proto_rawDescGZIP() []byte {
 	return file_platform_v1_identity_proto_rawDescData
 }
 
-var file_platform_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_platform_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
 var file_platform_v1_identity_proto_goTypes = []any{
-	(*RegisterRequest)(nil),              // 0: platform.v1.RegisterRequest
-	(*RegisterResponse)(nil),             // 1: platform.v1.RegisterResponse
-	(*VerifyEmailRequest)(nil),           // 2: platform.v1.VerifyEmailRequest
-	(*VerifyEmailResponse)(nil),          // 3: platform.v1.VerifyEmailResponse
-	(*ResendVerificationRequest)(nil),    // 4: platform.v1.ResendVerificationRequest
-	(*ResendVerificationResponse)(nil),   // 5: platform.v1.ResendVerificationResponse
-	(*RequestPasswordResetRequest)(nil),  // 6: platform.v1.RequestPasswordResetRequest
-	(*RequestPasswordResetResponse)(nil), // 7: platform.v1.RequestPasswordResetResponse
-	(*ResetPasswordRequest)(nil),         // 8: platform.v1.ResetPasswordRequest
-	(*ResetPasswordResponse)(nil),        // 9: platform.v1.ResetPasswordResponse
-	(*ChangePasswordRequest)(nil),        // 10: platform.v1.ChangePasswordRequest
-	(*ChangePasswordResponse)(nil),       // 11: platform.v1.ChangePasswordResponse
-	(*LoginRequest)(nil),                 // 12: platform.v1.LoginRequest
-	(*LoginResponse)(nil),                // 13: platform.v1.LoginResponse
-	(*GetProfileRequest)(nil),            // 14: platform.v1.GetProfileRequest
-	(*GetProfileResponse)(nil),           // 15: platform.v1.GetProfileResponse
-	(*UpdateProfileRequest)(nil),         // 16: platform.v1.UpdateProfileRequest
-	(*UpdateProfileResponse)(nil),        // 17: platform.v1.UpdateProfileResponse
-	(*ListSessionsRequest)(nil),          // 18: platform.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),         // 19: platform.v1.ListSessionsResponse
-	(*RevokeSessionRequest)(nil),         // 20: platform.v1.RevokeSessionRequest
-	(*RevokeSessionResponse)(nil),        // 21: platform.v1.RevokeSessionResponse
-	(*LogoutRequest)(nil),                // 22: platform.v1.LogoutRequest
-	(*LogoutResponse)(nil),               // 23: platform.v1.LogoutResponse
-	(*LogoutAllRequest)(nil),             // 24: platform.v1.LogoutAllRequest
-	(*LogoutAllResponse)(nil),            // 25: platform.v1.LogoutAllResponse
-	(*UserSession)(nil),                  // 26: platform.v1.UserSession
-	(*Organization)(nil),                 // 27: platform.v1.Organization
-	(*CreateOrganizationRequest)(nil),    // 28: platform.v1.CreateOrganizationRequest
-	(*CreateOrganizationResponse)(nil),   // 29: platform.v1.CreateOrganizationResponse
-	(*ListOrganizationsRequest)(nil),     // 30: platform.v1.ListOrganizationsRequest
-	(*ListOrganizationsResponse)(nil),    // 31: platform.v1.ListOrganizationsResponse
-	(*GetOrganizationRequest)(nil),       // 32: platform.v1.GetOrganizationRequest
-	(*GetOrganizationResponse)(nil),      // 33: platform.v1.GetOrganizationResponse
-	(*UpdateOrganizationRequest)(nil),    // 34: platform.v1.UpdateOrganizationRequest
-	(*UpdateOrganizationResponse)(nil),   // 35: platform.v1.UpdateOrganizationResponse
-	(*timestamppb.Timestamp)(nil),        // 36: google.protobuf.Timestamp
+	(*RegisterRequest)(nil),                 // 0: platform.v1.RegisterRequest
+	(*RegisterResponse)(nil),                // 1: platform.v1.RegisterResponse
+	(*VerifyEmailRequest)(nil),              // 2: platform.v1.VerifyEmailRequest
+	(*VerifyEmailResponse)(nil),             // 3: platform.v1.VerifyEmailResponse
+	(*ResendVerificationRequest)(nil),       // 4: platform.v1.ResendVerificationRequest
+	(*ResendVerificationResponse)(nil),      // 5: platform.v1.ResendVerificationResponse
+	(*RequestPasswordResetRequest)(nil),     // 6: platform.v1.RequestPasswordResetRequest
+	(*RequestPasswordResetResponse)(nil),    // 7: platform.v1.RequestPasswordResetResponse
+	(*ResetPasswordRequest)(nil),            // 8: platform.v1.ResetPasswordRequest
+	(*ResetPasswordResponse)(nil),           // 9: platform.v1.ResetPasswordResponse
+	(*ChangePasswordRequest)(nil),           // 10: platform.v1.ChangePasswordRequest
+	(*ChangePasswordResponse)(nil),          // 11: platform.v1.ChangePasswordResponse
+	(*LoginRequest)(nil),                    // 12: platform.v1.LoginRequest
+	(*LoginResponse)(nil),                   // 13: platform.v1.LoginResponse
+	(*GetProfileRequest)(nil),               // 14: platform.v1.GetProfileRequest
+	(*GetProfileResponse)(nil),              // 15: platform.v1.GetProfileResponse
+	(*UpdateProfileRequest)(nil),            // 16: platform.v1.UpdateProfileRequest
+	(*UpdateProfileResponse)(nil),           // 17: platform.v1.UpdateProfileResponse
+	(*ListSessionsRequest)(nil),             // 18: platform.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),            // 19: platform.v1.ListSessionsResponse
+	(*RevokeSessionRequest)(nil),            // 20: platform.v1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),           // 21: platform.v1.RevokeSessionResponse
+	(*LogoutRequest)(nil),                   // 22: platform.v1.LogoutRequest
+	(*LogoutResponse)(nil),                  // 23: platform.v1.LogoutResponse
+	(*LogoutAllRequest)(nil),                // 24: platform.v1.LogoutAllRequest
+	(*LogoutAllResponse)(nil),               // 25: platform.v1.LogoutAllResponse
+	(*UserSession)(nil),                     // 26: platform.v1.UserSession
+	(*Organization)(nil),                    // 27: platform.v1.Organization
+	(*CreateOrganizationRequest)(nil),       // 28: platform.v1.CreateOrganizationRequest
+	(*CreateOrganizationResponse)(nil),      // 29: platform.v1.CreateOrganizationResponse
+	(*ListOrganizationsRequest)(nil),        // 30: platform.v1.ListOrganizationsRequest
+	(*ListOrganizationsResponse)(nil),       // 31: platform.v1.ListOrganizationsResponse
+	(*GetOrganizationRequest)(nil),          // 32: platform.v1.GetOrganizationRequest
+	(*GetOrganizationResponse)(nil),         // 33: platform.v1.GetOrganizationResponse
+	(*UpdateOrganizationRequest)(nil),       // 34: platform.v1.UpdateOrganizationRequest
+	(*UpdateOrganizationResponse)(nil),      // 35: platform.v1.UpdateOrganizationResponse
+	(*Member)(nil),                          // 36: platform.v1.Member
+	(*Invitation)(nil),                      // 37: platform.v1.Invitation
+	(*ListMembersRequest)(nil),              // 38: platform.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),             // 39: platform.v1.ListMembersResponse
+	(*ListInvitationsRequest)(nil),          // 40: platform.v1.ListInvitationsRequest
+	(*ListInvitationsResponse)(nil),         // 41: platform.v1.ListInvitationsResponse
+	(*ListIncomingInvitationsRequest)(nil),  // 42: platform.v1.ListIncomingInvitationsRequest
+	(*ListIncomingInvitationsResponse)(nil), // 43: platform.v1.ListIncomingInvitationsResponse
+	(*CreateInvitationRequest)(nil),         // 44: platform.v1.CreateInvitationRequest
+	(*CreateInvitationResponse)(nil),        // 45: platform.v1.CreateInvitationResponse
+	(*ResendInvitationRequest)(nil),         // 46: platform.v1.ResendInvitationRequest
+	(*ResendInvitationResponse)(nil),        // 47: platform.v1.ResendInvitationResponse
+	(*RevokeInvitationRequest)(nil),         // 48: platform.v1.RevokeInvitationRequest
+	(*RevokeInvitationResponse)(nil),        // 49: platform.v1.RevokeInvitationResponse
+	(*AcceptInvitationRequest)(nil),         // 50: platform.v1.AcceptInvitationRequest
+	(*AcceptInvitationResponse)(nil),        // 51: platform.v1.AcceptInvitationResponse
+	(*ChangeMemberRoleRequest)(nil),         // 52: platform.v1.ChangeMemberRoleRequest
+	(*ChangeMemberRoleResponse)(nil),        // 53: platform.v1.ChangeMemberRoleResponse
+	(*RemoveMemberRequest)(nil),             // 54: platform.v1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),            // 55: platform.v1.RemoveMemberResponse
+	(*LeaveOrganizationRequest)(nil),        // 56: platform.v1.LeaveOrganizationRequest
+	(*LeaveOrganizationResponse)(nil),       // 57: platform.v1.LeaveOrganizationResponse
+	(*timestamppb.Timestamp)(nil),           // 58: google.protobuf.Timestamp
 }
 var file_platform_v1_identity_proto_depIdxs = []int32{
 	26, // 0: platform.v1.ListSessionsResponse.sessions:type_name -> platform.v1.UserSession
-	36, // 1: platform.v1.UserSession.last_active_at:type_name -> google.protobuf.Timestamp
+	58, // 1: platform.v1.UserSession.last_active_at:type_name -> google.protobuf.Timestamp
 	27, // 2: platform.v1.CreateOrganizationResponse.organization:type_name -> platform.v1.Organization
 	27, // 3: platform.v1.ListOrganizationsResponse.organizations:type_name -> platform.v1.Organization
 	27, // 4: platform.v1.GetOrganizationResponse.organization:type_name -> platform.v1.Organization
 	27, // 5: platform.v1.UpdateOrganizationResponse.organization:type_name -> platform.v1.Organization
-	28, // 6: platform.v1.IdentityService.CreateOrganization:input_type -> platform.v1.CreateOrganizationRequest
-	30, // 7: platform.v1.IdentityService.ListOrganizations:input_type -> platform.v1.ListOrganizationsRequest
-	32, // 8: platform.v1.IdentityService.GetOrganization:input_type -> platform.v1.GetOrganizationRequest
-	34, // 9: platform.v1.IdentityService.UpdateOrganization:input_type -> platform.v1.UpdateOrganizationRequest
-	0,  // 10: platform.v1.IdentityService.Register:input_type -> platform.v1.RegisterRequest
-	2,  // 11: platform.v1.IdentityService.VerifyEmail:input_type -> platform.v1.VerifyEmailRequest
-	4,  // 12: platform.v1.IdentityService.ResendVerification:input_type -> platform.v1.ResendVerificationRequest
-	6,  // 13: platform.v1.IdentityService.RequestPasswordReset:input_type -> platform.v1.RequestPasswordResetRequest
-	8,  // 14: platform.v1.IdentityService.ResetPassword:input_type -> platform.v1.ResetPasswordRequest
-	10, // 15: platform.v1.IdentityService.ChangePassword:input_type -> platform.v1.ChangePasswordRequest
-	12, // 16: platform.v1.IdentityService.Login:input_type -> platform.v1.LoginRequest
-	14, // 17: platform.v1.IdentityService.GetProfile:input_type -> platform.v1.GetProfileRequest
-	16, // 18: platform.v1.IdentityService.UpdateProfile:input_type -> platform.v1.UpdateProfileRequest
-	18, // 19: platform.v1.IdentityService.ListSessions:input_type -> platform.v1.ListSessionsRequest
-	20, // 20: platform.v1.IdentityService.RevokeSession:input_type -> platform.v1.RevokeSessionRequest
-	22, // 21: platform.v1.IdentityService.Logout:input_type -> platform.v1.LogoutRequest
-	24, // 22: platform.v1.IdentityService.LogoutAll:input_type -> platform.v1.LogoutAllRequest
-	29, // 23: platform.v1.IdentityService.CreateOrganization:output_type -> platform.v1.CreateOrganizationResponse
-	31, // 24: platform.v1.IdentityService.ListOrganizations:output_type -> platform.v1.ListOrganizationsResponse
-	33, // 25: platform.v1.IdentityService.GetOrganization:output_type -> platform.v1.GetOrganizationResponse
-	35, // 26: platform.v1.IdentityService.UpdateOrganization:output_type -> platform.v1.UpdateOrganizationResponse
-	1,  // 27: platform.v1.IdentityService.Register:output_type -> platform.v1.RegisterResponse
-	3,  // 28: platform.v1.IdentityService.VerifyEmail:output_type -> platform.v1.VerifyEmailResponse
-	5,  // 29: platform.v1.IdentityService.ResendVerification:output_type -> platform.v1.ResendVerificationResponse
-	7,  // 30: platform.v1.IdentityService.RequestPasswordReset:output_type -> platform.v1.RequestPasswordResetResponse
-	9,  // 31: platform.v1.IdentityService.ResetPassword:output_type -> platform.v1.ResetPasswordResponse
-	11, // 32: platform.v1.IdentityService.ChangePassword:output_type -> platform.v1.ChangePasswordResponse
-	13, // 33: platform.v1.IdentityService.Login:output_type -> platform.v1.LoginResponse
-	15, // 34: platform.v1.IdentityService.GetProfile:output_type -> platform.v1.GetProfileResponse
-	17, // 35: platform.v1.IdentityService.UpdateProfile:output_type -> platform.v1.UpdateProfileResponse
-	19, // 36: platform.v1.IdentityService.ListSessions:output_type -> platform.v1.ListSessionsResponse
-	21, // 37: platform.v1.IdentityService.RevokeSession:output_type -> platform.v1.RevokeSessionResponse
-	23, // 38: platform.v1.IdentityService.Logout:output_type -> platform.v1.LogoutResponse
-	25, // 39: platform.v1.IdentityService.LogoutAll:output_type -> platform.v1.LogoutAllResponse
-	23, // [23:40] is the sub-list for method output_type
-	6,  // [6:23] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	58, // 6: platform.v1.Invitation.expires_at:type_name -> google.protobuf.Timestamp
+	36, // 7: platform.v1.ListMembersResponse.members:type_name -> platform.v1.Member
+	37, // 8: platform.v1.ListInvitationsResponse.invitations:type_name -> platform.v1.Invitation
+	37, // 9: platform.v1.ListIncomingInvitationsResponse.invitations:type_name -> platform.v1.Invitation
+	37, // 10: platform.v1.CreateInvitationResponse.invitation:type_name -> platform.v1.Invitation
+	37, // 11: platform.v1.ResendInvitationResponse.invitation:type_name -> platform.v1.Invitation
+	28, // 12: platform.v1.IdentityService.CreateOrganization:input_type -> platform.v1.CreateOrganizationRequest
+	30, // 13: platform.v1.IdentityService.ListOrganizations:input_type -> platform.v1.ListOrganizationsRequest
+	32, // 14: platform.v1.IdentityService.GetOrganization:input_type -> platform.v1.GetOrganizationRequest
+	34, // 15: platform.v1.IdentityService.UpdateOrganization:input_type -> platform.v1.UpdateOrganizationRequest
+	38, // 16: platform.v1.IdentityService.ListMembers:input_type -> platform.v1.ListMembersRequest
+	40, // 17: platform.v1.IdentityService.ListInvitations:input_type -> platform.v1.ListInvitationsRequest
+	42, // 18: platform.v1.IdentityService.ListIncomingInvitations:input_type -> platform.v1.ListIncomingInvitationsRequest
+	44, // 19: platform.v1.IdentityService.CreateInvitation:input_type -> platform.v1.CreateInvitationRequest
+	46, // 20: platform.v1.IdentityService.ResendInvitation:input_type -> platform.v1.ResendInvitationRequest
+	48, // 21: platform.v1.IdentityService.RevokeInvitation:input_type -> platform.v1.RevokeInvitationRequest
+	50, // 22: platform.v1.IdentityService.AcceptInvitation:input_type -> platform.v1.AcceptInvitationRequest
+	52, // 23: platform.v1.IdentityService.ChangeMemberRole:input_type -> platform.v1.ChangeMemberRoleRequest
+	54, // 24: platform.v1.IdentityService.RemoveMember:input_type -> platform.v1.RemoveMemberRequest
+	56, // 25: platform.v1.IdentityService.LeaveOrganization:input_type -> platform.v1.LeaveOrganizationRequest
+	0,  // 26: platform.v1.IdentityService.Register:input_type -> platform.v1.RegisterRequest
+	2,  // 27: platform.v1.IdentityService.VerifyEmail:input_type -> platform.v1.VerifyEmailRequest
+	4,  // 28: platform.v1.IdentityService.ResendVerification:input_type -> platform.v1.ResendVerificationRequest
+	6,  // 29: platform.v1.IdentityService.RequestPasswordReset:input_type -> platform.v1.RequestPasswordResetRequest
+	8,  // 30: platform.v1.IdentityService.ResetPassword:input_type -> platform.v1.ResetPasswordRequest
+	10, // 31: platform.v1.IdentityService.ChangePassword:input_type -> platform.v1.ChangePasswordRequest
+	12, // 32: platform.v1.IdentityService.Login:input_type -> platform.v1.LoginRequest
+	14, // 33: platform.v1.IdentityService.GetProfile:input_type -> platform.v1.GetProfileRequest
+	16, // 34: platform.v1.IdentityService.UpdateProfile:input_type -> platform.v1.UpdateProfileRequest
+	18, // 35: platform.v1.IdentityService.ListSessions:input_type -> platform.v1.ListSessionsRequest
+	20, // 36: platform.v1.IdentityService.RevokeSession:input_type -> platform.v1.RevokeSessionRequest
+	22, // 37: platform.v1.IdentityService.Logout:input_type -> platform.v1.LogoutRequest
+	24, // 38: platform.v1.IdentityService.LogoutAll:input_type -> platform.v1.LogoutAllRequest
+	29, // 39: platform.v1.IdentityService.CreateOrganization:output_type -> platform.v1.CreateOrganizationResponse
+	31, // 40: platform.v1.IdentityService.ListOrganizations:output_type -> platform.v1.ListOrganizationsResponse
+	33, // 41: platform.v1.IdentityService.GetOrganization:output_type -> platform.v1.GetOrganizationResponse
+	35, // 42: platform.v1.IdentityService.UpdateOrganization:output_type -> platform.v1.UpdateOrganizationResponse
+	39, // 43: platform.v1.IdentityService.ListMembers:output_type -> platform.v1.ListMembersResponse
+	41, // 44: platform.v1.IdentityService.ListInvitations:output_type -> platform.v1.ListInvitationsResponse
+	43, // 45: platform.v1.IdentityService.ListIncomingInvitations:output_type -> platform.v1.ListIncomingInvitationsResponse
+	45, // 46: platform.v1.IdentityService.CreateInvitation:output_type -> platform.v1.CreateInvitationResponse
+	47, // 47: platform.v1.IdentityService.ResendInvitation:output_type -> platform.v1.ResendInvitationResponse
+	49, // 48: platform.v1.IdentityService.RevokeInvitation:output_type -> platform.v1.RevokeInvitationResponse
+	51, // 49: platform.v1.IdentityService.AcceptInvitation:output_type -> platform.v1.AcceptInvitationResponse
+	53, // 50: platform.v1.IdentityService.ChangeMemberRole:output_type -> platform.v1.ChangeMemberRoleResponse
+	55, // 51: platform.v1.IdentityService.RemoveMember:output_type -> platform.v1.RemoveMemberResponse
+	57, // 52: platform.v1.IdentityService.LeaveOrganization:output_type -> platform.v1.LeaveOrganizationResponse
+	1,  // 53: platform.v1.IdentityService.Register:output_type -> platform.v1.RegisterResponse
+	3,  // 54: platform.v1.IdentityService.VerifyEmail:output_type -> platform.v1.VerifyEmailResponse
+	5,  // 55: platform.v1.IdentityService.ResendVerification:output_type -> platform.v1.ResendVerificationResponse
+	7,  // 56: platform.v1.IdentityService.RequestPasswordReset:output_type -> platform.v1.RequestPasswordResetResponse
+	9,  // 57: platform.v1.IdentityService.ResetPassword:output_type -> platform.v1.ResetPasswordResponse
+	11, // 58: platform.v1.IdentityService.ChangePassword:output_type -> platform.v1.ChangePasswordResponse
+	13, // 59: platform.v1.IdentityService.Login:output_type -> platform.v1.LoginResponse
+	15, // 60: platform.v1.IdentityService.GetProfile:output_type -> platform.v1.GetProfileResponse
+	17, // 61: platform.v1.IdentityService.UpdateProfile:output_type -> platform.v1.UpdateProfileResponse
+	19, // 62: platform.v1.IdentityService.ListSessions:output_type -> platform.v1.ListSessionsResponse
+	21, // 63: platform.v1.IdentityService.RevokeSession:output_type -> platform.v1.RevokeSessionResponse
+	23, // 64: platform.v1.IdentityService.Logout:output_type -> platform.v1.LogoutResponse
+	25, // 65: platform.v1.IdentityService.LogoutAll:output_type -> platform.v1.LogoutAllResponse
+	39, // [39:66] is the sub-list for method output_type
+	12, // [12:39] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_identity_proto_init() }
@@ -1827,7 +3003,7 @@ func file_platform_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_identity_proto_rawDesc), len(file_platform_v1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   36,
+			NumMessages:   58,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
