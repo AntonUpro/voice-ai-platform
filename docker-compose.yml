@@ -64,7 +64,7 @@ services:
       - platform
 
   swagger-ui:
-    image: swaggerapi/swagger-ui:v5
+    image: swaggerapi/swagger-ui:v5.36.0
     environment:
       URL: http://localhost:${GATEWAY_PORT:-8080}/openapi/openapi.swagger.json
       VALIDATOR_URL: ""
