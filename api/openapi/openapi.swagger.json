@@ -52,6 +52,38 @@
         ]
       }
     },
+    "/api/v1/identity/delete-account": {
+      "post": {
+        "operationId": "IdentityService_DeleteAccount",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteAccountResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1DeleteAccountRequest"
+            }
+          }
+        ],
+        "tags": [
+          "IdentityService"
+        ]
+      }
+    },
     "/api/v1/identity/invitations": {
       "get": {
         "operationId": "IdentityService_ListIncomingInvitations",
@@ -525,6 +557,50 @@
             "schema": {
               "$ref": "#/definitions/IdentityServiceUpdateOrganizationBody"
             }
+          }
+        ],
+        "tags": [
+          "IdentityService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/audit": {
+      "get": {
+        "operationId": "IdentityService_ListAuditEvents",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAuditEventsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "pageSize",
+            "description": "Defaults to 50, maximum 100.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -1212,6 +1288,37 @@
     "v1AcceptOwnershipTransferResponse": {
       "type": "object"
     },
+    "v1AuditEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "organizationId": {
+          "type": "string"
+        },
+        "actorId": {
+          "type": "string",
+          "description": "Empty for a deleted account or a system action."
+        },
+        "action": {
+          "type": "string"
+        },
+        "objectType": {
+          "type": "string"
+        },
+        "objectId": {
+          "type": "string"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "success": {
+          "type": "boolean"
+        }
+      }
+    },
     "v1ChangeMemberRoleResponse": {
       "type": "object"
     },
@@ -1257,6 +1364,17 @@
       }
     },
     "v1DeclineOwnershipTransferResponse": {
+      "type": "object"
+    },
+    "v1DeleteAccountRequest": {
+      "type": "object",
+      "properties": {
+        "password": {
+          "type": "string"
+        }
+      }
+    },
+    "v1DeleteAccountResponse": {
       "type": "object"
     },
     "v1GetOrganizationResponse": {
@@ -1312,6 +1430,21 @@
     },
     "v1LeaveOrganizationResponse": {
       "type": "object"
+    },
+    "v1ListAuditEventsResponse": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AuditEvent"
+          }
+        },
+        "nextPageToken": {
+          "type": "string"
+        }
+      }
     },
     "v1ListIncomingInvitationsResponse": {
       "type": "object",

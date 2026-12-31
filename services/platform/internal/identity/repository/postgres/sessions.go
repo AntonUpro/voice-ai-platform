@@ -17,9 +17,10 @@ func (r Sessions) Check(ctx context.Context) error {
 	err := r.DB.QueryRow(ctx, `SELECT row_security_active('user_sessions') AND row_security_active('session_events')
  AND row_security_active('ownership_transfers') AND row_security_active('organization_cleanup_jobs')
  AND row_security_active('invitations') AND row_security_active('organization_events') AND to_regclass('password_resets') IS NOT NULL
+ AND has_table_privilege('organization_events','SELECT') AND has_table_privilege('users','DELETE')
  AND to_regclass('password_reset_limits') IS NOT NULL`).Scan(&ok)
 	if err != nil || !ok {
-		return errors.New("sessions require migrations 008–012 and active row security")
+		return errors.New("sessions require migrations 008–013 and active row security")
 	}
 	return nil
 }

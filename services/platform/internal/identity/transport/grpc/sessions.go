@@ -87,3 +87,20 @@ func (s *Server) Logout(ctx context.Context, _ *pb.LogoutRequest) (*pb.LogoutRes
 func (s *Server) LogoutAll(ctx context.Context, _ *pb.LogoutAllRequest) (*pb.LogoutAllResponse, error) {
 	return &pb.LogoutAllResponse{}, s.logout(ctx, true)
 }
+
+func (s *Server) DeleteAccount(ctx context.Context, r *pb.DeleteAccountRequest) (*pb.DeleteAccountResponse, error) {
+	err := s.Sessions.DeleteAccount(ctx, incoming(ctx, "session-token"), r.Password)
+	return &pb.DeleteAccountResponse{}, finish(ctx, true, err)
+}
+
+func (s *Server) ListAuditEvents(ctx context.Context, r *pb.ListAuditEventsRequest) (*pb.ListAuditEventsResponse, error) {
+	page, err := s.Sessions.ListAuditEvents(ctx, incoming(ctx, "session-token"), r.OrganizationId, int(r.PageSize), r.PageToken)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	out := &pb.ListAuditEventsResponse{NextPageToken: page.Next}
+	for _, e := range page.Events {
+		out.Events = append(out.Events, &pb.AuditEvent{Id: e.ID, OrganizationId: e.OrganizationID, ActorId: e.ActorID, Action: e.Action, ObjectType: e.ObjectType, ObjectId: e.ObjectID, OccurredAt: timestamppb.New(e.OccurredAt), Success: e.Success})
+	}
+	return out, nil
+}

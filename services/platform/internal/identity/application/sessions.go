@@ -39,6 +39,10 @@ type Login struct {
 type SessionAccess interface {
 	OrganizationAccess
 	StaffAccess
+	OwnMemberships(context.Context) ([]string, error)
+	LockOrganization(context.Context, string) error
+	DeleteAccount(context.Context) error
+	AuditEvents(context.Context, string, int, string) ([]AuditEvent, error)
 	Profile(context.Context) (Profile, error)
 	Rename(context.Context, string) error
 	List(context.Context) ([]Session, error)

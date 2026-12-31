@@ -47,6 +47,10 @@ func (s *Server) ResendVerification(ctx context.Context, r *pb.ResendVerificatio
 
 func rpcError(err error) error {
 	switch {
+	case errors.Is(err, application.ErrOwnsOrganization):
+		return status.Error(codes.FailedPrecondition, err.Error())
+	case errors.Is(err, application.ErrAuditPage):
+		return status.Error(codes.InvalidArgument, err.Error())
 	case errors.Is(err, application.ErrStaffNotFound), errors.Is(err, application.ErrTransferNotFound):
 		return status.Error(codes.NotFound, err.Error())
 	case errors.Is(err, application.ErrInvalidInvitation):

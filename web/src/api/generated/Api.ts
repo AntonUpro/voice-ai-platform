@@ -55,6 +55,19 @@ export type V1AcceptInvitationResponse = object;
 
 export type V1AcceptOwnershipTransferResponse = object;
 
+export interface V1AuditEvent {
+  id?: string;
+  organizationId?: string;
+  /** Empty for a deleted account or a system action. */
+  actorId?: string;
+  action?: string;
+  objectType?: string;
+  objectId?: string;
+  /** @format date-time */
+  occurredAt?: string;
+  success?: boolean;
+}
+
 export type V1ChangeMemberRoleResponse = object;
 
 export interface V1ChangePasswordRequest {
@@ -78,6 +91,12 @@ export interface V1CreateOrganizationResponse {
 }
 
 export type V1DeclineOwnershipTransferResponse = object;
+
+export interface V1DeleteAccountRequest {
+  password?: string;
+}
+
+export type V1DeleteAccountResponse = object;
 
 export interface V1GetOrganizationResponse {
   organization?: V1Organization;
@@ -103,6 +122,11 @@ export interface V1Invitation {
 }
 
 export type V1LeaveOrganizationResponse = object;
+
+export interface V1ListAuditEventsResponse {
+  events?: V1AuditEvent[];
+  nextPageToken?: string;
+}
 
 export interface V1ListIncomingInvitationsResponse {
   invitations?: V1Invitation[];
@@ -523,6 +547,26 @@ export class Api<
      * No description
      *
      * @tags IdentityService
+     * @name IdentityServiceDeleteAccount
+     * @request POST:/api/v1/identity/delete-account
+     */
+    identityServiceDeleteAccount: (
+      body: V1DeleteAccountRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1DeleteAccountResponse, RpcStatus>({
+        path: `/api/v1/identity/delete-account`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
      * @name IdentityServiceListIncomingInvitations
      * @request GET:/api/v1/identity/invitations
      */
@@ -816,6 +860,33 @@ export class Api<
         method: "PATCH",
         body: body,
         type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceListAuditEvents
+     * @request GET:/api/v1/organizations/{organizationId}/audit
+     */
+    identityServiceListAuditEvents: (
+      organizationId: string,
+      query?: {
+        /**
+         * Defaults to 50, maximum 100.
+         * @format int32
+         */
+        pageSize?: number;
+        pageToken?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ListAuditEventsResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/audit`,
+        method: "GET",
+        query: query,
         format: "json",
         ...params,
       }),

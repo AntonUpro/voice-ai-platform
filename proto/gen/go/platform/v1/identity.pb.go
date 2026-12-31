@@ -3364,6 +3364,300 @@ func (*RestoreOrganizationResponse) Descriptor() ([]byte, []int) {
 	return file_platform_v1_identity_proto_rawDescGZIP(), []int{72}
 }
 
+type DeleteAccountRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Password      string                 `protobuf:"bytes,1,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAccountRequest) Reset() {
+	*x = DeleteAccountRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAccountRequest) ProtoMessage() {}
+
+func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAccountRequest.ProtoReflect.Descriptor instead.
+func (*DeleteAccountRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *DeleteAccountRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+type DeleteAccountResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAccountResponse) Reset() {
+	*x = DeleteAccountResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAccountResponse) ProtoMessage() {}
+
+func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAccountResponse.ProtoReflect.Descriptor instead.
+func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{74}
+}
+
+type ListAuditEventsRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	// Defaults to 50, maximum 100.
+	PageSize      int32  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAuditEventsRequest) Reset() {
+	*x = ListAuditEventsRequest{}
+	mi := &file_platform_v1_identity_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAuditEventsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAuditEventsRequest) ProtoMessage() {}
+
+func (x *ListAuditEventsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAuditEventsRequest.ProtoReflect.Descriptor instead.
+func (*ListAuditEventsRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *ListAuditEventsRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *ListAuditEventsRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListAuditEventsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListAuditEventsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Events        []*AuditEvent          `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAuditEventsResponse) Reset() {
+	*x = ListAuditEventsResponse{}
+	mi := &file_platform_v1_identity_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAuditEventsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAuditEventsResponse) ProtoMessage() {}
+
+func (x *ListAuditEventsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAuditEventsResponse.ProtoReflect.Descriptor instead.
+func (*ListAuditEventsResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *ListAuditEventsResponse) GetEvents() []*AuditEvent {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
+func (x *ListAuditEventsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type AuditEvent struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	OrganizationId string                 `protobuf:"bytes,2,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	// Empty for a deleted account or a system action.
+	ActorId       string                 `protobuf:"bytes,3,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	Action        string                 `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
+	ObjectType    string                 `protobuf:"bytes,5,opt,name=object_type,json=objectType,proto3" json:"object_type,omitempty"`
+	ObjectId      string                 `protobuf:"bytes,6,opt,name=object_id,json=objectId,proto3" json:"object_id,omitempty"`
+	OccurredAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	Success       bool                   `protobuf:"varint,8,opt,name=success,proto3" json:"success,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuditEvent) Reset() {
+	*x = AuditEvent{}
+	mi := &file_platform_v1_identity_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuditEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuditEvent) ProtoMessage() {}
+
+func (x *AuditEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_identity_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuditEvent.ProtoReflect.Descriptor instead.
+func (*AuditEvent) Descriptor() ([]byte, []int) {
+	return file_platform_v1_identity_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *AuditEvent) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetObjectType() string {
+	if x != nil {
+		return x.ObjectType
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetObjectId() string {
+	if x != nil {
+		return x.ObjectId
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetOccurredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return nil
+}
+
+func (x *AuditEvent) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
 var File_platform_v1_identity_proto protoreflect.FileDescriptor
 
 const file_platform_v1_identity_proto_rawDesc = "" +
@@ -3542,8 +3836,33 @@ const file_platform_v1_identity_proto_rawDesc = "" +
 	"#RequestOrganizationDeletionResponse\"E\n" +
 	"\x1aRestoreOrganizationRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"\x1d\n" +
-	"\x1bRestoreOrganizationResponse2\xcf(\n" +
-	"\x0fIdentityService\x12\x87\x01\n" +
+	"\x1bRestoreOrganizationResponse\"2\n" +
+	"\x14DeleteAccountRequest\x12\x1a\n" +
+	"\bpassword\x18\x01 \x01(\tR\bpassword\"\x17\n" +
+	"\x15DeleteAccountResponse\"}\n" +
+	"\x16ListAuditEventsRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\"r\n" +
+	"\x17ListAuditEventsResponse\x12/\n" +
+	"\x06events\x18\x01 \x03(\v2\x17.platform.v1.AuditEventR\x06events\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x8d\x02\n" +
+	"\n" +
+	"AuditEvent\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
+	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12\x19\n" +
+	"\bactor_id\x18\x03 \x01(\tR\aactorId\x12\x16\n" +
+	"\x06action\x18\x04 \x01(\tR\x06action\x12\x1f\n" +
+	"\vobject_type\x18\x05 \x01(\tR\n" +
+	"objectType\x12\x1b\n" +
+	"\tobject_id\x18\x06 \x01(\tR\bobjectId\x12;\n" +
+	"\voccurred_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"occurredAt\x12\x18\n" +
+	"\asuccess\x18\b \x01(\bR\asuccess2\xea*\n" +
+	"\x0fIdentityService\x12\x93\x01\n" +
+	"\x0fListAuditEvents\x12#.platform.v1.ListAuditEventsRequest\x1a$.platform.v1.ListAuditEventsResponse\"5\x82\xd3\xe4\x93\x02/\x12-/api/v1/organizations/{organization_id}/audit\x12\x82\x01\n" +
+	"\rDeleteAccount\x12!.platform.v1.DeleteAccountRequest\x1a\".platform.v1.DeleteAccountResponse\"*\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/api/v1/identity/delete-account\x12\x87\x01\n" +
 	"\x12CreateOrganization\x12&.platform.v1.CreateOrganizationRequest\x1a'.platform.v1.CreateOrganizationResponse\" \x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/api/v1/organizations\x12\x81\x01\n" +
 	"\x11ListOrganizations\x12%.platform.v1.ListOrganizationsRequest\x1a&.platform.v1.ListOrganizationsResponse\"\x1d\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1/organizations\x12\x8d\x01\n" +
 	"\x0fGetOrganization\x12#.platform.v1.GetOrganizationRequest\x1a$.platform.v1.GetOrganizationResponse\"/\x82\xd3\xe4\x93\x02)\x12'/api/v1/organizations/{organization_id}\x12\x99\x01\n" +
@@ -3592,7 +3911,7 @@ func file_platform_v1_identity_proto_rawDescGZIP() []byte {
 	return file_platform_v1_identity_proto_rawDescData
 }
 
-var file_platform_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 73)
+var file_platform_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 78)
 var file_platform_v1_identity_proto_goTypes = []any{
 	(*RegisterRequest)(nil),                     // 0: platform.v1.RegisterRequest
 	(*RegisterResponse)(nil),                    // 1: platform.v1.RegisterResponse
@@ -3667,97 +3986,108 @@ var file_platform_v1_identity_proto_goTypes = []any{
 	(*RequestOrganizationDeletionResponse)(nil), // 70: platform.v1.RequestOrganizationDeletionResponse
 	(*RestoreOrganizationRequest)(nil),          // 71: platform.v1.RestoreOrganizationRequest
 	(*RestoreOrganizationResponse)(nil),         // 72: platform.v1.RestoreOrganizationResponse
-	(*timestamppb.Timestamp)(nil),               // 73: google.protobuf.Timestamp
+	(*DeleteAccountRequest)(nil),                // 73: platform.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),               // 74: platform.v1.DeleteAccountResponse
+	(*ListAuditEventsRequest)(nil),              // 75: platform.v1.ListAuditEventsRequest
+	(*ListAuditEventsResponse)(nil),             // 76: platform.v1.ListAuditEventsResponse
+	(*AuditEvent)(nil),                          // 77: platform.v1.AuditEvent
+	(*timestamppb.Timestamp)(nil),               // 78: google.protobuf.Timestamp
 }
 var file_platform_v1_identity_proto_depIdxs = []int32{
 	26, // 0: platform.v1.ListSessionsResponse.sessions:type_name -> platform.v1.UserSession
-	73, // 1: platform.v1.UserSession.last_active_at:type_name -> google.protobuf.Timestamp
+	78, // 1: platform.v1.UserSession.last_active_at:type_name -> google.protobuf.Timestamp
 	27, // 2: platform.v1.CreateOrganizationResponse.organization:type_name -> platform.v1.Organization
 	27, // 3: platform.v1.ListOrganizationsResponse.organizations:type_name -> platform.v1.Organization
 	27, // 4: platform.v1.GetOrganizationResponse.organization:type_name -> platform.v1.Organization
 	27, // 5: platform.v1.UpdateOrganizationResponse.organization:type_name -> platform.v1.Organization
-	73, // 6: platform.v1.Invitation.expires_at:type_name -> google.protobuf.Timestamp
+	78, // 6: platform.v1.Invitation.expires_at:type_name -> google.protobuf.Timestamp
 	36, // 7: platform.v1.ListMembersResponse.members:type_name -> platform.v1.Member
 	37, // 8: platform.v1.ListInvitationsResponse.invitations:type_name -> platform.v1.Invitation
 	37, // 9: platform.v1.ListIncomingInvitationsResponse.invitations:type_name -> platform.v1.Invitation
 	37, // 10: platform.v1.CreateInvitationResponse.invitation:type_name -> platform.v1.Invitation
 	37, // 11: platform.v1.ResendInvitationResponse.invitation:type_name -> platform.v1.Invitation
-	73, // 12: platform.v1.OwnershipTransfer.expires_at:type_name -> google.protobuf.Timestamp
+	78, // 12: platform.v1.OwnershipTransfer.expires_at:type_name -> google.protobuf.Timestamp
 	58, // 13: platform.v1.ProposeOwnershipTransferResponse.transfer:type_name -> platform.v1.OwnershipTransfer
 	58, // 14: platform.v1.GetOwnershipTransferResponse.transfer:type_name -> platform.v1.OwnershipTransfer
-	28, // 15: platform.v1.IdentityService.CreateOrganization:input_type -> platform.v1.CreateOrganizationRequest
-	30, // 16: platform.v1.IdentityService.ListOrganizations:input_type -> platform.v1.ListOrganizationsRequest
-	32, // 17: platform.v1.IdentityService.GetOrganization:input_type -> platform.v1.GetOrganizationRequest
-	34, // 18: platform.v1.IdentityService.UpdateOrganization:input_type -> platform.v1.UpdateOrganizationRequest
-	38, // 19: platform.v1.IdentityService.ListMembers:input_type -> platform.v1.ListMembersRequest
-	40, // 20: platform.v1.IdentityService.ListInvitations:input_type -> platform.v1.ListInvitationsRequest
-	42, // 21: platform.v1.IdentityService.ListIncomingInvitations:input_type -> platform.v1.ListIncomingInvitationsRequest
-	44, // 22: platform.v1.IdentityService.CreateInvitation:input_type -> platform.v1.CreateInvitationRequest
-	46, // 23: platform.v1.IdentityService.ResendInvitation:input_type -> platform.v1.ResendInvitationRequest
-	48, // 24: platform.v1.IdentityService.RevokeInvitation:input_type -> platform.v1.RevokeInvitationRequest
-	50, // 25: platform.v1.IdentityService.AcceptInvitation:input_type -> platform.v1.AcceptInvitationRequest
-	52, // 26: platform.v1.IdentityService.ChangeMemberRole:input_type -> platform.v1.ChangeMemberRoleRequest
-	54, // 27: platform.v1.IdentityService.RemoveMember:input_type -> platform.v1.RemoveMemberRequest
-	56, // 28: platform.v1.IdentityService.LeaveOrganization:input_type -> platform.v1.LeaveOrganizationRequest
-	59, // 29: platform.v1.IdentityService.ProposeOwnershipTransfer:input_type -> platform.v1.ProposeOwnershipTransferRequest
-	61, // 30: platform.v1.IdentityService.GetOwnershipTransfer:input_type -> platform.v1.GetOwnershipTransferRequest
-	63, // 31: platform.v1.IdentityService.AcceptOwnershipTransfer:input_type -> platform.v1.AcceptOwnershipTransferRequest
-	65, // 32: platform.v1.IdentityService.DeclineOwnershipTransfer:input_type -> platform.v1.DeclineOwnershipTransferRequest
-	67, // 33: platform.v1.IdentityService.RevokeOwnershipTransfer:input_type -> platform.v1.RevokeOwnershipTransferRequest
-	69, // 34: platform.v1.IdentityService.RequestOrganizationDeletion:input_type -> platform.v1.RequestOrganizationDeletionRequest
-	71, // 35: platform.v1.IdentityService.RestoreOrganization:input_type -> platform.v1.RestoreOrganizationRequest
-	0,  // 36: platform.v1.IdentityService.Register:input_type -> platform.v1.RegisterRequest
-	2,  // 37: platform.v1.IdentityService.VerifyEmail:input_type -> platform.v1.VerifyEmailRequest
-	4,  // 38: platform.v1.IdentityService.ResendVerification:input_type -> platform.v1.ResendVerificationRequest
-	6,  // 39: platform.v1.IdentityService.RequestPasswordReset:input_type -> platform.v1.RequestPasswordResetRequest
-	8,  // 40: platform.v1.IdentityService.ResetPassword:input_type -> platform.v1.ResetPasswordRequest
-	10, // 41: platform.v1.IdentityService.ChangePassword:input_type -> platform.v1.ChangePasswordRequest
-	12, // 42: platform.v1.IdentityService.Login:input_type -> platform.v1.LoginRequest
-	14, // 43: platform.v1.IdentityService.GetProfile:input_type -> platform.v1.GetProfileRequest
-	16, // 44: platform.v1.IdentityService.UpdateProfile:input_type -> platform.v1.UpdateProfileRequest
-	18, // 45: platform.v1.IdentityService.ListSessions:input_type -> platform.v1.ListSessionsRequest
-	20, // 46: platform.v1.IdentityService.RevokeSession:input_type -> platform.v1.RevokeSessionRequest
-	22, // 47: platform.v1.IdentityService.Logout:input_type -> platform.v1.LogoutRequest
-	24, // 48: platform.v1.IdentityService.LogoutAll:input_type -> platform.v1.LogoutAllRequest
-	29, // 49: platform.v1.IdentityService.CreateOrganization:output_type -> platform.v1.CreateOrganizationResponse
-	31, // 50: platform.v1.IdentityService.ListOrganizations:output_type -> platform.v1.ListOrganizationsResponse
-	33, // 51: platform.v1.IdentityService.GetOrganization:output_type -> platform.v1.GetOrganizationResponse
-	35, // 52: platform.v1.IdentityService.UpdateOrganization:output_type -> platform.v1.UpdateOrganizationResponse
-	39, // 53: platform.v1.IdentityService.ListMembers:output_type -> platform.v1.ListMembersResponse
-	41, // 54: platform.v1.IdentityService.ListInvitations:output_type -> platform.v1.ListInvitationsResponse
-	43, // 55: platform.v1.IdentityService.ListIncomingInvitations:output_type -> platform.v1.ListIncomingInvitationsResponse
-	45, // 56: platform.v1.IdentityService.CreateInvitation:output_type -> platform.v1.CreateInvitationResponse
-	47, // 57: platform.v1.IdentityService.ResendInvitation:output_type -> platform.v1.ResendInvitationResponse
-	49, // 58: platform.v1.IdentityService.RevokeInvitation:output_type -> platform.v1.RevokeInvitationResponse
-	51, // 59: platform.v1.IdentityService.AcceptInvitation:output_type -> platform.v1.AcceptInvitationResponse
-	53, // 60: platform.v1.IdentityService.ChangeMemberRole:output_type -> platform.v1.ChangeMemberRoleResponse
-	55, // 61: platform.v1.IdentityService.RemoveMember:output_type -> platform.v1.RemoveMemberResponse
-	57, // 62: platform.v1.IdentityService.LeaveOrganization:output_type -> platform.v1.LeaveOrganizationResponse
-	60, // 63: platform.v1.IdentityService.ProposeOwnershipTransfer:output_type -> platform.v1.ProposeOwnershipTransferResponse
-	62, // 64: platform.v1.IdentityService.GetOwnershipTransfer:output_type -> platform.v1.GetOwnershipTransferResponse
-	64, // 65: platform.v1.IdentityService.AcceptOwnershipTransfer:output_type -> platform.v1.AcceptOwnershipTransferResponse
-	66, // 66: platform.v1.IdentityService.DeclineOwnershipTransfer:output_type -> platform.v1.DeclineOwnershipTransferResponse
-	68, // 67: platform.v1.IdentityService.RevokeOwnershipTransfer:output_type -> platform.v1.RevokeOwnershipTransferResponse
-	70, // 68: platform.v1.IdentityService.RequestOrganizationDeletion:output_type -> platform.v1.RequestOrganizationDeletionResponse
-	72, // 69: platform.v1.IdentityService.RestoreOrganization:output_type -> platform.v1.RestoreOrganizationResponse
-	1,  // 70: platform.v1.IdentityService.Register:output_type -> platform.v1.RegisterResponse
-	3,  // 71: platform.v1.IdentityService.VerifyEmail:output_type -> platform.v1.VerifyEmailResponse
-	5,  // 72: platform.v1.IdentityService.ResendVerification:output_type -> platform.v1.ResendVerificationResponse
-	7,  // 73: platform.v1.IdentityService.RequestPasswordReset:output_type -> platform.v1.RequestPasswordResetResponse
-	9,  // 74: platform.v1.IdentityService.ResetPassword:output_type -> platform.v1.ResetPasswordResponse
-	11, // 75: platform.v1.IdentityService.ChangePassword:output_type -> platform.v1.ChangePasswordResponse
-	13, // 76: platform.v1.IdentityService.Login:output_type -> platform.v1.LoginResponse
-	15, // 77: platform.v1.IdentityService.GetProfile:output_type -> platform.v1.GetProfileResponse
-	17, // 78: platform.v1.IdentityService.UpdateProfile:output_type -> platform.v1.UpdateProfileResponse
-	19, // 79: platform.v1.IdentityService.ListSessions:output_type -> platform.v1.ListSessionsResponse
-	21, // 80: platform.v1.IdentityService.RevokeSession:output_type -> platform.v1.RevokeSessionResponse
-	23, // 81: platform.v1.IdentityService.Logout:output_type -> platform.v1.LogoutResponse
-	25, // 82: platform.v1.IdentityService.LogoutAll:output_type -> platform.v1.LogoutAllResponse
-	49, // [49:83] is the sub-list for method output_type
-	15, // [15:49] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	77, // 15: platform.v1.ListAuditEventsResponse.events:type_name -> platform.v1.AuditEvent
+	78, // 16: platform.v1.AuditEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	75, // 17: platform.v1.IdentityService.ListAuditEvents:input_type -> platform.v1.ListAuditEventsRequest
+	73, // 18: platform.v1.IdentityService.DeleteAccount:input_type -> platform.v1.DeleteAccountRequest
+	28, // 19: platform.v1.IdentityService.CreateOrganization:input_type -> platform.v1.CreateOrganizationRequest
+	30, // 20: platform.v1.IdentityService.ListOrganizations:input_type -> platform.v1.ListOrganizationsRequest
+	32, // 21: platform.v1.IdentityService.GetOrganization:input_type -> platform.v1.GetOrganizationRequest
+	34, // 22: platform.v1.IdentityService.UpdateOrganization:input_type -> platform.v1.UpdateOrganizationRequest
+	38, // 23: platform.v1.IdentityService.ListMembers:input_type -> platform.v1.ListMembersRequest
+	40, // 24: platform.v1.IdentityService.ListInvitations:input_type -> platform.v1.ListInvitationsRequest
+	42, // 25: platform.v1.IdentityService.ListIncomingInvitations:input_type -> platform.v1.ListIncomingInvitationsRequest
+	44, // 26: platform.v1.IdentityService.CreateInvitation:input_type -> platform.v1.CreateInvitationRequest
+	46, // 27: platform.v1.IdentityService.ResendInvitation:input_type -> platform.v1.ResendInvitationRequest
+	48, // 28: platform.v1.IdentityService.RevokeInvitation:input_type -> platform.v1.RevokeInvitationRequest
+	50, // 29: platform.v1.IdentityService.AcceptInvitation:input_type -> platform.v1.AcceptInvitationRequest
+	52, // 30: platform.v1.IdentityService.ChangeMemberRole:input_type -> platform.v1.ChangeMemberRoleRequest
+	54, // 31: platform.v1.IdentityService.RemoveMember:input_type -> platform.v1.RemoveMemberRequest
+	56, // 32: platform.v1.IdentityService.LeaveOrganization:input_type -> platform.v1.LeaveOrganizationRequest
+	59, // 33: platform.v1.IdentityService.ProposeOwnershipTransfer:input_type -> platform.v1.ProposeOwnershipTransferRequest
+	61, // 34: platform.v1.IdentityService.GetOwnershipTransfer:input_type -> platform.v1.GetOwnershipTransferRequest
+	63, // 35: platform.v1.IdentityService.AcceptOwnershipTransfer:input_type -> platform.v1.AcceptOwnershipTransferRequest
+	65, // 36: platform.v1.IdentityService.DeclineOwnershipTransfer:input_type -> platform.v1.DeclineOwnershipTransferRequest
+	67, // 37: platform.v1.IdentityService.RevokeOwnershipTransfer:input_type -> platform.v1.RevokeOwnershipTransferRequest
+	69, // 38: platform.v1.IdentityService.RequestOrganizationDeletion:input_type -> platform.v1.RequestOrganizationDeletionRequest
+	71, // 39: platform.v1.IdentityService.RestoreOrganization:input_type -> platform.v1.RestoreOrganizationRequest
+	0,  // 40: platform.v1.IdentityService.Register:input_type -> platform.v1.RegisterRequest
+	2,  // 41: platform.v1.IdentityService.VerifyEmail:input_type -> platform.v1.VerifyEmailRequest
+	4,  // 42: platform.v1.IdentityService.ResendVerification:input_type -> platform.v1.ResendVerificationRequest
+	6,  // 43: platform.v1.IdentityService.RequestPasswordReset:input_type -> platform.v1.RequestPasswordResetRequest
+	8,  // 44: platform.v1.IdentityService.ResetPassword:input_type -> platform.v1.ResetPasswordRequest
+	10, // 45: platform.v1.IdentityService.ChangePassword:input_type -> platform.v1.ChangePasswordRequest
+	12, // 46: platform.v1.IdentityService.Login:input_type -> platform.v1.LoginRequest
+	14, // 47: platform.v1.IdentityService.GetProfile:input_type -> platform.v1.GetProfileRequest
+	16, // 48: platform.v1.IdentityService.UpdateProfile:input_type -> platform.v1.UpdateProfileRequest
+	18, // 49: platform.v1.IdentityService.ListSessions:input_type -> platform.v1.ListSessionsRequest
+	20, // 50: platform.v1.IdentityService.RevokeSession:input_type -> platform.v1.RevokeSessionRequest
+	22, // 51: platform.v1.IdentityService.Logout:input_type -> platform.v1.LogoutRequest
+	24, // 52: platform.v1.IdentityService.LogoutAll:input_type -> platform.v1.LogoutAllRequest
+	76, // 53: platform.v1.IdentityService.ListAuditEvents:output_type -> platform.v1.ListAuditEventsResponse
+	74, // 54: platform.v1.IdentityService.DeleteAccount:output_type -> platform.v1.DeleteAccountResponse
+	29, // 55: platform.v1.IdentityService.CreateOrganization:output_type -> platform.v1.CreateOrganizationResponse
+	31, // 56: platform.v1.IdentityService.ListOrganizations:output_type -> platform.v1.ListOrganizationsResponse
+	33, // 57: platform.v1.IdentityService.GetOrganization:output_type -> platform.v1.GetOrganizationResponse
+	35, // 58: platform.v1.IdentityService.UpdateOrganization:output_type -> platform.v1.UpdateOrganizationResponse
+	39, // 59: platform.v1.IdentityService.ListMembers:output_type -> platform.v1.ListMembersResponse
+	41, // 60: platform.v1.IdentityService.ListInvitations:output_type -> platform.v1.ListInvitationsResponse
+	43, // 61: platform.v1.IdentityService.ListIncomingInvitations:output_type -> platform.v1.ListIncomingInvitationsResponse
+	45, // 62: platform.v1.IdentityService.CreateInvitation:output_type -> platform.v1.CreateInvitationResponse
+	47, // 63: platform.v1.IdentityService.ResendInvitation:output_type -> platform.v1.ResendInvitationResponse
+	49, // 64: platform.v1.IdentityService.RevokeInvitation:output_type -> platform.v1.RevokeInvitationResponse
+	51, // 65: platform.v1.IdentityService.AcceptInvitation:output_type -> platform.v1.AcceptInvitationResponse
+	53, // 66: platform.v1.IdentityService.ChangeMemberRole:output_type -> platform.v1.ChangeMemberRoleResponse
+	55, // 67: platform.v1.IdentityService.RemoveMember:output_type -> platform.v1.RemoveMemberResponse
+	57, // 68: platform.v1.IdentityService.LeaveOrganization:output_type -> platform.v1.LeaveOrganizationResponse
+	60, // 69: platform.v1.IdentityService.ProposeOwnershipTransfer:output_type -> platform.v1.ProposeOwnershipTransferResponse
+	62, // 70: platform.v1.IdentityService.GetOwnershipTransfer:output_type -> platform.v1.GetOwnershipTransferResponse
+	64, // 71: platform.v1.IdentityService.AcceptOwnershipTransfer:output_type -> platform.v1.AcceptOwnershipTransferResponse
+	66, // 72: platform.v1.IdentityService.DeclineOwnershipTransfer:output_type -> platform.v1.DeclineOwnershipTransferResponse
+	68, // 73: platform.v1.IdentityService.RevokeOwnershipTransfer:output_type -> platform.v1.RevokeOwnershipTransferResponse
+	70, // 74: platform.v1.IdentityService.RequestOrganizationDeletion:output_type -> platform.v1.RequestOrganizationDeletionResponse
+	72, // 75: platform.v1.IdentityService.RestoreOrganization:output_type -> platform.v1.RestoreOrganizationResponse
+	1,  // 76: platform.v1.IdentityService.Register:output_type -> platform.v1.RegisterResponse
+	3,  // 77: platform.v1.IdentityService.VerifyEmail:output_type -> platform.v1.VerifyEmailResponse
+	5,  // 78: platform.v1.IdentityService.ResendVerification:output_type -> platform.v1.ResendVerificationResponse
+	7,  // 79: platform.v1.IdentityService.RequestPasswordReset:output_type -> platform.v1.RequestPasswordResetResponse
+	9,  // 80: platform.v1.IdentityService.ResetPassword:output_type -> platform.v1.ResetPasswordResponse
+	11, // 81: platform.v1.IdentityService.ChangePassword:output_type -> platform.v1.ChangePasswordResponse
+	13, // 82: platform.v1.IdentityService.Login:output_type -> platform.v1.LoginResponse
+	15, // 83: platform.v1.IdentityService.GetProfile:output_type -> platform.v1.GetProfileResponse
+	17, // 84: platform.v1.IdentityService.UpdateProfile:output_type -> platform.v1.UpdateProfileResponse
+	19, // 85: platform.v1.IdentityService.ListSessions:output_type -> platform.v1.ListSessionsResponse
+	21, // 86: platform.v1.IdentityService.RevokeSession:output_type -> platform.v1.RevokeSessionResponse
+	23, // 87: platform.v1.IdentityService.Logout:output_type -> platform.v1.LogoutResponse
+	25, // 88: platform.v1.IdentityService.LogoutAll:output_type -> platform.v1.LogoutAllResponse
+	53, // [53:89] is the sub-list for method output_type
+	17, // [17:53] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_identity_proto_init() }
@@ -3772,7 +4102,7 @@ func file_platform_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_identity_proto_rawDesc), len(file_platform_v1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   73,
+			NumMessages:   78,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

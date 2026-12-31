@@ -8,6 +8,17 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1";
 
 service IdentityService {
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/organizations/{organization_id}/audit"
+    };
+  }
+  rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/identity/delete-account"
+      body: "*"
+    };
+  }
   rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse) {
     option (google.api.http) = {
       post: "/api/v1/organizations"
@@ -476,3 +487,30 @@ message RestoreOrganizationRequest {
 }
 
 message RestoreOrganizationResponse {}
+
+message DeleteAccountRequest {
+  string password = 1;
+}
+message DeleteAccountResponse {}
+
+message ListAuditEventsRequest {
+  string organization_id = 1;
+  // Defaults to 50, maximum 100.
+  int32 page_size = 2;
+  string page_token = 3;
+}
+message ListAuditEventsResponse {
+  repeated AuditEvent events = 1;
+  string next_page_token = 2;
+}
+message AuditEvent {
+  string id = 1;
+  string organization_id = 2;
+  // Empty for a deleted account or a system action.
+  string actor_id = 3;
+  string action = 4;
+  string object_type = 5;
+  string object_id = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+  bool success = 8;
+}
