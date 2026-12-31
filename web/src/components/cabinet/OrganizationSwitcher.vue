@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import UiMenu from '../ui/UiMenu.vue'
 type Organization = { id: string; name: string }
-defineProps<{ current: Organization; organizations: Organization[] }>()
+defineProps<{ current?: Organization; organizations: Organization[] }>()
 </script>
 
 <template>
   <UiMenu align-left>
     <template #trigger>
-      <span
-        ><small>Организация · {{ current.id.slice(0, 8) }}</small
+      <span v-if="current"
+        ><small>Организация · {{ current.id }}</small
         >{{ current.name }}</span
       >
+      <span v-else>Мои организации</span>
       <span aria-hidden="true">⌄</span>
     </template>
     <template #default="{ close }">
@@ -21,11 +22,12 @@ defineProps<{ current: Organization; organizations: Organization[] }>()
         @click="close"
       >
         <span
-          ><small>{{ org.id.slice(0, 8) }}</small
+          ><small>{{ org.id }}</small
           >{{ org.name }}</span
         >
-        <span v-if="org.id === current.id" aria-hidden="true">✓</span>
+        <span v-if="org.id === current?.id" aria-hidden="true">✓</span>
       </RouterLink>
+      <RouterLink to="/app/organizations" @click="close">Мои организации</RouterLink>
     </template>
   </UiMenu>
 </template>

@@ -214,7 +214,19 @@ func TestPostgresOwnershipCleanup(t *testing.T) {
 	f.check(err)
 	state(1, 0)
 	owner.session = f.login(owner.email)
+	checkList := func(want int) {
+		t.Helper()
+		f.q.Store(0)
+		var out pb.ListOrganizationsResponse
+		f.expect(f.request("GET", "/organizations", owner.session, "", ""), 200, &out)
+		t.Log("list organizations SQL", f.q.Load())
+		if len(out.Organizations) != want {
+			t.Fatalf("got %d available organizations, want %d", len(out.Organizations), want)
+		}
+	}
+	checkList(1)
 	f.now = f.now.Add(time.Microsecond)
+	checkList(0)
 	f.post(org+"/restore", owner, 404)
 	state(1, 0)
 	// Force failure at the last write, after ownership has been released.

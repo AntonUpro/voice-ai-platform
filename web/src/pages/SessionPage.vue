@@ -1,88 +1,177 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { identity, requestError, sessionChanges } from '../api/identity'
+import { identity, requestError, sessionChanges, invitationLink } from '../api/identity'
+import {
+  canManage,
+  loadCabinet,
+  settings,
+  type Cabinet,
+  type Run,
+} from '../components/cabinet/cabinet'
+import CabinetLayout from '../components/cabinet/CabinetLayout.vue'
+import PersonalPage from './PersonalPage.vue'
+import SettingsPage from './SettingsPage.vue'
+import MembersPage from './MembersPage.vue'
 import UiNotice from '../components/ui/UiNotice.vue'
 import UiButton from '../components/ui/UiButton.vue'
-import CabinetDemo from './CabinetDemo.vue'
 
 const route = useRoute()
 const router = useRouter()
-const profile = ref<{ name: string; email: string }>()
+const data = shallowRef<Cabinet>()
 const error = ref('')
+const notice = ref('')
 const busy = ref(false)
-const logoutError = ref('')
 let pending: AbortController | undefined
+const navigation = computed(() => {
+  const current = data.value?.current
+  const items = [
+    { label: 'Мои организации', to: '/app/organizations' },
+    { label: 'Профиль', to: '/app/profile' },
+  ]
+  if (current) {
+    if (canManage(current.role))
+      items.unshift({
+        label: 'Сотрудники',
+        to: '/app/organizations/' + current.id + '/members',
+      })
+    items.unshift({ label: 'Настройки', to: settings(current.id) })
+  }
+  return items.map((item) => ({ ...item, active: route.path === item.to }))
+})
 
 function clear() {
   pending?.abort()
-  profile.value = undefined
-  error.value = ''
-  logoutError.value = ''
+  data.value = undefined
+  busy.value = false
+  error.value = notice.value = ''
 }
 
-async function check() {
+function signIn() {
+  const cabinetPath = route.path
+  clear()
+  return router.replace({ path: '/login', state: { cabinetPath } })
+}
+
+function begin() {
   pending?.abort()
-  if (busy.value) return
-  error.value = ''
   pending = new AbortController()
-  const { signal } = pending
-  try {
-    const { data } = await identity.identityServiceGetProfile({
-      signal,
-      cache: 'no-store',
-    })
-    if (signal.aborted) return
-    if (!data?.name || !data.email) throw new Error()
-    profile.value = { name: data.name, email: data.email }
-  } catch (reason) {
-    if (signal.aborted) return
-    profile.value = undefined
-    if (reason instanceof Response && reason.status === 401) {
-      await router.replace('/login')
-    } else {
-      error.value = requestError(reason)
-    }
-  }
+  return pending.signal
 }
 
-async function logout() {
-  if (busy.value) return
-  pending?.abort()
-  busy.value = true
-  logoutError.value = ''
+async function load(retry = true, remember = false, signal = begin()): Promise<void> {
+  const id = String(route.params.organizationId ?? '')
+  const staff = route.name === 'members'
   try {
-    await identity.identityServiceLogout()
+    const next = await loadCabinet(route, signal)
+    if (signal.aborted) return
+    const key = 'last-organization:' + next.profile.email
+    if (route.path === '/app') {
+      const last = localStorage.getItem(key)
+      const target = last
+        ? next.active.find((o) => o.id === last)
+        : next.active.length === 1
+          ? next.active[0]
+          : undefined
+      return void router.replace(target ? settings(target.id) : '/app/organizations')
+    }
+    if (id && !next.current) return void router.replace('/app/organizations')
+    if (next.current) {
+      if (staff && !canManage(next.current.role)) return void router.replace(settings(id))
+      if (remember) localStorage.setItem(key, id)
+    }
+
+    data.value = next
   } catch (reason) {
-    if (!(reason instanceof Response && reason.status === 401)) {
-      logoutError.value = requestError(reason)
+    if (signal.aborted) return
+    if (reason instanceof Response && reason.status === 401) return void signIn()
+    data.value = undefined
+    if (reason instanceof Response && [403, 404].includes(reason.status) && retry) {
+      await load(false, remember, signal)
       return
     }
-  } finally {
-    busy.value = false
+    error.value =
+      reason instanceof Response && [403, 404].includes(reason.status)
+        ? 'Не удалось обновить права доступа. Повторите загрузку.'
+        : requestError(reason)
   }
-  clear()
-  sessionChanges.postMessage('logout')
-  await router.replace('/login')
+}
+
+const run: Run = async (action, message, destination) => {
+  if (busy.value) return
+  const signal = begin()
+  busy.value = true
+  error.value = notice.value = ''
+  try {
+    const result = await action()
+    if (signal.aborted) return
+    if (destination === '/login') {
+      clear()
+      sessionChanges.postMessage('logout')
+      await router.replace(destination)
+      return
+    }
+    const target = destination ?? (typeof result === 'string' ? result : undefined)
+    if (target && route.path !== target) {
+      await router.replace(target)
+      return
+    }
+    await load(true, false, signal)
+    if (signal.aborted) return
+    busy.value = false
+    if (data.value) notice.value = message
+  } catch (reason) {
+    if (signal.aborted) return
+    busy.value = false
+    const status = reason instanceof Response ? reason.status : 0
+    if (status === 401) {
+      await signIn()
+      return
+    }
+    if (status === 403 || status === 404) {
+      data.value = undefined
+      error.value = 'Действие больше недоступно. Проверьте актуальные права и данные.'
+      await load()
+    } else if (status === 400) {
+      const detail = (reason as { error?: { message?: string } }).error?.message
+      error.value =
+        detail === 'incorrect current password'
+          ? 'Неверный пароль. Попробуйте ещё раз.'
+          : detail === 'invalid organization settings'
+            ? 'Проверьте название и часовой пояс организации.'
+            : 'Проверьте введённые данные.'
+    } else if (status === 409) {
+      error.value = 'Пользователь уже приглашён или состоит в организации.'
+    } else error.value = requestError(reason)
+  }
+  window.scrollTo(0, 0)
 }
 
 function refresh() {
   clear()
-  void check()
+  void load(true, true)
 }
-
+function focus() {
+  if (!busy.value && data.value) void load()
+}
 function restore(event: PageTransitionEvent) {
   if (event.persisted) refresh()
 }
-
-watch(() => route.fullPath, check, { immediate: true })
-window.addEventListener('focus', check)
+watch(
+  () => route.fullPath,
+  () => {
+    if (route.name !== 'organizations') invitationLink.token = invitationLink.id = ''
+    refresh()
+  },
+  { immediate: true },
+)
+window.addEventListener('focus', focus)
 window.addEventListener('pagehide', clear)
 window.addEventListener('pageshow', restore)
 sessionChanges.addEventListener('message', refresh)
 onUnmounted(() => {
   clear()
-  window.removeEventListener('focus', check)
+  window.removeEventListener('focus', focus)
   window.removeEventListener('pagehide', clear)
   window.removeEventListener('pageshow', restore)
   sessionChanges.removeEventListener('message', refresh)
@@ -90,27 +179,142 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <CabinetDemo
-    v-if="profile"
-    :key="profile.email"
-    :profile="profile"
-    :busy="busy"
-    :logout-error="logoutError"
-    @logout="logout"
-  />
-  <main v-else>
-    <UiNotice v-if="error" error>
-      {{ error }}
-      <template #action><UiButton @click="check">Повторить</UiButton></template>
-    </UiNotice>
-    <p v-else role="status">Проверяем сессию…</p>
+  <CabinetLayout
+    v-if="data"
+    :key="data.profile.email"
+    :current="data.current"
+    :organizations="data.active"
+    :profile="data.profile"
+    :navigation="navigation"
+  >
+    <template #profile="{ close }">
+      <RouterLink to="/app/profile" @click="close">Профиль</RouterLink>
+      <button
+        type="button"
+        :disabled="busy"
+        @click="
+          () => {
+            close()
+            run(() => identity.identityServiceLogout(), '', '/login')
+          }
+        "
+      >
+        Выйти
+      </button>
+    </template>
+    <UiNotice v-if="error || notice" :error="!!error" dismissible @dismiss="error = notice = ''">{{
+      error || notice
+    }}</UiNotice>
+    <p v-if="busy" role="status">Сохраняем изменения…</p>
+    <div
+      class="workspace"
+      :key="
+        [
+          route.path,
+          data.current?.role,
+          data.current?.name,
+          data.current?.timezone,
+          data.profile.name,
+        ].join('|')
+      "
+      :inert="busy"
+    >
+      <MembersPage
+        v-if="data.current && route.name === 'members'"
+        :organization="data.current"
+        :members="data.members"
+        :invitations="data.invitations"
+        :run="run"
+      />
+      <SettingsPage
+        v-else-if="data.current"
+        :organization="data.current"
+        :members="data.members"
+        :transfer="data.transfer"
+        :run="run"
+      />
+      <PersonalPage v-else :data="data" :run="run" />
+    </div>
+  </CabinetLayout>
+  <main v-else class="loading">
+    <UiNotice v-if="error" error
+      >{{ error
+      }}<template #action><UiButton @click="refresh">Повторить</UiButton></template></UiNotice
+    >
+    <p v-else role="status">Загружаем кабинет…</p>
   </main>
 </template>
 
-<style scoped>
-main {
+<style>
+.loading {
   max-width: 540px;
   margin: 10vh auto;
   padding: 20px;
+}
+.workspace {
+  line-height: 1.55;
+}
+.workspace h1 {
+  font-size: clamp(30px, 4vw, 44px);
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+  margin: 16px 0 26px;
+}
+.workspace h2 {
+  font-size: 19px;
+  margin: 0 0 16px;
+}
+.workspace p,
+.workspace small {
+  color: #bec8d6;
+}
+.workspace small {
+  display: block;
+  font-size: 13px;
+}
+.workspace .panel {
+  padding: clamp(14px, 2.5vw, 28px);
+  margin: 18px 0;
+  border: 1px solid #ffffff17;
+  border-radius: 14px;
+  background: linear-gradient(140deg, #182335, #131e2d);
+}
+.workspace .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 0;
+}
+.workspace .row + .row {
+  border-top: 1px solid #ffffff17;
+}
+.workspace a {
+  color: #a4f5c2;
+  font-weight: 700;
+}
+.workspace form {
+  max-width: 560px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspace select {
+  display: block;
+  font: inherit;
+  font-size: 16px;
+  margin: 7px 0;
+  width: 100%;
+  min-width: 0;
+  padding: 11px;
+  color: inherit;
+  background: #101827;
+  border: 1px solid #ffffff36;
+  border-radius: 8px;
+}
+.workspace .danger {
+  border-color: #ef817c66;
+}
+.workspace .danger h2 {
+  color: #ffaca8;
 }
 </style>

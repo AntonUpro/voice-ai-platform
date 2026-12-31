@@ -24,6 +24,7 @@ psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/010_organizations.sql
 psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/011_invitations.sql
 psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/012_ownership.sql
 psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/013_audit.sql
+psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/014_restorable_organizations.sql
 MAIL_TEST_MAILPIT=0 MAIL_TEST_DATABASE_URL="$app" go test -race -count=1 -run '^TestPostgresMail$' ./services/platform/internal/mail
 
 IDENTITY_TEST_DATABASE_URL="$admin" go test -race -count=1 -run '^TestPostgres(Registration|Sessions|Passwords|Organizations|Invitations.*|Ownership.*|Audit.*|DeleteAccount.*)$' ./services/platform/internal/identity

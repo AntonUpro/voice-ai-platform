@@ -6,7 +6,7 @@ import UiMenu from '../ui/UiMenu.vue'
 type Organization = { id: string; name: string }
 defineProps<{
   organizations: Organization[]
-  current: Organization
+  current?: Organization
   profile: { name: string; email: string }
   navigation: { label: string; to: RouteLocationRaw; active: boolean }[]
 }>()

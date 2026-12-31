@@ -20,3 +20,6 @@ export function passwordRejected(response: Response) {
   const { error } = response as HttpResponse<unknown, RpcStatus>
   return error?.message?.startsWith('password must')
 }
+
+// Keep the fragment only in this tab's memory while the recipient signs in.
+export const invitationLink = { id: '', token: '' }

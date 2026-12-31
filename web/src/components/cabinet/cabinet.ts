@@ -1,0 +1,75 @@
+import type { RouteLocationNormalizedLoaded } from 'vue-router'
+import { identity } from '../../api/identity'
+import type {
+  V1Organization,
+  V1Invitation,
+  V1Member,
+  V1OwnershipTransfer,
+} from '../../api/generated/Api'
+
+export type Organization = Required<V1Organization>
+export type Invitation = Required<V1Invitation>
+export type Member = Required<V1Member>
+
+export type Run = (
+  action: () => Promise<Response | string | void>,
+  message: string,
+  destination?: string,
+) => Promise<void>
+export const roles: Record<string, string> = {
+  owner: 'Владелец',
+  admin: 'Администратор',
+  operator: 'Оператор',
+  viewer: 'Наблюдатель',
+}
+export function canManage(role: string) {
+  return role === 'owner' || role === 'admin'
+}
+export function settings(id: string) {
+  return '/app/organizations/' + id + '/settings'
+}
+
+export async function loadCabinet(route: RouteLocationNormalizedLoaded, signal: AbortSignal) {
+  const id = route.params.organizationId
+  const page = route.name
+  const params = { signal, cache: 'no-store' as const }
+  const { data: profile } = await identity.identityServiceGetProfile(params)
+  if (!profile?.name || !profile.email) throw new Error()
+  const { data } = await identity.identityServiceListOrganizations(params)
+  const organizations = (data.organizations ?? []) as Organization[]
+  const active = organizations.filter((o) => o.status === 'active')
+  const current = active.find((o) => o.id === id)
+  let invitations: Invitation[] = []
+  let members: Member[] = []
+  let transfer: Required<V1OwnershipTransfer> | undefined
+  if (page === 'organizations') {
+    invitations =
+      ((await identity.identityServiceListIncomingInvitations(params)).data
+        .invitations as Invitation[]) ?? []
+  } else if (current && canManage(current.role)) {
+    const id = current.id
+    const staff = page === 'members'
+    if (staff || current.role === 'owner') {
+      members =
+        ((await identity.identityServiceListMembers(id, params)).data.members as Member[]) ?? []
+    }
+    if (staff) {
+      invitations =
+        ((await identity.identityServiceListInvitations(id, params)).data
+          .invitations as Invitation[]) ?? []
+    } else {
+      transfer = (await identity.identityServiceGetOwnershipTransfer(id, params)).data.transfer as
+        Required<V1OwnershipTransfer> | undefined
+    }
+  }
+  return {
+    profile: { name: profile.name, email: profile.email },
+    organizations,
+    active,
+    current,
+    members,
+    invitations,
+    transfer,
+  }
+}
+export type Cabinet = Awaited<ReturnType<typeof loadCabinet>>

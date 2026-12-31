@@ -34,7 +34,7 @@ func (a *access) CreateOrganization(ctx context.Context, name, zone string) (app
 }
 
 func (a *access) ListOrganizations(ctx context.Context) ([]app.Organization, error) {
-	rows, err := a.tx.Query(ctx, "SELECT id::text,name,timezone,role,status FROM my_organizations() ORDER BY id")
+	rows, err := a.tx.Query(ctx, "SELECT id::text,name,timezone,role,status FROM my_organizations($1) ORDER BY id", a.now.Add(-app.DeletionPeriod))
 	if err != nil {
 		return nil, err
 	}

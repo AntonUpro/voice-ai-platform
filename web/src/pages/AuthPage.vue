@@ -64,7 +64,7 @@ async function submit() {
       case 'login':
         await identity.identityServiceLogin({ ...address, password: password.value }, params)
         sessionChanges.postMessage('login')
-        await router.replace('/app')
+        await router.replace(history.state?.cabinetPath ?? '/app')
         return
       case 'verify':
         await identity.identityServiceVerifyEmail({ token: token.value }, params)

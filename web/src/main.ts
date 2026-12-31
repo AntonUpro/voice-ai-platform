@@ -5,7 +5,9 @@ import PublicLayout from './components/PublicLayout.vue'
 import HomePage from './pages/HomePage.vue'
 import AuthPage from './pages/AuthPage.vue'
 import './style.css'
-import { organizations } from './pages/demo'
+import { invitationLink } from './api/identity'
+
+const cabinet = () => import('./pages/SessionPage.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -39,11 +41,36 @@ const router = createRouter({
         },
       ],
     },
-    { path: '/app', redirect: '/app/organizations/' + organizations[0].id },
+    {
+      path: '/invitations/accept',
+      redirect: ({ hash }) => {
+        const params = new URLSearchParams(hash.slice(1))
+        invitationLink.id = params.get('organization_id') ?? ''
+        invitationLink.token = params.get('token') ?? ''
+        return { path: '/app/organizations', hash: '' }
+      },
+    },
+    { path: '/app', component: cabinet },
+    { path: '/app/profile', name: 'profile', component: cabinet },
+    { path: '/app/organizations', name: 'organizations', component: cabinet },
     {
       path: '/app/organizations/:organizationId',
+      redirect: (to) => to.path + '/settings',
+    },
+    {
+      path: '/app/organizations/:organizationId/settings',
       name: 'cabinet',
-      component: () => import('./pages/SessionPage.vue'),
+      component: cabinet,
+    },
+    {
+      path: '/app/organizations/:organizationId/members',
+      name: 'members',
+      component: cabinet,
+    },
+    {
+      path: '/app/organizations/:organizationId/ownership-transfers/:transferId',
+      name: 'transfer',
+      component: cabinet,
     },
   ],
 })
