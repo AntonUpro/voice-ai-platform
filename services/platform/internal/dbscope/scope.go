@@ -26,13 +26,20 @@ func Check(ctx context.Context, db *pgxpool.Pool) error {
 
 // Organization requires an authorized organization ID, including for background jobs.
 func Organization(ctx context.Context, db *pgxpool.Pool, id string, work func(pgx.Tx) error) error {
-	if !organization.ValidID(id) {
-		return errors.New("invalid organization ID")
-	}
 	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT set_config('app.organization_id', $1, true)`, id); err != nil {
+		if err := SetOrganization(ctx, tx, id); err != nil {
 			return err
 		}
 		return work(tx)
 	})
+}
+
+// SetOrganization binds an existing transaction to one organization.
+// User operations must verify membership before returning any data.
+func SetOrganization(ctx context.Context, tx pgx.Tx, id string) error {
+	if !organization.ValidID(id) {
+		return errors.New("invalid organization ID")
+	}
+	_, err := tx.Exec(ctx, "SELECT set_config('app.organization_id', $1, true)", id)
+	return err
 }

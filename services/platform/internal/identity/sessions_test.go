@@ -37,10 +37,10 @@ func (*queryCount) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndDa
 
 type identityRequest func(method, path, token, body, agent string) *httptest.ResponseRecorder
 
-func identityHTTP(t *testing.T, ctx context.Context, clock func() time.Time) (*pgxpool.Pool, *queryCount, identityRequest) {
+func identityHTTP(t *testing.T, ctx context.Context, clock func() time.Time) (*pgxpool.Pool, *queryCount, identityRequest, *transport.Server) {
 	url := os.Getenv("IDENTITY_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("requires disposable PostgreSQL with migrations 001–009")
+		t.Skip("requires disposable PostgreSQL with migrations 001–010")
 	}
 
 	check := func(err error) {
@@ -72,9 +72,13 @@ func identityHTTP(t *testing.T, ctx context.Context, clock func() time.Time) (*p
 		}
 		return md
 	}))
-	check(pb.RegisterIdentityServiceHandlerServer(ctx, mux, &transport.Server{Sessions: s, Passwords: passwords}))
+	server := &transport.Server{Sessions: s, Passwords: passwords}
+	check(pb.RegisterIdentityServiceHandlerServer(ctx, mux, server))
 	request := func(method, path, token, body, agent string) *httptest.ResponseRecorder {
-		r := httptest.NewRequestWithContext(ctx, method, "/api/v1/identity/"+path, strings.NewReader(body))
+		if !strings.HasPrefix(path, "/") {
+			path = "/identity/" + path
+		}
+		r := httptest.NewRequestWithContext(ctx, method, "/api/v1"+path, strings.NewReader(body))
 		if token != "" {
 			r.AddCookie(&http.Cookie{Name: "__Host-session", Value: token})
 		}
@@ -85,14 +89,14 @@ func identityHTTP(t *testing.T, ctx context.Context, clock func() time.Time) (*p
 		mux.ServeHTTP(w, r)
 		return w
 	}
-	return admin, q, request
+	return admin, q, request, server
 }
 
 func TestPostgresSessions(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	admin, q, request := identityHTTP(t, ctx, func() time.Time { return now })
+	admin, q, request, _ := identityHTTP(t, ctx, func() time.Time { return now })
 	check := func(err error) {
 		t.Helper()
 		if err != nil {

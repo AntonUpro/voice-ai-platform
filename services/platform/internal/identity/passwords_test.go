@@ -20,7 +20,7 @@ import (
 func TestPostgresPasswords(t *testing.T) {
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	admin, q, request := identityHTTP(t, ctx, func() time.Time { return now })
+	admin, q, request, _ := identityHTTP(t, ctx, func() time.Time { return now })
 	check := func(err error) {
 		t.Helper()
 		if err != nil {

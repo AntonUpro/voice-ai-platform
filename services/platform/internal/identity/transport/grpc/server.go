@@ -46,6 +46,12 @@ func (s *Server) ResendVerification(ctx context.Context, r *pb.ResendVerificatio
 
 func rpcError(err error) error {
 	switch {
+	case errors.Is(err, application.ErrOrganizationNotFound):
+		return status.Error(codes.NotFound, application.ErrOrganizationNotFound.Error())
+	case errors.Is(err, application.ErrForbidden):
+		return status.Error(codes.PermissionDenied, application.ErrForbidden.Error())
+	case errors.Is(err, application.ErrSettings):
+		return status.Error(codes.InvalidArgument, application.ErrSettings.Error())
 	case errors.Is(err, application.ErrUnauthorized):
 		return status.Error(codes.Unauthenticated, "authentication required")
 	case errors.Is(err, application.ErrSessionNotFound):

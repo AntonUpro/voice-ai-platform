@@ -10,6 +10,11 @@
  * ---------------------------------------------------------------
  */
 
+export interface IdentityServiceUpdateOrganizationBody {
+  name?: string;
+  timezone?: string;
+}
+
 export interface ProtobufAny {
   "@type"?: string;
   [key: string]: any;
@@ -29,9 +34,26 @@ export interface V1ChangePasswordRequest {
 
 export type V1ChangePasswordResponse = object;
 
+export interface V1CreateOrganizationRequest {
+  name?: string;
+  timezone?: string;
+}
+
+export interface V1CreateOrganizationResponse {
+  organization?: V1Organization;
+}
+
+export interface V1GetOrganizationResponse {
+  organization?: V1Organization;
+}
+
 export interface V1GetProfileResponse {
   name?: string;
   email?: string;
+}
+
+export interface V1ListOrganizationsResponse {
+  organizations?: V1Organization[];
 }
 
 export interface V1ListSessionsResponse {
@@ -48,6 +70,14 @@ export type V1LoginResponse = object;
 export type V1LogoutAllResponse = object;
 
 export type V1LogoutResponse = object;
+
+export interface V1Organization {
+  id?: string;
+  name?: string;
+  timezone?: string;
+  role?: string;
+  status?: string;
+}
 
 export interface V1PingResponse {
   status?: string;
@@ -82,6 +112,10 @@ export interface V1ResetPasswordRequest {
 export type V1ResetPasswordResponse = object;
 
 export type V1RevokeSessionResponse = object;
+
+export interface V1UpdateOrganizationResponse {
+  organization?: V1Organization;
+}
 
 export interface V1UpdateProfileRequest {
   name?: string;
@@ -595,6 +629,80 @@ export class Api<
       this.request<V1VerifyEmailResponse, RpcStatus>({
         path: `/api/v1/identity/verify-email`,
         method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceListOrganizations
+     * @request GET:/api/v1/organizations
+     */
+    identityServiceListOrganizations: (params: RequestParams = {}) =>
+      this.request<V1ListOrganizationsResponse, RpcStatus>({
+        path: `/api/v1/organizations`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceCreateOrganization
+     * @request POST:/api/v1/organizations
+     */
+    identityServiceCreateOrganization: (
+      body: V1CreateOrganizationRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1CreateOrganizationResponse, RpcStatus>({
+        path: `/api/v1/organizations`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceGetOrganization
+     * @request GET:/api/v1/organizations/{organizationId}
+     */
+    identityServiceGetOrganization: (
+      organizationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1GetOrganizationResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags IdentityService
+     * @name IdentityServiceUpdateOrganization
+     * @request PATCH:/api/v1/organizations/{organizationId}
+     */
+    identityServiceUpdateOrganization: (
+      organizationId: string,
+      body: IdentityServiceUpdateOrganizationBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1UpdateOrganizationResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}`,
+        method: "PATCH",
         body: body,
         type: ContentType.Json,
         format: "json",

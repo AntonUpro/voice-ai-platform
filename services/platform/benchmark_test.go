@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -90,6 +91,47 @@ func BenchmarkPostgres(b *testing.B) {
 				return service.RequestPasswordReset(ctx, email)
 			}
 		})
+	})
+	b.Run("Organizations", func(b *testing.B) {
+		repo := postgres.Sessions{DB: db}
+		sessions := identity.Sessions{Repository: repo, Now: time.Now}
+		for _, op := range []string{"Create", "List", "Get", "Update"} {
+			b.Run(op, func(b *testing.B) {
+				measure(b, &queries, func() operation {
+					email, token := rand.Text()+"@example.invalid", rand.Text()
+					digest := sha256.Sum256([]byte(token))
+					if _, err := db.Exec(ctx, "SELECT issue_verification($1,'Test','fixture',$2,now()+interval '1 hour')", email, digest[:]); err != nil {
+						b.Fatal(err)
+					}
+					if _, err := db.Exec(ctx, "SELECT verify_email($1,now())", digest[:]); err != nil {
+						b.Fatal(err)
+					}
+					login := identity.Login{Email: email, Digest: digest, Limit: 10, Window: time.Minute}
+					if err := repo.Login(ctx, login, time.Now, func(hash string) bool { return hash == "fixture" }); err != nil {
+						b.Fatal(err)
+					}
+					o, err := sessions.CreateOrganization(ctx, token, "Shop", "")
+					if err != nil {
+						b.Fatal(err)
+					}
+					return func() error {
+						var err error
+						switch op {
+						case "Create":
+							_, err = sessions.CreateOrganization(ctx, token, "Shop", "")
+						case "List":
+							_, err = sessions.ListOrganizations(ctx, token)
+						case "Get":
+							_, err = sessions.GetOrganization(ctx, token, o.ID)
+						case "Update":
+							name := rand.Text()
+							_, err = sessions.UpdateOrganization(ctx, token, o.ID, &name, nil)
+						}
+						return err
+					}
+				})
+			})
+		}
 	})
 	b.Run("Self", func(b *testing.B) {
 		profiles := postgres.NewProfileRepository(db)
