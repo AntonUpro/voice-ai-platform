@@ -27,6 +27,7 @@ type Agent struct {
 	agents.Behavior
 	UpdatedAt time.Time
 	UpdatedBy string
+	Published *Version
 }
 
 type Repository interface {
@@ -39,6 +40,7 @@ type Drafts interface {
 	List(context.Context) ([]Agent, error)
 	Get(context.Context, string) (Agent, error)
 	CreateWithAudit(context.Context, Agent) (Agent, error)
+	PublishWithAudit(context.Context, Agent, string) (Agent, error)
 	Update(context.Context, Agent) (Agent, error)
 }
 
@@ -75,12 +77,19 @@ func (s Service) VoiceSample(ctx context.Context, token, org, tts, voice string)
 func (s Service) List(ctx context.Context, token, org string) ([]Agent, error) {
 	var out []Agent
 	err := s.Repository.WithOrganization(ctx, token, org, false, func(role domain.Role, d Drafts) error {
-		if !role.Allows(domain.ViewDrafts) {
-			return nil
+		if !role.Allows(domain.ViewAgentsAndScenarios) {
+			return identity.ErrForbidden
 		}
-		var err error
-		out, err = d.List(ctx)
-		return err
+		items, err := d.List(ctx)
+		if err != nil {
+			return err
+		}
+		for _, a := range items {
+			if visible, ok := a.visibleTo(role); ok {
+				out = append(out, visible)
+			}
+		}
+		return nil
 	})
 	return out, err
 }
@@ -88,12 +97,19 @@ func (s Service) List(ctx context.Context, token, org string) ([]Agent, error) {
 func (s Service) Get(ctx context.Context, token, org, id string) (Agent, error) {
 	var out Agent
 	err := s.Repository.WithOrganization(ctx, token, org, false, func(role domain.Role, d Drafts) error {
-		if !role.Allows(domain.ViewDrafts) || !organization.ValidID(id) {
+		if !role.Allows(domain.ViewAgentsAndScenarios) || !organization.ValidID(id) {
 			return ErrNotFound
 		}
-		var err error
-		out, err = d.Get(ctx, id)
-		return err
+		a, err := d.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		var ok bool
+		out, ok = a.visibleTo(role)
+		if !ok {
+			return ErrNotFound
+		}
+		return nil
 	})
 	return out, err
 }

@@ -62,10 +62,36 @@ func behavior(b *pb.AgentBehavior) domain.Behavior {
 		MaxDurationMinutes: b.MaxDurationMinutes, ClassificationContext: b.ClassificationContext}
 }
 
+func behaviorMessage(b domain.Behavior) *pb.AgentBehavior {
+	return &pb.AgentBehavior{AllowInterruption: b.AllowInterruption, ResponseTimeoutSeconds: b.ResponseTimeoutSeconds,
+		MaxDurationMinutes: b.MaxDurationMinutes, ClassificationContext: b.ClassificationContext}
+}
+
 func agent(a app.Agent) *pb.Agent {
-	return &pb.Agent{UpdatedAt: timestamppb.New(a.UpdatedAt), UpdatedBy: a.UpdatedBy, Id: a.ID, Title: a.Title, Name: a.Name, Description: a.Description, Revision: a.Revision, Status: "draft", Speech: speechMessage(a.Speech),
-		Behavior: &pb.AgentBehavior{AllowInterruption: a.AllowInterruption, ResponseTimeoutSeconds: a.ResponseTimeoutSeconds,
-			MaxDurationMinutes: a.MaxDurationMinutes, ClassificationContext: a.ClassificationContext}}
+	out := &pb.Agent{Id: a.ID, Title: a.Title, Description: a.Description, Name: a.Name, Speech: speechMessage(a.Speech), Behavior: behaviorMessage(a.Behavior), Status: "draft"}
+	if a.Revision > 0 {
+		out.Revision = a.Revision
+		out.UpdatedAt = timestamppb.New(a.UpdatedAt)
+		out.UpdatedBy = a.UpdatedBy
+	}
+	if v := a.Published; v != nil {
+		out.Status = "published"
+		out.Published = &pb.AgentVersion{Number: v.Number, Name: v.Name, Speech: speechMessage(v.Speech), Behavior: behaviorMessage(v.Behavior),
+			PublishedAt: timestamppb.New(v.PublishedAt), Author: v.Author, Comment: v.Comment}
+		if a.Revision > 0 {
+			changed := a.HasUnpublishedChanges()
+			out.HasUnpublishedChanges = &changed
+		}
+	}
+	return out
+}
+
+func (s *Server) PublishAgent(ctx context.Context, r *pb.PublishAgentRequest) (*pb.PublishAgentResponse, error) {
+	a, err := s.Service.Publish(ctx, token(ctx), r.OrganizationId, r.AgentId, r.ExpectedRevision, r.Comment)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.PublishAgentResponse{Agent: agent(a)}, nil
 }
 
 func (s *Server) ListAgents(ctx context.Context, r *pb.ListAgentsRequest) (*pb.ListAgentsResponse, error) {
@@ -85,7 +111,7 @@ func (s *Server) GetAgent(ctx context.Context, r *pb.GetAgentRequest) (*pb.GetAg
 	if err != nil {
 		return nil, rpcError(err)
 	}
-	return &pb.GetAgentResponse{Agent: agent(a)}, nil
+	return &pb.GetAgentResponse{Agent: agent(a), Compatible: s.Service.Compatible(r.OrganizationId, a)}, nil
 }
 
 func (s *Server) CreateAgent(ctx context.Context, r *pb.CreateAgentRequest) (*pb.CreateAgentResponse, error) {

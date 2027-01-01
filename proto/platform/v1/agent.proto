@@ -40,6 +40,12 @@ service AgentService {
       get: "/api/v1/organizations/{organization_id}/agents"
     };
   }
+  rpc PublishAgent(PublishAgentRequest) returns (PublishAgentResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/agents/{agent_id}/publish"
+      body: "*"
+    };
+  }
   rpc UpdateAgent(UpdateAgentRequest) returns (UpdateAgentResponse) {
     option (google.api.http) = {
       put: "/api/v1/organizations/{organization_id}/agents/{agent_id}"
@@ -60,6 +66,29 @@ message Agent {
   google.protobuf.Timestamp updated_at = 9;
   // Display name, empty if the member is not visible.
   string updated_by = 10;
+  AgentVersion published = 11;
+  optional bool has_unpublished_changes = 12;
+}
+
+message AgentVersion {
+  int32 number = 1;
+  string name = 2;
+  AgentSpeech speech = 3;
+  AgentBehavior behavior = 4;
+  string author = 5;
+  google.protobuf.Timestamp published_at = 6;
+  string comment = 7;
+}
+
+message PublishAgentRequest {
+  string organization_id = 1;
+  string agent_id = 2;
+  int32 expected_revision = 3;
+  string comment = 4;
+}
+
+message PublishAgentResponse {
+  Agent agent = 1;
 }
 
 message CreateAgentRequest {
@@ -82,6 +111,8 @@ message GetAgentRequest {
 
 message GetAgentResponse {
   Agent agent = 1;
+  // Compatibility of the saved settings with the current organization catalog.
+  bool compatible = 2;
 }
 
 message ListAgentsRequest {

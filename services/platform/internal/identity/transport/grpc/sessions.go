@@ -100,7 +100,7 @@ func (s *Server) ListAuditEvents(ctx context.Context, r *pb.ListAuditEventsReque
 	}
 	out := &pb.ListAuditEventsResponse{NextPageToken: page.Next}
 	for _, e := range page.Events {
-		out.Events = append(out.Events, &pb.AuditEvent{Id: e.ID, OrganizationId: e.OrganizationID, ActorId: e.ActorID, Action: e.Action, ObjectType: e.ObjectType, ObjectId: e.ObjectID, OccurredAt: timestamppb.New(e.OccurredAt), Success: e.Success})
+		out.Events = append(out.Events, &pb.AuditEvent{Id: e.ID, OrganizationId: e.OrganizationID, ActorId: e.ActorID, Action: e.Action, ObjectType: e.ObjectType, ObjectId: e.ObjectID, OccurredAt: timestamppb.New(e.OccurredAt), Success: e.Success, ObjectVersion: e.ObjectVersion})
 	}
 	return out, nil
 }

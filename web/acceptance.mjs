@@ -610,6 +610,7 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   const { agent } = await created.json()
   const saved = await (await anna.page.request.get(agents + '/' + agent.id)).json()
   assert.deepEqual(saved.agent, {
+    published: null,
     updatedBy: 'Boris',
     updatedAt: agent.updatedAt,
     ...draft,
@@ -722,6 +723,38 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   const audit = await admin.request.get(api(anna.id) + '/audit')
   assert.equal(audit.status(), 200)
   assert.ok(!(await audit.text()).includes(minimum.classificationContext))
+  const publish = (page, path, expectedRevision) =>
+    page.request.post(path + '/publish', {
+      headers,
+      data: { expectedRevision, comment: 'Выпуск' },
+    })
+  assert.equal((await publish(admin, wrong, 6)).status(), 404)
+  assert.equal((await publish(admin, url, 5)).status(), 409)
+  const oversized = await admin.request.post(url + '/publish', {
+    headers,
+    data: { expectedRevision: 6, comment: 'я'.repeat(4097) },
+  })
+  assert.equal(oversized.status(), 400)
+  const releases = await Promise.all([admin, anna.page].map((p) => publish(p, url, 6)))
+  assert.deepEqual(
+    releases.map((r) => r.status()),
+    [200, 200],
+  )
+  const firstRelease = await read()
+  assert.equal(firstRelease.status, 'published')
+  assert.equal(firstRelease.published.number, 1)
+  assert.equal(firstRelease.published.comment, 'Выпуск')
+  assert.ok(firstRelease.published.author && firstRelease.published.publishedAt)
+  assert.deepEqual(firstRelease.published.speech, speech)
+  assert.deepEqual(firstRelease.published.behavior, firstRelease.behavior)
+  const log = await (await admin.request.get(api(anna.id) + '/audit')).json()
+  assert.deepEqual(
+    log.events
+      .filter((e) => e.action === 'publish_agent' && e.objectId === agent.id)
+      .map((e) => e.objectVersion),
+    [1],
+  )
+  assert.ok(!JSON.stringify(log).includes(context))
   const adminList = await admin.context().newPage()
   const path = (org) => '/app/organizations/' + org + '/agents'
   await adminList.goto(path(anna.id))
@@ -882,6 +915,7 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   assert.equal(await adminList.getByText('Доставка').count(), 0)
   const item = otherAgents + '/' + id
   const denied = async () => {
+    assert.equal((await publish(viewer, item, 1)).status(), 403)
     assert.equal((await viewer.request.post(otherAgents, { headers, data: draft })).status(), 403)
     assert.equal(
       (
@@ -931,9 +965,67 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   } finally {
     await fresh.close()
   }
+  const next = { ...draft, expectedRevision: 6, name: 'Ирина' }
+  assert.equal((await admin.request.put(url, { headers, data: next })).status(), 200)
+  const [release, save] = await Promise.all([
+    publish(anna.page, url, 7),
+    admin.request.put(url, { headers, data: { ...next, expectedRevision: 7, name: 'Елена' } }),
+  ])
+  assert.equal(save.status(), 200)
+  assert.ok([200, 409].includes(release.status()))
+  const raced = await read()
+  assert.equal(raced.name, 'Елена')
+  assert.equal(raced.published.name, release.ok() ? 'Ирина' : draft.name)
+  assert.ok(raced.hasUnpublishedChanges)
+  // Restore the name used in the scenario preview fixture.
+  assert.equal((await change(raced.revision)).status(), 200)
+  const review = button(tab, 'Проверить перед публикацией')
+  await review.click({ timeout: 4000 })
+  await see(tab, 'Модели и голос совместимы.')
+  await field(tab, 'publicationComment').fill('Первая версия')
+  await button(tab, 'Подтвердить публикацию').click()
+  await see(tab, 'Первая версия')
+  const current = async () => (await (await tab.request.get(item)).json()).agent
+  const published = await current()
+  assert.equal(published.published.speech.voice, 'aidar')
+  assert.equal(published.published.name, draft.name)
+  assert.equal(published.published.behavior.classificationContext, minimum.classificationContext)
+  const update = async (data) => {
+    const expectedRevision = (await current()).revision
+    const response = await tab.request.put(item, {
+      headers,
+      data: { ...draft, description: 'Доставка', expectedRevision, ...data },
+    })
+    assert.equal(response.status(), 200)
+    return (await response.json()).agent
+  }
+  assert.equal((await update({ title: 'Новый заголовок' })).hasUnpublishedChanges, false)
+  const edited = await update({ speech: initial })
+  assert.ok(edited.hasUnpublishedChanges)
+  assert.deepEqual(edited.published, published.published)
+  const visible = (await (await viewer.request.get(item)).json()).agent
+  assert.equal(visible.speech.voice, 'aidar')
+  assert.ok(!visible.revision && !visible.updatedAt && !visible.hasUnpublishedChanges)
+  assert.equal((await list(viewer, otherAgents))[0].speech.voice, 'aidar')
+  await tab.reload()
+  await review.click()
+  await see(tab, 'aidar')
+  await see(tab, 'eugene')
+  await update({ name: 'Евгений' })
+  await button(tab, 'Подтвердить публикацию').click()
+  await see(tab, 'Черновик изменился. Загрузите новую редакцию и проверьте её снова.')
+  await button(tab, 'Загрузить новую редакцию').click()
+  await review.click()
+  await button(tab, 'Подтвердить публикацию').click()
+  await see(tab, 'Опубликована версия 2')
+  assert.equal((await current()).published.name, 'Евгений')
+  // Return to the operator's preview settings without changing v2.
+  assert.equal((await update({ speech: reset })).published.speech.voice, 'eugene')
   return async () => {
     await denied()
     await catalog(reader, boris.id)
+    const operator = (await (await reader.request.get(item)).json()).agent
+    assert.equal(operator.published.author, 'Boris')
     await reader.goto(tab.url())
     await see(reader, 'Доставка')
     assert.ok(await field(reader, 'allowInterruption').isDisabled())
@@ -963,6 +1055,15 @@ async function checkDrafts(owner, admin) {
     const created = await admin.request.post(path, { headers: { Origin: origin }, data })
     const { id } = (await created.json())[kind]
     const url = path + '/' + id
+    if (!scenario) {
+      const review = await (await admin.request.get(url)).json()
+      assert.equal(review.compatible, false)
+      const blocked = await admin.request.post(url + '/publish', {
+        headers: { Origin: origin },
+        data: { expectedRevision: review.agent.revision },
+      })
+      assert.equal(blocked.status(), 400)
+    }
     const read = async () => (await (await admin.request.get(url)).json())[kind]
     const first = await owner.page.context().newPage()
     const second = await admin.context().newPage()

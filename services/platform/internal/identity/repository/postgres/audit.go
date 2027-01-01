@@ -10,7 +10,7 @@ import (
 
 func (a *access) AuditEvents(ctx context.Context, id string, limit int, token string) ([]app.AuditEvent, error) {
 	rows, err := a.tx.Query(ctx, `SELECT e.id::text,e.organization_id::text,coalesce(e.actor_id::text,''),e.action,
- e.object_type,e.object_id::text,e.occurred_at,e.success
+ e.object_type,e.object_id::text,e.occurred_at,e.success,e.object_version
  FROM organization_events e
  LEFT JOIN organization_events cursor ON cursor.organization_id=$1 AND cursor.id=nullif($3,'')::uuid
  WHERE e.organization_id=$1 AND ($3='' OR e.occurred_at<cursor.occurred_at

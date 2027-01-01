@@ -8,6 +8,7 @@ defineEmits<{ change: [token?: string] }>()
 const actions: Record<string, string> = {
   create_scenario: 'Создание сценария',
   create_agent: 'Создание агента',
+  publish_agent: 'Публикация агента',
   create_organization: 'Создание организации',
   update_organization: 'Изменение настроек организации',
   grant_owner: 'Назначение владельца',
@@ -56,7 +57,8 @@ const objects: Record<string, string> = {
       <div>
         <small>{{ event.actorId ? 'Автор · ' + event.actorId : 'Автор не указан' }}</small>
         <small
-          >{{ objects[event.objectType ?? ''] ?? event.objectType }} · {{ event.objectId }}</small
+          >{{ objects[event.objectType ?? ''] ?? event.objectType }} · {{ event.objectId
+          }}<template v-if="event.objectVersion"> · v{{ event.objectVersion }}</template></small
         >
       </div>
     </article>

@@ -110,7 +110,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "PublishAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					email, token := rand.Text()+"@example.invalid", rand.Text()
@@ -146,6 +146,24 @@ func BenchmarkPostgres(b *testing.B) {
 						return scenarioOperation(b, svc, token, o.ID, op)
 					}
 					agentService := agents.Service{Synthesizer: benchmarkSynthesizer{}, Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
+					if op == "PublishAgent" {
+						// Include a warmup and allow any worker to take all iterations.
+						// Prepare drafts outside the timed section so every call writes a version.
+						ids := make([]string, b.N+1)
+						for i := range ids {
+							a, err := agentService.Save(ctx, token, o.ID, agents.Agent{Title: "Shop", Name: "Анна",
+								Speech: &agentdomain.Speech{Language: "ru", Voice: "aidar", TTS: "silero-v5-6-ru", ASR: "whisper-small", LLM: "rusmind-4.7"}})
+							if err != nil {
+								b.Fatal(err)
+							}
+							ids[i] = a.ID
+						}
+						return func() error {
+							_, err := agentService.Publish(ctx, token, o.ID, ids[0], 1, "")
+							ids = ids[1:]
+							return err
+						}
+					}
 					var agent agents.Agent
 					fixtureCount := map[string]int{"ListAgents": 20, "GetAgent": 1, "UpdateAgent": 1}
 					for range fixtureCount[op] {

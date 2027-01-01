@@ -24,6 +24,12 @@ export interface AgentServicePreviewVoiceBody {
   text?: string;
 }
 
+export interface AgentServicePublishAgentBody {
+  /** @format int32 */
+  expectedRevision?: number;
+  comment?: string;
+}
+
 export interface AgentServiceUpdateAgentBody {
   title?: string;
   name?: string;
@@ -143,6 +149,8 @@ export interface V1Agent {
   updatedAt?: string;
   /** Display name, empty if the member is not visible. */
   updatedBy?: string;
+  published?: V1AgentVersion;
+  hasUnpublishedChanges?: boolean;
 }
 
 /** Omitted fields keep their values on update and use platform defaults on creation. */
@@ -186,6 +194,19 @@ export interface V1AgentSpeech {
   pitchSemitones?: number;
 }
 
+export interface V1AgentVersion {
+  /** @format int32 */
+  number?: number;
+  name?: string;
+  speech?: V1AgentSpeech;
+  /** Omitted fields keep their values on update and use platform defaults on creation. */
+  behavior?: V1AgentBehavior;
+  author?: string;
+  /** @format date-time */
+  publishedAt?: string;
+  comment?: string;
+}
+
 export interface V1AuditEvent {
   id?: string;
   organizationId?: string;
@@ -197,6 +218,8 @@ export interface V1AuditEvent {
   /** @format date-time */
   occurredAt?: string;
   success?: boolean;
+  /** @format int32 */
+  objectVersion?: number;
 }
 
 export type V1ChangeMemberRoleResponse = object;
@@ -243,6 +266,8 @@ export interface V1DuplicateScenarioResponse {
 
 export interface V1GetAgentResponse {
   agent?: V1Agent;
+  /** Compatibility of the saved settings with the current organization catalog. */
+  compatible?: boolean;
 }
 
 export interface V1GetModelCatalogResponse {
@@ -383,6 +408,10 @@ export interface V1PreviewVoiceResponse {
 
 export interface V1ProposeOwnershipTransferResponse {
   transfer?: V1OwnershipTransfer;
+}
+
+export interface V1PublishAgentResponse {
+  agent?: V1Agent;
 }
 
 export interface V1RegisterRequest {
@@ -1239,6 +1268,28 @@ export class Api<
       this.request<V1UpdateAgentResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/agents/${agentId}`,
         method: "PUT",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
+     * @name AgentServicePublishAgent
+     * @request POST:/api/v1/organizations/{organizationId}/agents/{agentId}/publish
+     */
+    agentServicePublishAgent: (
+      organizationId: string,
+      agentId: string,
+      body: AgentServicePublishAgentBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1PublishAgentResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/agents/${agentId}/publish`,
+        method: "POST",
         body: body,
         type: ContentType.Json,
         format: "json",

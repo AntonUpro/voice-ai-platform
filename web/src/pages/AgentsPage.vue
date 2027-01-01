@@ -4,6 +4,7 @@ import { copyTitle, useDraft } from '../components/cabinet/useDraft'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { identity } from '../api/identity'
+import AgentPublication from '../components/cabinet/AgentPublication.vue'
 import AgentBehavior from '../components/cabinet/AgentBehavior.vue'
 import AgentSpeech from '../components/cabinet/AgentSpeech.vue'
 import type { V1Agent, V1AgentBehavior, V1AgentModel, V1AgentSpeech } from '../api/generated/Api'
@@ -71,13 +72,17 @@ function compare(agent?: V1Agent) {
   }
 }
 async function create(newTitle: string) {
-  const { data } = await identity.agentServiceCreateAgent(id, { ...body(), title: newTitle })
+  const { data } = await identity.agentServiceCreateAgent(id, {
+    ...body(),
+    title: newTitle,
+  })
   if (!data.agent?.id) throw new Error()
   return base + '/' + data.agent.id
 }
 const page = String(route.params.agentId)
 const {
   last,
+  dirty,
   saving,
   status: saveStatus,
   error,
@@ -140,7 +145,12 @@ function submit() {
     </p>
     <div class="cards">
       <RouterLink v-for="item in filtered" :key="item.id" class="panel" :to="base + '/' + item.id">
-        <small>{{ states[item.status ?? ''] }} · Редакция {{ item.revision }}</small>
+        <small
+          >{{ states[item.status ?? '']
+          }}<template v-if="item.published"> · Версия {{ item.published.number }}</template
+          ><template v-if="item.revision"> · Редакция {{ item.revision }}</template></small
+        >
+        <p v-if="item.hasUnpublishedChanges">Есть неопубликованные изменения</p>
         <h2>{{ item.title }}</h2>
         <p>{{ item.name || 'Имя не задано' }}</p>
         <p v-if="item.speech">
@@ -160,7 +170,7 @@ function submit() {
     <RouterLink :to="base">← Все агенты</RouterLink>
     <template v-if="agent || (editable && route.params.agentId === 'new')">
       <h1>{{ last?.title ?? agent?.title ?? 'Новый агент' }}</h1>
-      <small v-if="agent"
+      <small v-if="agent?.revision"
         >Черновик · Редакция {{ editable ? last?.revision : agent.revision }}</small
       >
       <UiForm
@@ -208,9 +218,24 @@ function submit() {
         <p>{{ agent?.name || 'Не задано' }}</p>
         <small>Описание</small>
         <p>{{ agent?.description || 'Нет описания' }}</p>
-        <AgentSpeech :model-value="agent?.speech ?? {}" :org="id" :models="models" readonly />
+        <AgentSpeech
+          :model-value="agent?.speech ?? {}"
+          :org="id"
+          :models="models"
+          :samples-only="role === 'viewer'"
+          readonly
+        />
         <AgentBehavior :model-value="agent?.behavior ?? {}" readonly />
       </section>
+      <AgentPublication
+        v-if="agent"
+        :org="id"
+        :agent="last ?? agent"
+        :editable="editable"
+        :disabled="dirty || saving || conflict !== undefined"
+        @reload="reload"
+        @published="last = $event"
+      />
     </template>
     <p v-else role="status">Агент недоступен.</p>
   </template>

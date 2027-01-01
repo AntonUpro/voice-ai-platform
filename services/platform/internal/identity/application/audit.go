@@ -18,6 +18,7 @@ type AuditEvent struct {
 	ID, OrganizationID, ActorID, Action, ObjectType, ObjectID string
 	OccurredAt                                                time.Time
 	Success                                                   bool
+	ObjectVersion                                             *int32
 }
 
 type AuditPage struct {

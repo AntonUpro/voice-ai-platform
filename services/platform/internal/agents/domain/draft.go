@@ -34,3 +34,7 @@ func PreviewCharacters(text string) int {
 	}
 	return utf8.RuneCountInString(text)
 }
+
+func ValidPublicationComment(comment string) bool {
+	return validText(comment, 4096)
+}

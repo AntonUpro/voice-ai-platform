@@ -35,9 +35,11 @@ type Agent struct {
 	Behavior    *AgentBehavior         `protobuf:"bytes,8,opt,name=behavior,proto3" json:"behavior,omitempty"`
 	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// Display name, empty if the member is not visible.
-	UpdatedBy     string `protobuf:"bytes,10,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	UpdatedBy             string        `protobuf:"bytes,10,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
+	Published             *AgentVersion `protobuf:"bytes,11,opt,name=published,proto3" json:"published,omitempty"`
+	HasUnpublishedChanges *bool         `protobuf:"varint,12,opt,name=has_unpublished_changes,json=hasUnpublishedChanges,proto3,oneof" json:"has_unpublished_changes,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Agent) Reset() {
@@ -140,6 +142,224 @@ func (x *Agent) GetUpdatedBy() string {
 	return ""
 }
 
+func (x *Agent) GetPublished() *AgentVersion {
+	if x != nil {
+		return x.Published
+	}
+	return nil
+}
+
+func (x *Agent) GetHasUnpublishedChanges() bool {
+	if x != nil && x.HasUnpublishedChanges != nil {
+		return *x.HasUnpublishedChanges
+	}
+	return false
+}
+
+type AgentVersion struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Number        int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Speech        *AgentSpeech           `protobuf:"bytes,3,opt,name=speech,proto3" json:"speech,omitempty"`
+	Behavior      *AgentBehavior         `protobuf:"bytes,4,opt,name=behavior,proto3" json:"behavior,omitempty"`
+	Author        string                 `protobuf:"bytes,5,opt,name=author,proto3" json:"author,omitempty"`
+	PublishedAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	Comment       string                 `protobuf:"bytes,7,opt,name=comment,proto3" json:"comment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentVersion) Reset() {
+	*x = AgentVersion{}
+	mi := &file_platform_v1_agent_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentVersion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentVersion) ProtoMessage() {}
+
+func (x *AgentVersion) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentVersion.ProtoReflect.Descriptor instead.
+func (*AgentVersion) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *AgentVersion) GetNumber() int32 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *AgentVersion) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AgentVersion) GetSpeech() *AgentSpeech {
+	if x != nil {
+		return x.Speech
+	}
+	return nil
+}
+
+func (x *AgentVersion) GetBehavior() *AgentBehavior {
+	if x != nil {
+		return x.Behavior
+	}
+	return nil
+}
+
+func (x *AgentVersion) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+func (x *AgentVersion) GetPublishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PublishedAt
+	}
+	return nil
+}
+
+func (x *AgentVersion) GetComment() string {
+	if x != nil {
+		return x.Comment
+	}
+	return ""
+}
+
+type PublishAgentRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId   string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	AgentId          string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	ExpectedRevision int32                  `protobuf:"varint,3,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	Comment          string                 `protobuf:"bytes,4,opt,name=comment,proto3" json:"comment,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *PublishAgentRequest) Reset() {
+	*x = PublishAgentRequest{}
+	mi := &file_platform_v1_agent_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishAgentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishAgentRequest) ProtoMessage() {}
+
+func (x *PublishAgentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishAgentRequest.ProtoReflect.Descriptor instead.
+func (*PublishAgentRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PublishAgentRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *PublishAgentRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *PublishAgentRequest) GetExpectedRevision() int32 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *PublishAgentRequest) GetComment() string {
+	if x != nil {
+		return x.Comment
+	}
+	return ""
+}
+
+type PublishAgentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Agent         *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishAgentResponse) Reset() {
+	*x = PublishAgentResponse{}
+	mi := &file_platform_v1_agent_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishAgentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishAgentResponse) ProtoMessage() {}
+
+func (x *PublishAgentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishAgentResponse.ProtoReflect.Descriptor instead.
+func (*PublishAgentResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *PublishAgentResponse) GetAgent() *Agent {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
 type CreateAgentRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
@@ -154,7 +374,7 @@ type CreateAgentRequest struct {
 
 func (x *CreateAgentRequest) Reset() {
 	*x = CreateAgentRequest{}
-	mi := &file_platform_v1_agent_proto_msgTypes[1]
+	mi := &file_platform_v1_agent_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -166,7 +386,7 @@ func (x *CreateAgentRequest) String() string {
 func (*CreateAgentRequest) ProtoMessage() {}
 
 func (x *CreateAgentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[1]
+	mi := &file_platform_v1_agent_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -179,7 +399,7 @@ func (x *CreateAgentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAgentRequest.ProtoReflect.Descriptor instead.
 func (*CreateAgentRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{1}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CreateAgentRequest) GetOrganizationId() string {
@@ -233,7 +453,7 @@ type CreateAgentResponse struct {
 
 func (x *CreateAgentResponse) Reset() {
 	*x = CreateAgentResponse{}
-	mi := &file_platform_v1_agent_proto_msgTypes[2]
+	mi := &file_platform_v1_agent_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -245,7 +465,7 @@ func (x *CreateAgentResponse) String() string {
 func (*CreateAgentResponse) ProtoMessage() {}
 
 func (x *CreateAgentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[2]
+	mi := &file_platform_v1_agent_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -258,7 +478,7 @@ func (x *CreateAgentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAgentResponse.ProtoReflect.Descriptor instead.
 func (*CreateAgentResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{2}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateAgentResponse) GetAgent() *Agent {
@@ -278,7 +498,7 @@ type GetAgentRequest struct {
 
 func (x *GetAgentRequest) Reset() {
 	*x = GetAgentRequest{}
-	mi := &file_platform_v1_agent_proto_msgTypes[3]
+	mi := &file_platform_v1_agent_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -290,7 +510,7 @@ func (x *GetAgentRequest) String() string {
 func (*GetAgentRequest) ProtoMessage() {}
 
 func (x *GetAgentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[3]
+	mi := &file_platform_v1_agent_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -303,7 +523,7 @@ func (x *GetAgentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAgentRequest.ProtoReflect.Descriptor instead.
 func (*GetAgentRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{3}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetAgentRequest) GetOrganizationId() string {
@@ -321,15 +541,17 @@ func (x *GetAgentRequest) GetAgentId() string {
 }
 
 type GetAgentResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Agent         *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Agent *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	// Compatibility of the saved settings with the current organization catalog.
+	Compatible    bool `protobuf:"varint,2,opt,name=compatible,proto3" json:"compatible,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetAgentResponse) Reset() {
 	*x = GetAgentResponse{}
-	mi := &file_platform_v1_agent_proto_msgTypes[4]
+	mi := &file_platform_v1_agent_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -341,7 +563,7 @@ func (x *GetAgentResponse) String() string {
 func (*GetAgentResponse) ProtoMessage() {}
 
 func (x *GetAgentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[4]
+	mi := &file_platform_v1_agent_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -354,7 +576,7 @@ func (x *GetAgentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAgentResponse.ProtoReflect.Descriptor instead.
 func (*GetAgentResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{4}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetAgentResponse) GetAgent() *Agent {
@@ -362,6 +584,13 @@ func (x *GetAgentResponse) GetAgent() *Agent {
 		return x.Agent
 	}
 	return nil
+}
+
+func (x *GetAgentResponse) GetCompatible() bool {
+	if x != nil {
+		return x.Compatible
+	}
+	return false
 }
 
 type ListAgentsRequest struct {
@@ -373,7 +602,7 @@ type ListAgentsRequest struct {
 
 func (x *ListAgentsRequest) Reset() {
 	*x = ListAgentsRequest{}
-	mi := &file_platform_v1_agent_proto_msgTypes[5]
+	mi := &file_platform_v1_agent_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -385,7 +614,7 @@ func (x *ListAgentsRequest) String() string {
 func (*ListAgentsRequest) ProtoMessage() {}
 
 func (x *ListAgentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[5]
+	mi := &file_platform_v1_agent_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -398,7 +627,7 @@ func (x *ListAgentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAgentsRequest.ProtoReflect.Descriptor instead.
 func (*ListAgentsRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{5}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListAgentsRequest) GetOrganizationId() string {
@@ -417,7 +646,7 @@ type ListAgentsResponse struct {
 
 func (x *ListAgentsResponse) Reset() {
 	*x = ListAgentsResponse{}
-	mi := &file_platform_v1_agent_proto_msgTypes[6]
+	mi := &file_platform_v1_agent_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -429,7 +658,7 @@ func (x *ListAgentsResponse) String() string {
 func (*ListAgentsResponse) ProtoMessage() {}
 
 func (x *ListAgentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[6]
+	mi := &file_platform_v1_agent_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -442,7 +671,7 @@ func (x *ListAgentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAgentsResponse.ProtoReflect.Descriptor instead.
 func (*ListAgentsResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{6}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListAgentsResponse) GetAgents() []*Agent {
@@ -468,7 +697,7 @@ type UpdateAgentRequest struct {
 
 func (x *UpdateAgentRequest) Reset() {
 	*x = UpdateAgentRequest{}
-	mi := &file_platform_v1_agent_proto_msgTypes[7]
+	mi := &file_platform_v1_agent_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -480,7 +709,7 @@ func (x *UpdateAgentRequest) String() string {
 func (*UpdateAgentRequest) ProtoMessage() {}
 
 func (x *UpdateAgentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[7]
+	mi := &file_platform_v1_agent_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -493,7 +722,7 @@ func (x *UpdateAgentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAgentRequest.ProtoReflect.Descriptor instead.
 func (*UpdateAgentRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{7}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateAgentRequest) GetOrganizationId() string {
@@ -561,7 +790,7 @@ type UpdateAgentResponse struct {
 
 func (x *UpdateAgentResponse) Reset() {
 	*x = UpdateAgentResponse{}
-	mi := &file_platform_v1_agent_proto_msgTypes[8]
+	mi := &file_platform_v1_agent_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -573,7 +802,7 @@ func (x *UpdateAgentResponse) String() string {
 func (*UpdateAgentResponse) ProtoMessage() {}
 
 func (x *UpdateAgentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[8]
+	mi := &file_platform_v1_agent_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -586,7 +815,7 @@ func (x *UpdateAgentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAgentResponse.ProtoReflect.Descriptor instead.
 func (*UpdateAgentResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{8}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateAgentResponse) GetAgent() *Agent {
@@ -609,7 +838,7 @@ type AgentBehavior struct {
 
 func (x *AgentBehavior) Reset() {
 	*x = AgentBehavior{}
-	mi := &file_platform_v1_agent_proto_msgTypes[9]
+	mi := &file_platform_v1_agent_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -621,7 +850,7 @@ func (x *AgentBehavior) String() string {
 func (*AgentBehavior) ProtoMessage() {}
 
 func (x *AgentBehavior) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[9]
+	mi := &file_platform_v1_agent_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -634,7 +863,7 @@ func (x *AgentBehavior) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentBehavior.ProtoReflect.Descriptor instead.
 func (*AgentBehavior) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{9}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *AgentBehavior) GetAllowInterruption() bool {
@@ -680,7 +909,7 @@ type AgentSpeech struct {
 
 func (x *AgentSpeech) Reset() {
 	*x = AgentSpeech{}
-	mi := &file_platform_v1_agent_proto_msgTypes[10]
+	mi := &file_platform_v1_agent_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -692,7 +921,7 @@ func (x *AgentSpeech) String() string {
 func (*AgentSpeech) ProtoMessage() {}
 
 func (x *AgentSpeech) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[10]
+	mi := &file_platform_v1_agent_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -705,7 +934,7 @@ func (x *AgentSpeech) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentSpeech.ProtoReflect.Descriptor instead.
 func (*AgentSpeech) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{10}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *AgentSpeech) GetLanguage() string {
@@ -766,7 +995,7 @@ type GetModelCatalogRequest struct {
 
 func (x *GetModelCatalogRequest) Reset() {
 	*x = GetModelCatalogRequest{}
-	mi := &file_platform_v1_agent_proto_msgTypes[11]
+	mi := &file_platform_v1_agent_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -778,7 +1007,7 @@ func (x *GetModelCatalogRequest) String() string {
 func (*GetModelCatalogRequest) ProtoMessage() {}
 
 func (x *GetModelCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[11]
+	mi := &file_platform_v1_agent_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -791,7 +1020,7 @@ func (x *GetModelCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetModelCatalogRequest.ProtoReflect.Descriptor instead.
 func (*GetModelCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{11}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetModelCatalogRequest) GetOrganizationId() string {
@@ -810,7 +1039,7 @@ type GetModelCatalogResponse struct {
 
 func (x *GetModelCatalogResponse) Reset() {
 	*x = GetModelCatalogResponse{}
-	mi := &file_platform_v1_agent_proto_msgTypes[12]
+	mi := &file_platform_v1_agent_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -822,7 +1051,7 @@ func (x *GetModelCatalogResponse) String() string {
 func (*GetModelCatalogResponse) ProtoMessage() {}
 
 func (x *GetModelCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[12]
+	mi := &file_platform_v1_agent_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -835,7 +1064,7 @@ func (x *GetModelCatalogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetModelCatalogResponse.ProtoReflect.Descriptor instead.
 func (*GetModelCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{12}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetModelCatalogResponse) GetModels() []*AgentModel {
@@ -862,7 +1091,7 @@ type AgentModel struct {
 
 func (x *AgentModel) Reset() {
 	*x = AgentModel{}
-	mi := &file_platform_v1_agent_proto_msgTypes[13]
+	mi := &file_platform_v1_agent_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -874,7 +1103,7 @@ func (x *AgentModel) String() string {
 func (*AgentModel) ProtoMessage() {}
 
 func (x *AgentModel) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[13]
+	mi := &file_platform_v1_agent_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -887,7 +1116,7 @@ func (x *AgentModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentModel.ProtoReflect.Descriptor instead.
 func (*AgentModel) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{13}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AgentModel) GetId() string {
@@ -963,7 +1192,7 @@ type ParameterRange struct {
 
 func (x *ParameterRange) Reset() {
 	*x = ParameterRange{}
-	mi := &file_platform_v1_agent_proto_msgTypes[14]
+	mi := &file_platform_v1_agent_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -975,7 +1204,7 @@ func (x *ParameterRange) String() string {
 func (*ParameterRange) ProtoMessage() {}
 
 func (x *ParameterRange) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[14]
+	mi := &file_platform_v1_agent_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -988,7 +1217,7 @@ func (x *ParameterRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ParameterRange.ProtoReflect.Descriptor instead.
 func (*ParameterRange) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{14}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ParameterRange) GetMin() int32 {
@@ -1016,7 +1245,7 @@ type ModelVoice struct {
 
 func (x *ModelVoice) Reset() {
 	*x = ModelVoice{}
-	mi := &file_platform_v1_agent_proto_msgTypes[15]
+	mi := &file_platform_v1_agent_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1028,7 +1257,7 @@ func (x *ModelVoice) String() string {
 func (*ModelVoice) ProtoMessage() {}
 
 func (x *ModelVoice) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[15]
+	mi := &file_platform_v1_agent_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1041,7 +1270,7 @@ func (x *ModelVoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelVoice.ProtoReflect.Descriptor instead.
 func (*ModelVoice) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{15}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ModelVoice) GetId() string {
@@ -1076,7 +1305,7 @@ type GetVoiceSampleRequest struct {
 
 func (x *GetVoiceSampleRequest) Reset() {
 	*x = GetVoiceSampleRequest{}
-	mi := &file_platform_v1_agent_proto_msgTypes[16]
+	mi := &file_platform_v1_agent_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1088,7 +1317,7 @@ func (x *GetVoiceSampleRequest) String() string {
 func (*GetVoiceSampleRequest) ProtoMessage() {}
 
 func (x *GetVoiceSampleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[16]
+	mi := &file_platform_v1_agent_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1101,7 +1330,7 @@ func (x *GetVoiceSampleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVoiceSampleRequest.ProtoReflect.Descriptor instead.
 func (*GetVoiceSampleRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{16}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetVoiceSampleRequest) GetOrganizationId() string {
@@ -1134,7 +1363,7 @@ type GetVoiceSampleResponse struct {
 
 func (x *GetVoiceSampleResponse) Reset() {
 	*x = GetVoiceSampleResponse{}
-	mi := &file_platform_v1_agent_proto_msgTypes[17]
+	mi := &file_platform_v1_agent_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1146,7 +1375,7 @@ func (x *GetVoiceSampleResponse) String() string {
 func (*GetVoiceSampleResponse) ProtoMessage() {}
 
 func (x *GetVoiceSampleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[17]
+	mi := &file_platform_v1_agent_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1159,7 +1388,7 @@ func (x *GetVoiceSampleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVoiceSampleResponse.ProtoReflect.Descriptor instead.
 func (*GetVoiceSampleResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{17}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetVoiceSampleResponse) GetWav() []byte {
@@ -1180,7 +1409,7 @@ type PreviewVoiceRequest struct {
 
 func (x *PreviewVoiceRequest) Reset() {
 	*x = PreviewVoiceRequest{}
-	mi := &file_platform_v1_agent_proto_msgTypes[18]
+	mi := &file_platform_v1_agent_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1192,7 +1421,7 @@ func (x *PreviewVoiceRequest) String() string {
 func (*PreviewVoiceRequest) ProtoMessage() {}
 
 func (x *PreviewVoiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[18]
+	mi := &file_platform_v1_agent_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1205,7 +1434,7 @@ func (x *PreviewVoiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewVoiceRequest.ProtoReflect.Descriptor instead.
 func (*PreviewVoiceRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{18}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *PreviewVoiceRequest) GetOrganizationId() string {
@@ -1238,7 +1467,7 @@ type PreviewVoiceResponse struct {
 
 func (x *PreviewVoiceResponse) Reset() {
 	*x = PreviewVoiceResponse{}
-	mi := &file_platform_v1_agent_proto_msgTypes[19]
+	mi := &file_platform_v1_agent_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1250,7 +1479,7 @@ func (x *PreviewVoiceResponse) String() string {
 func (*PreviewVoiceResponse) ProtoMessage() {}
 
 func (x *PreviewVoiceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_agent_proto_msgTypes[19]
+	mi := &file_platform_v1_agent_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1263,7 +1492,7 @@ func (x *PreviewVoiceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewVoiceResponse.ProtoReflect.Descriptor instead.
 func (*PreviewVoiceResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_agent_proto_rawDescGZIP(), []int{19}
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PreviewVoiceResponse) GetWav() []byte {
@@ -1277,7 +1506,7 @@ var File_platform_v1_agent_proto protoreflect.FileDescriptor
 
 const file_platform_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x17platform/v1/agent.proto\x12\vplatform.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdb\x02\n" +
+	"\x17platform/v1/agent.proto\x12\vplatform.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xed\x03\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -1291,7 +1520,25 @@ const file_platform_v1_agent_proto_rawDesc = "" +
 	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1d\n" +
 	"\n" +
 	"updated_by\x18\n" +
-	" \x01(\tR\tupdatedBy\"\xf3\x01\n" +
+	" \x01(\tR\tupdatedBy\x127\n" +
+	"\tpublished\x18\v \x01(\v2\x19.platform.v1.AgentVersionR\tpublished\x12;\n" +
+	"\x17has_unpublished_changes\x18\f \x01(\bH\x00R\x15hasUnpublishedChanges\x88\x01\x01B\x1a\n" +
+	"\x18_has_unpublished_changes\"\x95\x02\n" +
+	"\fAgentVersion\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x120\n" +
+	"\x06speech\x18\x03 \x01(\v2\x18.platform.v1.AgentSpeechR\x06speech\x126\n" +
+	"\bbehavior\x18\x04 \x01(\v2\x1a.platform.v1.AgentBehaviorR\bbehavior\x12\x16\n" +
+	"\x06author\x18\x05 \x01(\tR\x06author\x12=\n" +
+	"\fpublished_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\x12\x18\n" +
+	"\acomment\x18\a \x01(\tR\acomment\"\xa0\x01\n" +
+	"\x13PublishAgentRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x19\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12+\n" +
+	"\x11expected_revision\x18\x03 \x01(\x05R\x10expectedRevision\x12\x18\n" +
+	"\acomment\x18\x04 \x01(\tR\acomment\"@\n" +
+	"\x14PublishAgentResponse\x12(\n" +
+	"\x05agent\x18\x01 \x01(\v2\x12.platform.v1.AgentR\x05agent\"\xf3\x01\n" +
 	"\x12CreateAgentRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -1303,9 +1550,12 @@ const file_platform_v1_agent_proto_rawDesc = "" +
 	"\x05agent\x18\x01 \x01(\v2\x12.platform.v1.AgentR\x05agent\"U\n" +
 	"\x0fGetAgentRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x19\n" +
-	"\bagent_id\x18\x02 \x01(\tR\aagentId\"<\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\"\\\n" +
 	"\x10GetAgentResponse\x12(\n" +
-	"\x05agent\x18\x01 \x01(\v2\x12.platform.v1.AgentR\x05agent\"<\n" +
+	"\x05agent\x18\x01 \x01(\v2\x12.platform.v1.AgentR\x05agent\x12\x1e\n" +
+	"\n" +
+	"compatible\x18\x02 \x01(\bR\n" +
+	"compatible\"<\n" +
 	"\x11ListAgentsRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"@\n" +
 	"\x12ListAgentsResponse\x12*\n" +
@@ -1375,7 +1625,7 @@ const file_platform_v1_agent_proto_rawDesc = "" +
 	"\x06speech\x18\x02 \x01(\v2\x18.platform.v1.AgentSpeechR\x06speech\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\"(\n" +
 	"\x14PreviewVoiceResponse\x12\x10\n" +
-	"\x03wav\x18\x01 \x01(\fR\x03wav2\xb7\b\n" +
+	"\x03wav\x18\x01 \x01(\fR\x03wav2\xdb\t\n" +
 	"\fAgentService\x12\x9b\x01\n" +
 	"\x0fGetModelCatalog\x12#.platform.v1.GetModelCatalogRequest\x1a$.platform.v1.GetModelCatalogResponse\"=\x82\xd3\xe4\x93\x027\x125/api/v1/organizations/{organization_id}/model-catalog\x12\xb4\x01\n" +
 	"\x0eGetVoiceSample\x12\".platform.v1.GetVoiceSampleRequest\x1a#.platform.v1.GetVoiceSampleResponse\"Y\x82\xd3\xe4\x93\x02S\x12Q/api/v1/organizations/{organization_id}/model-catalog/{tts}/voices/{voice}/sample\x12\x95\x01\n" +
@@ -1383,7 +1633,8 @@ const file_platform_v1_agent_proto_rawDesc = "" +
 	"\vCreateAgent\x12\x1f.platform.v1.CreateAgentRequest\x1a .platform.v1.CreateAgentResponse\"9\x82\xd3\xe4\x93\x023:\x01*\"./api/v1/organizations/{organization_id}/agents\x12\x8a\x01\n" +
 	"\bGetAgent\x12\x1c.platform.v1.GetAgentRequest\x1a\x1d.platform.v1.GetAgentResponse\"A\x82\xd3\xe4\x93\x02;\x129/api/v1/organizations/{organization_id}/agents/{agent_id}\x12\x85\x01\n" +
 	"\n" +
-	"ListAgents\x12\x1e.platform.v1.ListAgentsRequest\x1a\x1f.platform.v1.ListAgentsResponse\"6\x82\xd3\xe4\x93\x020\x12./api/v1/organizations/{organization_id}/agents\x12\x96\x01\n" +
+	"ListAgents\x12\x1e.platform.v1.ListAgentsRequest\x1a\x1f.platform.v1.ListAgentsResponse\"6\x82\xd3\xe4\x93\x020\x12./api/v1/organizations/{organization_id}/agents\x12\xa1\x01\n" +
+	"\fPublishAgent\x12 .platform.v1.PublishAgentRequest\x1a!.platform.v1.PublishAgentResponse\"L\x82\xd3\xe4\x93\x02F:\x01*\"A/api/v1/organizations/{organization_id}/agents/{agent_id}/publish\x12\x96\x01\n" +
 	"\vUpdateAgent\x12\x1f.platform.v1.UpdateAgentRequest\x1a .platform.v1.UpdateAgentResponse\"D\x82\xd3\xe4\x93\x02>:\x01*\x1a9/api/v1/organizations/{organization_id}/agents/{agent_id}BLZJgithub.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1b\x06proto3"
 
 var (
@@ -1398,66 +1649,76 @@ func file_platform_v1_agent_proto_rawDescGZIP() []byte {
 	return file_platform_v1_agent_proto_rawDescData
 }
 
-var file_platform_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_platform_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_platform_v1_agent_proto_goTypes = []any{
 	(*Agent)(nil),                   // 0: platform.v1.Agent
-	(*CreateAgentRequest)(nil),      // 1: platform.v1.CreateAgentRequest
-	(*CreateAgentResponse)(nil),     // 2: platform.v1.CreateAgentResponse
-	(*GetAgentRequest)(nil),         // 3: platform.v1.GetAgentRequest
-	(*GetAgentResponse)(nil),        // 4: platform.v1.GetAgentResponse
-	(*ListAgentsRequest)(nil),       // 5: platform.v1.ListAgentsRequest
-	(*ListAgentsResponse)(nil),      // 6: platform.v1.ListAgentsResponse
-	(*UpdateAgentRequest)(nil),      // 7: platform.v1.UpdateAgentRequest
-	(*UpdateAgentResponse)(nil),     // 8: platform.v1.UpdateAgentResponse
-	(*AgentBehavior)(nil),           // 9: platform.v1.AgentBehavior
-	(*AgentSpeech)(nil),             // 10: platform.v1.AgentSpeech
-	(*GetModelCatalogRequest)(nil),  // 11: platform.v1.GetModelCatalogRequest
-	(*GetModelCatalogResponse)(nil), // 12: platform.v1.GetModelCatalogResponse
-	(*AgentModel)(nil),              // 13: platform.v1.AgentModel
-	(*ParameterRange)(nil),          // 14: platform.v1.ParameterRange
-	(*ModelVoice)(nil),              // 15: platform.v1.ModelVoice
-	(*GetVoiceSampleRequest)(nil),   // 16: platform.v1.GetVoiceSampleRequest
-	(*GetVoiceSampleResponse)(nil),  // 17: platform.v1.GetVoiceSampleResponse
-	(*PreviewVoiceRequest)(nil),     // 18: platform.v1.PreviewVoiceRequest
-	(*PreviewVoiceResponse)(nil),    // 19: platform.v1.PreviewVoiceResponse
-	(*timestamppb.Timestamp)(nil),   // 20: google.protobuf.Timestamp
+	(*AgentVersion)(nil),            // 1: platform.v1.AgentVersion
+	(*PublishAgentRequest)(nil),     // 2: platform.v1.PublishAgentRequest
+	(*PublishAgentResponse)(nil),    // 3: platform.v1.PublishAgentResponse
+	(*CreateAgentRequest)(nil),      // 4: platform.v1.CreateAgentRequest
+	(*CreateAgentResponse)(nil),     // 5: platform.v1.CreateAgentResponse
+	(*GetAgentRequest)(nil),         // 6: platform.v1.GetAgentRequest
+	(*GetAgentResponse)(nil),        // 7: platform.v1.GetAgentResponse
+	(*ListAgentsRequest)(nil),       // 8: platform.v1.ListAgentsRequest
+	(*ListAgentsResponse)(nil),      // 9: platform.v1.ListAgentsResponse
+	(*UpdateAgentRequest)(nil),      // 10: platform.v1.UpdateAgentRequest
+	(*UpdateAgentResponse)(nil),     // 11: platform.v1.UpdateAgentResponse
+	(*AgentBehavior)(nil),           // 12: platform.v1.AgentBehavior
+	(*AgentSpeech)(nil),             // 13: platform.v1.AgentSpeech
+	(*GetModelCatalogRequest)(nil),  // 14: platform.v1.GetModelCatalogRequest
+	(*GetModelCatalogResponse)(nil), // 15: platform.v1.GetModelCatalogResponse
+	(*AgentModel)(nil),              // 16: platform.v1.AgentModel
+	(*ParameterRange)(nil),          // 17: platform.v1.ParameterRange
+	(*ModelVoice)(nil),              // 18: platform.v1.ModelVoice
+	(*GetVoiceSampleRequest)(nil),   // 19: platform.v1.GetVoiceSampleRequest
+	(*GetVoiceSampleResponse)(nil),  // 20: platform.v1.GetVoiceSampleResponse
+	(*PreviewVoiceRequest)(nil),     // 21: platform.v1.PreviewVoiceRequest
+	(*PreviewVoiceResponse)(nil),    // 22: platform.v1.PreviewVoiceResponse
+	(*timestamppb.Timestamp)(nil),   // 23: google.protobuf.Timestamp
 }
 var file_platform_v1_agent_proto_depIdxs = []int32{
-	10, // 0: platform.v1.Agent.speech:type_name -> platform.v1.AgentSpeech
-	9,  // 1: platform.v1.Agent.behavior:type_name -> platform.v1.AgentBehavior
-	20, // 2: platform.v1.Agent.updated_at:type_name -> google.protobuf.Timestamp
-	10, // 3: platform.v1.CreateAgentRequest.speech:type_name -> platform.v1.AgentSpeech
-	9,  // 4: platform.v1.CreateAgentRequest.behavior:type_name -> platform.v1.AgentBehavior
-	0,  // 5: platform.v1.CreateAgentResponse.agent:type_name -> platform.v1.Agent
-	0,  // 6: platform.v1.GetAgentResponse.agent:type_name -> platform.v1.Agent
-	0,  // 7: platform.v1.ListAgentsResponse.agents:type_name -> platform.v1.Agent
-	10, // 8: platform.v1.UpdateAgentRequest.speech:type_name -> platform.v1.AgentSpeech
-	9,  // 9: platform.v1.UpdateAgentRequest.behavior:type_name -> platform.v1.AgentBehavior
-	0,  // 10: platform.v1.UpdateAgentResponse.agent:type_name -> platform.v1.Agent
-	13, // 11: platform.v1.GetModelCatalogResponse.models:type_name -> platform.v1.AgentModel
-	15, // 12: platform.v1.AgentModel.voices:type_name -> platform.v1.ModelVoice
-	14, // 13: platform.v1.AgentModel.speed_percent:type_name -> platform.v1.ParameterRange
-	14, // 14: platform.v1.AgentModel.pitch_semitones:type_name -> platform.v1.ParameterRange
-	10, // 15: platform.v1.PreviewVoiceRequest.speech:type_name -> platform.v1.AgentSpeech
-	11, // 16: platform.v1.AgentService.GetModelCatalog:input_type -> platform.v1.GetModelCatalogRequest
-	16, // 17: platform.v1.AgentService.GetVoiceSample:input_type -> platform.v1.GetVoiceSampleRequest
-	18, // 18: platform.v1.AgentService.PreviewVoice:input_type -> platform.v1.PreviewVoiceRequest
-	1,  // 19: platform.v1.AgentService.CreateAgent:input_type -> platform.v1.CreateAgentRequest
-	3,  // 20: platform.v1.AgentService.GetAgent:input_type -> platform.v1.GetAgentRequest
-	5,  // 21: platform.v1.AgentService.ListAgents:input_type -> platform.v1.ListAgentsRequest
-	7,  // 22: platform.v1.AgentService.UpdateAgent:input_type -> platform.v1.UpdateAgentRequest
-	12, // 23: platform.v1.AgentService.GetModelCatalog:output_type -> platform.v1.GetModelCatalogResponse
-	17, // 24: platform.v1.AgentService.GetVoiceSample:output_type -> platform.v1.GetVoiceSampleResponse
-	19, // 25: platform.v1.AgentService.PreviewVoice:output_type -> platform.v1.PreviewVoiceResponse
-	2,  // 26: platform.v1.AgentService.CreateAgent:output_type -> platform.v1.CreateAgentResponse
-	4,  // 27: platform.v1.AgentService.GetAgent:output_type -> platform.v1.GetAgentResponse
-	6,  // 28: platform.v1.AgentService.ListAgents:output_type -> platform.v1.ListAgentsResponse
-	8,  // 29: platform.v1.AgentService.UpdateAgent:output_type -> platform.v1.UpdateAgentResponse
-	23, // [23:30] is the sub-list for method output_type
-	16, // [16:23] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	13, // 0: platform.v1.Agent.speech:type_name -> platform.v1.AgentSpeech
+	12, // 1: platform.v1.Agent.behavior:type_name -> platform.v1.AgentBehavior
+	23, // 2: platform.v1.Agent.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 3: platform.v1.Agent.published:type_name -> platform.v1.AgentVersion
+	13, // 4: platform.v1.AgentVersion.speech:type_name -> platform.v1.AgentSpeech
+	12, // 5: platform.v1.AgentVersion.behavior:type_name -> platform.v1.AgentBehavior
+	23, // 6: platform.v1.AgentVersion.published_at:type_name -> google.protobuf.Timestamp
+	0,  // 7: platform.v1.PublishAgentResponse.agent:type_name -> platform.v1.Agent
+	13, // 8: platform.v1.CreateAgentRequest.speech:type_name -> platform.v1.AgentSpeech
+	12, // 9: platform.v1.CreateAgentRequest.behavior:type_name -> platform.v1.AgentBehavior
+	0,  // 10: platform.v1.CreateAgentResponse.agent:type_name -> platform.v1.Agent
+	0,  // 11: platform.v1.GetAgentResponse.agent:type_name -> platform.v1.Agent
+	0,  // 12: platform.v1.ListAgentsResponse.agents:type_name -> platform.v1.Agent
+	13, // 13: platform.v1.UpdateAgentRequest.speech:type_name -> platform.v1.AgentSpeech
+	12, // 14: platform.v1.UpdateAgentRequest.behavior:type_name -> platform.v1.AgentBehavior
+	0,  // 15: platform.v1.UpdateAgentResponse.agent:type_name -> platform.v1.Agent
+	16, // 16: platform.v1.GetModelCatalogResponse.models:type_name -> platform.v1.AgentModel
+	18, // 17: platform.v1.AgentModel.voices:type_name -> platform.v1.ModelVoice
+	17, // 18: platform.v1.AgentModel.speed_percent:type_name -> platform.v1.ParameterRange
+	17, // 19: platform.v1.AgentModel.pitch_semitones:type_name -> platform.v1.ParameterRange
+	13, // 20: platform.v1.PreviewVoiceRequest.speech:type_name -> platform.v1.AgentSpeech
+	14, // 21: platform.v1.AgentService.GetModelCatalog:input_type -> platform.v1.GetModelCatalogRequest
+	19, // 22: platform.v1.AgentService.GetVoiceSample:input_type -> platform.v1.GetVoiceSampleRequest
+	21, // 23: platform.v1.AgentService.PreviewVoice:input_type -> platform.v1.PreviewVoiceRequest
+	4,  // 24: platform.v1.AgentService.CreateAgent:input_type -> platform.v1.CreateAgentRequest
+	6,  // 25: platform.v1.AgentService.GetAgent:input_type -> platform.v1.GetAgentRequest
+	8,  // 26: platform.v1.AgentService.ListAgents:input_type -> platform.v1.ListAgentsRequest
+	2,  // 27: platform.v1.AgentService.PublishAgent:input_type -> platform.v1.PublishAgentRequest
+	10, // 28: platform.v1.AgentService.UpdateAgent:input_type -> platform.v1.UpdateAgentRequest
+	15, // 29: platform.v1.AgentService.GetModelCatalog:output_type -> platform.v1.GetModelCatalogResponse
+	20, // 30: platform.v1.AgentService.GetVoiceSample:output_type -> platform.v1.GetVoiceSampleResponse
+	22, // 31: platform.v1.AgentService.PreviewVoice:output_type -> platform.v1.PreviewVoiceResponse
+	5,  // 32: platform.v1.AgentService.CreateAgent:output_type -> platform.v1.CreateAgentResponse
+	7,  // 33: platform.v1.AgentService.GetAgent:output_type -> platform.v1.GetAgentResponse
+	9,  // 34: platform.v1.AgentService.ListAgents:output_type -> platform.v1.ListAgentsResponse
+	3,  // 35: platform.v1.AgentService.PublishAgent:output_type -> platform.v1.PublishAgentResponse
+	11, // 36: platform.v1.AgentService.UpdateAgent:output_type -> platform.v1.UpdateAgentResponse
+	29, // [29:37] is the sub-list for method output_type
+	21, // [21:29] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_agent_proto_init() }
@@ -1465,15 +1726,16 @@ func file_platform_v1_agent_proto_init() {
 	if File_platform_v1_agent_proto != nil {
 		return
 	}
-	file_platform_v1_agent_proto_msgTypes[9].OneofWrappers = []any{}
-	file_platform_v1_agent_proto_msgTypes[10].OneofWrappers = []any{}
+	file_platform_v1_agent_proto_msgTypes[0].OneofWrappers = []any{}
+	file_platform_v1_agent_proto_msgTypes[12].OneofWrappers = []any{}
+	file_platform_v1_agent_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_agent_proto_rawDesc), len(file_platform_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

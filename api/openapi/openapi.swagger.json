@@ -714,6 +714,50 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/agents/{agentId}/publish": {
+      "post": {
+        "operationId": "AgentService_PublishAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublishAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AgentServicePublishAgentBody"
+            }
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/audit": {
       "get": {
         "operationId": "IdentityService_ListAuditEvents",
@@ -1758,6 +1802,18 @@
         }
       }
     },
+    "AgentServicePublishAgentBody": {
+      "type": "object",
+      "properties": {
+        "expectedRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "comment": {
+          "type": "string"
+        }
+      }
+    },
     "AgentServiceUpdateAgentBody": {
       "type": "object",
       "properties": {
@@ -2012,6 +2068,12 @@
         "updatedBy": {
           "type": "string",
           "description": "Display name, empty if the member is not visible."
+        },
+        "published": {
+          "$ref": "#/definitions/v1AgentVersion"
+        },
+        "hasUnpublishedChanges": {
+          "type": "boolean"
         }
       }
     },
@@ -2102,6 +2164,34 @@
         }
       }
     },
+    "v1AgentVersion": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "name": {
+          "type": "string"
+        },
+        "speech": {
+          "$ref": "#/definitions/v1AgentSpeech"
+        },
+        "behavior": {
+          "$ref": "#/definitions/v1AgentBehavior"
+        },
+        "author": {
+          "type": "string"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "comment": {
+          "type": "string"
+        }
+      }
+    },
     "v1AuditEvent": {
       "type": "object",
       "properties": {
@@ -2130,6 +2220,10 @@
         },
         "success": {
           "type": "boolean"
+        },
+        "objectVersion": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -2220,6 +2314,10 @@
       "properties": {
         "agent": {
           "$ref": "#/definitions/v1Agent"
+        },
+        "compatible": {
+          "type": "boolean",
+          "description": "Compatibility of the saved settings with the current organization catalog."
         }
       }
     },
@@ -2563,6 +2661,14 @@
       "properties": {
         "transfer": {
           "$ref": "#/definitions/v1OwnershipTransfer"
+        }
+      }
+    },
+    "v1PublishAgentResponse": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "$ref": "#/definitions/v1Agent"
         }
       }
     },

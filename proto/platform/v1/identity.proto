@@ -513,4 +513,5 @@ message AuditEvent {
   string object_id = 6;
   google.protobuf.Timestamp occurred_at = 7;
   bool success = 8;
+  optional int32 object_version = 9;
 }
