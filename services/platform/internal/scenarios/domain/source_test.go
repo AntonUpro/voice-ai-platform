@@ -48,15 +48,16 @@ func TestSplitKeepsEditorMetadataOutOfGraph(t *testing.T) {
 
 func TestSplitRejectsUnusableText(t *testing.T) {
 	for name, text := range map[string]string{
-		"syntax":         `{"nodes": {`,
-		"empty":          ``,
-		"null":           `null`,
-		"array":          `[]`,
-		"duplicate":      `{"nodes":{},"nodes":{}}`,
-		"nested":         `{"nodes":{"a":{"type":"finish","type":"message"}}}`,
-		"null byte":      `{"nodes":{"a":{"text":"x\u0000"}}}`,
-		"null key":       `{"nodes":{"a\u0000":{}}}`,
-		"editor not map": `{"editor":[]}`,
+		"syntax":              `{"nodes": {`,
+		"empty":               ``,
+		"null":                `null`,
+		"array":               `[]`,
+		"number out of range": `{"max_steps":1e999999}`,
+		"duplicate":           `{"nodes":{},"nodes":{}}`,
+		"nested":              `{"nodes":{"a":{"type":"finish","type":"message"}}}`,
+		"null byte":           `{"nodes":{"a":{"text":"x\u0000"}}}`,
+		"null key":            `{"nodes":{"a\u0000":{}}}`,
+		"editor not map":      `{"editor":[]}`,
 	} {
 		if _, _, err := domain.Split(text); err == nil {
 			t.Errorf("%s accepted", name)

@@ -48,8 +48,20 @@ func summary(a app.Summary) *pb.Scenario {
 	return &pb.Scenario{Id: a.ID, Title: a.Title, TemplateId: a.TemplateID, Mode: a.Mode, Revision: a.Revision, Status: "draft"}
 }
 
+func diagnostic(p dialogue.Problem) *pb.ScenarioDiagnostic {
+	return &pb.ScenarioDiagnostic{Step: p.Step, Field: p.Field, Message: p.Message}
+}
+
 func scenario(a app.Draft) (*pb.Scenario, error) {
 	out := summary(a.Summary)
+	_, warnings, problem := a.Validate()
+	out.Validation = &pb.ScenarioValidation{CanPublish: problem == nil}
+	if problem != nil {
+		out.Validation.Error = diagnostic(*problem)
+	}
+	for _, w := range warnings {
+		out.Validation.Warnings = append(out.Validation.Warnings, diagnostic(w))
+	}
 	out.Variables = &pb.ScenarioVariables{}
 	for _, v := range a.Variables {
 		out.Variables.Items = append(out.Variables.Items, &pb.ScenarioVariable{Name: v.Name, Description: v.Description, Type: v.Type, Required: v.Required, Example: v.Example, DefaultValue: v.DefaultValue})
@@ -127,7 +139,7 @@ func (s *Server) GetScenario(ctx context.Context, r *pb.GetScenarioRequest) (*pb
 }
 
 func (s *Server) UpdateScenario(ctx context.Context, r *pb.UpdateScenarioRequest) (*pb.UpdateScenarioResponse, error) {
-	edit := app.Edit{ID: r.ScenarioId, Title: r.Title, ExpectedRevision: r.ExpectedRevision}
+	edit := app.Edit{Mode: r.Mode, ID: r.ScenarioId, Title: r.Title, ExpectedRevision: r.ExpectedRevision}
 	if t := r.Texts; t != nil {
 		edit.Texts = &domain.Texts{Greeting: t.Greeting, Question: t.Question, Clarification: t.Clarification, Agreement: t.Agreement, Refusal: t.Refusal, Undecided: t.Undecided}
 	}
@@ -155,5 +167,9 @@ func (s *Server) PreviewScenario(ctx context.Context, r *pb.PreviewScenarioReque
 	if p := preview.Problem; p != nil {
 		return &pb.PreviewScenarioResponse{Step: p.Step, Field: p.Field, Problem: p.Message}, nil
 	}
-	return &pb.PreviewScenarioResponse{Replies: preview.Replies}, nil
+	out := &pb.PreviewScenarioResponse{Replies: preview.Replies}
+	for _, w := range preview.Warnings {
+		out.Warnings = append(out.Warnings, diagnostic(w))
+	}
+	return out, nil
 }

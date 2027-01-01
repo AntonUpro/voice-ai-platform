@@ -14,6 +14,7 @@ const props = defineProps<{
   organization: string
   scenario: string
   revision?: number
+  custom: boolean
   dirty: boolean
   variables: V1ScenarioVariable[]
   labels: Record<string, string>
@@ -53,6 +54,7 @@ watch(
 )
 
 function problemLocation(step = '', field = '') {
+  if (props.custom) return [step, field]
   if (field === 'result.code' || field === 'result.name') return [props.labels[step]]
   if (field !== 'reply.text') return [props.labels[step], field]
   return [step === 'greeting' ? 'Приветствие и вопрос' : props.labels[step], 'Текст реплики']
@@ -122,14 +124,27 @@ async function preview() {
     </div>
     <small v-if="dirty">Проверка доступна после сохранения черновика.</small>
     <p v-if="result?.problem" role="alert">
-      {{ [...problemLocation(result.step, result.field), result.problem].filter(Boolean).join(' · ') }}
+      {{
+        [...problemLocation(result.step, result.field), result.problem].filter(Boolean).join(' · ')
+      }}
     </p>
     <div v-else-if="result?.replies" role="status">
       <h3>Подготовленные реплики</h3>
-      <template v-for="(label, key) in labels" :key="key">
-        <template v-if="result.replies[key]">
-          <small>{{ key === 'question' ? 'Приветствие и вопрос' : label }}</small>
-          <p>{{ result.replies[key] }}</p>
+      <small v-for="warning in result.warnings" :key="warning.step">
+        {{ [...problemLocation(warning.step, warning.field), warning.message].join(' · ') }}
+      </small>
+      <template v-if="custom">
+        <div v-for="(reply, key) in result.replies" :key="key">
+          <small>{{ key }}</small>
+          <p>{{ reply }}</p>
+        </div>
+      </template>
+      <template v-else>
+        <template v-for="(label, key) in labels" :key="key">
+          <template v-if="result.replies[key]">
+            <small>{{ key === 'question' ? 'Приветствие и вопрос' : label }}</small>
+            <p>{{ result.replies[key] }}</p>
+          </template>
         </template>
       </template>
     </div>

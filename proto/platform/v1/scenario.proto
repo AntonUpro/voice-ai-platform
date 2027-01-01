@@ -73,6 +73,7 @@ message PreviewScenarioResponse {
   string step = 2;
   string field = 3;
   string problem = 4;
+  repeated ScenarioDiagnostic warnings = 5;
 }
 
 message ScenarioResult {
@@ -87,6 +88,19 @@ message ScenarioTexts {
   string agreement = 4;
   string refusal = 5;
   string undecided = 6;
+}
+
+message ScenarioDiagnostic {
+  string step = 1;
+  string field = 2;
+  string message = 3;
+}
+
+message ScenarioValidation {
+  // Structural admission only. Execution also requires successful substitution.
+  bool can_publish = 1;
+  ScenarioDiagnostic error = 2;
+  repeated ScenarioDiagnostic warnings = 3;
 }
 
 message Scenario {
@@ -109,6 +123,8 @@ message Scenario {
   bool form_available = 13;
   // True when source could not be parsed. Execution stays blocked.
   bool source_invalid = 14;
+  // Included on draft reads and writes, omitted in list summaries.
+  ScenarioValidation validation = 15;
 }
 
 message ScenarioTemplate {
@@ -157,6 +173,8 @@ message UpdateScenarioRequest {
   ScenarioVariables variables = 6;
   // Keyed by finish node ID. Omitted nodes keep their results.
   map<string, ScenarioResult> results = 7;
+  // Form only. Empty preserves the current mode.
+  string mode = 8;
 }
 
 message UpdateScenarioResponse {

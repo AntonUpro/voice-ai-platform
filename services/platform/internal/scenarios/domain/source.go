@@ -4,9 +4,13 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"io"
 	"maps"
 	"reflect"
+	"strconv"
 	"strings"
+
+	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
 )
 
 // MaxSource bounds the editor text. 256 nodes of 8192 bytes do not fit, but the
@@ -23,13 +27,12 @@ func Split(text string) (graph, editor []byte, err error) {
 	if members == nil {
 		return nil, nil, errors.New("expected a JSON object")
 	}
-	var probe any
-	if err := json.Unmarshal([]byte(text), &probe); err != nil || hasNull(probe) {
-		return nil, nil, errors.New("JSON contains a NUL character")
+	if err := checkStorage(text); err != nil {
+		return nil, nil, err
 	}
 	if meta, ok := members["editor"]; ok {
 		if meta.Kind() != '{' {
-			return nil, nil, errors.New("editor must be an object")
+			return nil, nil, &dialogue.Problem{Field: "editor", Message: "Метаданные должны быть объектом JSON"}
 		}
 		editor = []byte(meta)
 		delete(members, "editor")
@@ -38,24 +41,26 @@ func Split(text string) (graph, editor []byte, err error) {
 	return graph, editor, err
 }
 
-func hasNull(v any) bool {
-	switch v := v.(type) {
-	case string:
-		return strings.ContainsRune(v, 0)
-	case []any:
-		for _, item := range v {
-			if hasNull(item) {
-				return true
+// PostgreSQL jsonb rejects escaped NUL even in metadata and keys.
+func checkStorage(text string) error {
+	dec := jsontext.NewDecoder(strings.NewReader(text))
+	for {
+		token, err := dec.ReadToken()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if token.Kind() == '0' {
+			if _, err := strconv.ParseFloat(token.String(), 64); err != nil {
+				return &dialogue.Problem{Field: "JSON" + string(dec.StackPointer()), Message: "Число вне допустимого диапазона"}
 			}
 		}
-	case map[string]any:
-		for key, item := range v {
-			if strings.ContainsRune(key, 0) || hasNull(item) {
-				return true
-			}
+		if token.Kind() == '"' && strings.ContainsRune(token.String(), 0) {
+			return &dialogue.Problem{Field: "JSON" + string(dec.StackPointer()), Message: "Недопустимый нулевой байт в JSON"}
 		}
 	}
-	return false
 }
 
 // Text renders the editor view: the graph with its metadata under "editor".

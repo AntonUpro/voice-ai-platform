@@ -77,22 +77,25 @@ func Compile(data []byte) (*Template, error) {
 		return nil, err
 	}
 	if g.Mode != "scripted" && g.Mode != "hybrid" {
-		return nil, fmt.Errorf("unknown mode %q", g.Mode)
+		return nil, &Problem{Field: "mode", Message: "Выберите Scripted или Hybrid"}
 	}
-	if g.MaxSteps < 1 || g.MaxSteps > MaxSteps || g.MaxClarifications < 0 || g.MaxClarifications > MaxSteps {
-		return nil, fmt.Errorf("expected max_steps in 1..%d and max_clarifications in 0..%d", MaxSteps, MaxSteps)
+	if g.MaxSteps < 1 || g.MaxSteps > MaxSteps {
+		return nil, &Problem{Field: "max_steps", Message: fmt.Sprintf("Допускается от 1 до %d шагов", MaxSteps)}
+	}
+	if g.MaxClarifications < 0 || g.MaxClarifications > MaxSteps {
+		return nil, &Problem{Field: "max_clarifications", Message: fmt.Sprintf("Допускается от 0 до %d уточнений", MaxSteps)}
 	}
 	if len(g.Nodes) > 256 {
-		return nil, fmt.Errorf("too many nodes")
+		return nil, &Problem{Field: "nodes", Message: "Допускается до 256 узлов"}
 	}
 	if _, ok := g.Nodes[g.Start]; !ok {
-		return nil, fmt.Errorf("missing start_node %q", g.Start)
+		return nil, &Problem{Field: "start_node", Message: "Укажите существующий начальный шаг"}
 	}
 	texts := make(map[string][]textPart, len(g.Nodes))
 	for _, id := range slices.Sorted(maps.Keys(g.Nodes)) {
 		n := g.Nodes[id]
 		if strings.TrimSpace(id) == "" || strings.ContainsRune(id, 0) {
-			return nil, fmt.Errorf("invalid node ID")
+			return nil, &Problem{Field: "nodes", Message: "Недопустимый идентификатор шага"}
 		}
 		if r := n.Result; r != nil {
 			if n.Type != "finish" {
@@ -105,8 +108,8 @@ func Compile(data []byte) (*Template, error) {
 				return nil, &Problem{Step: id, Field: "result.name", Message: "Укажите название результата"}
 			}
 		}
-		if err := n.validate(); err != nil {
-			return nil, fmt.Errorf("node %q: %w", id, err)
+		if err := n.validate(id, g.Nodes); err != nil {
+			return nil, err
 		}
 		parts, err := parseText(n.Text)
 		if err != nil {
@@ -151,29 +154,36 @@ func (t *Template) bind(variables map[string]string, optional bool) (*Scenario, 
 
 // A message has exactly one successor. validatePaths has already ruled out
 // message-only cycles, so every chain ends at a question or finish.
-func (g graph) validateReplies() *Problem {
+func (g graph) replyStarts() []string {
 	starts := map[string]bool{g.Start: true}
 	for _, n := range g.Nodes {
 		for _, id := range n.Transitions {
 			starts[id] = true
 		}
 	}
-	for _, id := range slices.Sorted(maps.Keys(starts)) {
-		size := 0
-		for n := g.Nodes[id]; ; n = g.Nodes[n.Next] {
-			if n.Text != "" {
-				// Step.enter joins nonempty parts with one space.
-				if size > 0 {
-					size++
-				}
-				size += len(n.Text)
+	return slices.Sorted(maps.Keys(starts))
+}
+func (g graph) replySize(id string) int {
+	size := 0
+	for n := g.Nodes[id]; ; n = g.Nodes[n.Next] {
+		if n.Text != "" {
+			// Step.enter joins nonempty parts with one space.
+			if size > 0 {
+				size++
 			}
-			if size > transcript.MaxTextBytes {
-				return &Problem{Step: id, Field: replyTextField, Message: replyTooLong()}
-			}
-			if n.Type != "message" {
-				break
-			}
+			size += len(n.Text)
+		}
+		if n.Type != "message" {
+			break
+		}
+	}
+	return size
+}
+func (g graph) validateReplies() *Problem {
+	for _, id := range g.replyStarts() {
+		size := g.replySize(id)
+		if size > transcript.MaxTextBytes {
+			return &Problem{Step: id, Field: replyTextField, Message: replyTooLong()}
 		}
 		if size == 0 {
 			return &Problem{Step: id, Field: replyTextField, Message: "После подстановки реплика пуста"}
@@ -186,29 +196,41 @@ func replyTooLong() string {
 	return fmt.Sprintf("Реплика превышает %d байта", transcript.MaxTextBytes)
 }
 
-func (n node) validate() error {
+func (n node) validate(id string, nodes map[string]node) *Problem {
 	switch n.Type {
 	case "question":
-		if n.Next != "" || n.Transitions[Yes] == "" || n.Transitions[No] == "" || n.Transitions[Unknown] == "" {
-			return fmt.Errorf("question requires yes, no and unknown transitions and no next")
+		if n.Next != "" {
+			return &Problem{id, "next", "У вопроса переходы задаются в transitions"}
 		}
-		for intent := range n.Transitions {
+		for _, intent := range []Intent{Yes, No, Unknown} {
+			if n.Transitions[intent] == "" {
+				return &Problem{id, "transitions." + string(intent), "Обязательная ветка вопроса не задана"}
+			}
+		}
+		for _, intent := range slices.Sorted(maps.Keys(n.Transitions)) {
+			field := "transitions." + string(intent)
 			switch intent {
 			case Yes, No, Unknown, Repeat, silence:
 			default:
-				return fmt.Errorf("unsupported transition %q", intent)
+				return &Problem{id, field, "Неизвестная ветка вопроса"}
+			}
+			if _, ok := nodes[n.Transitions[intent]]; !ok {
+				return &Problem{id, field, "Целевой шаг не найден"}
 			}
 		}
 	case "message":
-		if n.Next == "" || n.Transitions != nil {
-			return fmt.Errorf("message requires next only")
+		if n.Transitions != nil {
+			return &Problem{id, "transitions", "У сообщения допустим только переход next"}
+		}
+		if _, ok := nodes[n.Next]; !ok || n.Next == "" {
+			return &Problem{id, "next", "Укажите существующий следующий шаг"}
 		}
 	case "finish":
 		if n.Next != "" || n.Transitions != nil {
-			return fmt.Errorf("finish cannot have outgoing edges")
+			return &Problem{id, "nodes", "У завершения не может быть переходов"}
 		}
 	default:
-		return fmt.Errorf("unsupported node type %q", n.Type)
+		return &Problem{id, "type", "Неизвестный тип шага"}
 	}
 	return nil
 }
@@ -239,16 +261,13 @@ func (g graph) validatePaths() error {
 			targets = append(targets, to)
 		}
 		for _, to := range targets {
-			if _, ok := g.Nodes[to]; !ok {
-				return fmt.Errorf("node %q points to missing node %q", id, to)
-			}
 			parents[to] = append(parents[to], id)
 			queue = append(queue, to)
 		}
 	}
-	for id := range g.Nodes {
+	for _, id := range slices.Sorted(maps.Keys(g.Nodes)) {
 		if !seen[id] {
-			return fmt.Errorf("unreachable node %q", id)
+			return &Problem{id, "nodes", "Шаг недостижим из начального шага"}
 		}
 	}
 	for len(ends) > 0 {
@@ -259,8 +278,20 @@ func (g graph) validatePaths() error {
 			ends = append(ends, parents[id]...)
 		}
 	}
-	for id := range seen {
-		return fmt.Errorf("no path from %q to finish", id)
+	// Every remaining node leads only to other dead ends. Follow one
+	// deterministic path to report the cycle itself, not the path into it.
+	if len(seen) > 0 {
+		id := slices.Sorted(maps.Keys(seen))[0]
+		for seen[id] {
+			delete(seen, id)
+			n := g.Nodes[id]
+			id = cmp.Or(n.Next, n.Transitions[Yes])
+		}
+		field := "next"
+		if g.Nodes[id].Type == "question" {
+			field = "transitions.yes"
+		}
+		return &Problem{id, field, "Цикл без выхода к завершению"}
 	}
 	return nil
 }

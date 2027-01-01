@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -193,6 +194,7 @@ func (s Service) read(ctx context.Context, token, org, id, agentID string) (Draf
 }
 
 type Edit struct {
+	Mode             string
 	ID, Title        string
 	ExpectedRevision int32
 	Texts            *domain.Texts
@@ -221,7 +223,7 @@ func (s Service) Update(ctx context.Context, token, org string, e Edit) (Draft, 
 			return ErrConflict
 		}
 		if e.Variables != nil {
-			if dialogue.ValidateVariables(e.Variables) != nil {
+			if len(e.Variables) > dialogue.MaxVariables || slices.ContainsFunc(e.Variables, dialogue.Variable.ContainsNull) {
 				return ErrInvalid
 			}
 			current.Variables = e.Variables
@@ -237,11 +239,14 @@ func (s Service) Update(ctx context.Context, token, org string, e Edit) (Draft, 
 				}
 				node.Result = &result
 			}
+			if e.Mode != "" {
+				form.Mode = e.Mode
+			}
 			form.SetTexts(*e.Texts)
 			if current.Graph, err = json.Marshal(form); err != nil {
 				return err
 			}
-		} else if e.Texts != nil || len(e.Results) > 0 {
+		} else if e.Mode != "" || e.Texts != nil || len(e.Results) > 0 {
 			// The form cannot describe this graph. Only JSON edits it.
 			return ErrInvalid
 		}
@@ -294,8 +299,9 @@ func (s Service) SaveSource(ctx context.Context, token, org string, e SourceEdit
 }
 
 type Preview struct {
-	Replies map[string]string
-	Problem *dialogue.Problem
+	Warnings []dialogue.Problem
+	Replies  map[string]string
+	Problem  *dialogue.Problem
 }
 
 type PreviewInput struct {
@@ -312,18 +318,9 @@ func (s Service) Preview(ctx context.Context, token, org string, input PreviewIn
 	if draft.Revision != input.ExpectedRevision {
 		return Preview{}, ErrConflict
 	}
-	if _, ok := draft.Form(); !ok {
-		if draft.Source != nil {
-			return Preview{Problem: &dialogue.Problem{Message: "Исправьте JSON: черновик сохранён как текст"}}, nil
-		}
-		return Preview{Problem: &dialogue.Problem{Message: "Проверка доступна для сценария по шаблону «Подтверждение заказа»"}}, nil
-	}
-	template, err := dialogue.Compile(draft.Graph)
-	if err != nil {
-		if problem, ok := errors.AsType[*dialogue.Problem](err); ok {
-			return Preview{Problem: problem}, nil
-		}
-		return Preview{Problem: &dialogue.Problem{Message: "Заполните все реплики и проверьте обозначения переменных"}}, nil
+	template, _, problem := draft.Validate()
+	if problem != nil {
+		return Preview{Problem: problem}, nil
 	}
 	if input.AgentID == "" {
 		agentName = "Алиса"
@@ -332,5 +329,29 @@ func (s Service) Preview(ctx context.Context, token, org string, input PreviewIn
 	if problem != nil {
 		return Preview{Problem: problem}, nil
 	}
-	return Preview{Replies: domain.OrderReplies(scenario)}, nil
+	replies, warnings := scenario.Replies()
+	if _, ok := draft.Form(); ok {
+		// The order form has always shown this chain under its question.
+		replies["question"] = replies["greeting"]
+		delete(replies, "greeting")
+	}
+	return Preview{Replies: replies, Warnings: warnings}, nil
+}
+
+// Validate checks the current revision, never the last parsable graph behind
+// unfinished source. Only a non-nil template can be prepared for execution.
+func (d Draft) Validate() (*dialogue.Template, []dialogue.Problem, *dialogue.Problem) {
+	if d.Source != nil {
+		_, _, err := domain.Split(*d.Source)
+		if p, ok := errors.AsType[*dialogue.Problem](err); ok {
+			return nil, nil, p
+		}
+		return nil, nil, dialogue.JSONProblem(err)
+	}
+	t, warnings, p := dialogue.CompileDraft(d.Graph, d.Variables)
+	if p != nil {
+		return nil, nil, p
+	}
+	// There is no recorded simulation for draft revisions yet.
+	return t, append(warnings, dialogue.Problem{Field: "revision", Message: "После изменений сценарий не проверяли в симуляции"}), nil
 }

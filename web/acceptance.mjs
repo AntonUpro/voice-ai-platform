@@ -341,6 +341,8 @@ async function checkJsonEditor(admin, viewer, org, foreignOrg, foreignItem) {
 
   const blank = await post(list, { templateId: 'custom', title: 'С нуля' })
   assert.ok(!blank.formAvailable && !blank.sourceInvalid)
+  assert.equal(blank.validation.canPublish, true)
+  assert.ok(blank.validation.warnings.some((w) => w.field === 'transitions.silence'))
   const example = JSON.parse(blank.source)
   assert.equal(example.nodes[example.start_node].type, 'message')
   const graph = {
@@ -367,6 +369,9 @@ async function checkJsonEditor(admin, viewer, org, foreignOrg, foreignItem) {
     title: 'Импорт',
     source: JSON.stringify({ ...graph, editor: { layout: { hello: [10, 20] } } }),
   })
+  assert.equal(imported.validation.canPublish, false)
+  assert.equal(imported.validation.error.step, 'bye')
+  assert.equal(imported.validation.error.field, 'result')
   assert.deepEqual(JSON.parse(imported.source), {
     ...graph,
     editor: { layout: { hello: [10, 20] } },
@@ -457,22 +462,28 @@ async function checkJsonEditor(admin, viewer, org, foreignOrg, foreignItem) {
   await field(tab, 'source').waitFor()
   assert.ok((await field(tab, 'source').inputValue()).includes('"start_node"'))
   assert.equal(await button(tab, 'Форма').isDisabled(), true)
+  await see(tab, 'question · transitions.silence · Не задана обработка молчания')
+  await button(tab, 'Проверить подстановку').click()
+  await see(tab, 'Здравствуйте! Вам удобно говорить?')
   const typed = '{"start_node": "a",'
   await field(tab, 'source').fill(typed)
   await button(tab, 'Сохранить JSON').click()
   await see(tab, 'JSON не разобран. Текст сохранён как черновик. Исправьте его и сохраните снова.')
   await tab.reload()
   assert.equal(await field(tab, 'source').inputValue(), typed)
+  await tab.getByText(/байт .*Ошибка синтаксиса JSON/).waitFor()
   await field(tab, 'source').fill(JSON.stringify(graph, null, 2))
   await button(tab, 'Сохранить JSON').click()
   await see(tab, 'JSON сохранён')
 
   const viaForm = await post(list, { templateId: 'order-confirmation', title: 'Через форму' })
   await tab.goto(scenarios + '/' + viaForm.id)
+  await field(tab, 'mode').selectOption('hybrid')
   await field(tab, 'greeting').fill('Добрый вечер!')
   await see(tab, 'Черновик сохранён')
   await button(tab, 'JSON').click()
   const text = await field(tab, 'source').inputValue()
+  assert.equal(JSON.parse(text).mode, 'hybrid')
   assert.ok(text.includes('Добрый вечер!'))
   await button(tab, 'Сохранить JSON').click()
   await see(tab, 'JSON сохранён')

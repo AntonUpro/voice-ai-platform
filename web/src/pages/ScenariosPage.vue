@@ -6,6 +6,7 @@ import type {
   V1ListScenariosResponse,
   V1Scenario,
   V1ScenarioTexts,
+  V1ScenarioDiagnostic,
   V1ScenarioResult,
   V1ScenarioVariable,
 } from '../api/generated/Api'
@@ -78,6 +79,18 @@ function create(templateId: string, name = title.value, source?: string) {
 }
 const copyTitle = () => [...(title.value + ' (копия)')].slice(0, 256).join('')
 
+const mode = ref(props.scenario?.mode ?? 'scripted')
+const validation = ref(props.scenario?.validation)
+function diagnostic(issue: V1ScenarioDiagnostic) {
+  const step = issue.step ?? ''
+  const label =
+    formAvailable.value && Object.hasOwn(labels, step)
+      ? labels[step as keyof V1ScenarioTexts]
+      : step
+  return [label, issue.field === 'revision' ? '' : issue.field, issue.message]
+    .filter(Boolean)
+    .join(' · ')
+}
 const revision = ref(props.scenario?.revision)
 // The form edits the template structure. Any other graph is edited as JSON.
 const formAvailable = ref(props.scenario?.formAvailable ?? false)
@@ -93,6 +106,9 @@ let applying = false
 let copiedSource = false
 const saving = ref(false)
 const dirty = ref(false)
+const checkingStale = computed(
+  () => dirty.value || saving.value || sourceBusy.value || sourceText.value !== savedSource.value,
+)
 const status = ref('')
 const error = ref('')
 let timer: number | undefined
@@ -126,7 +142,7 @@ if (editable && props.scenario) {
   onBeforeRouteUpdate(leaveEditor)
   window.addEventListener('beforeunload', warnBeforeUnload)
   watch(
-    [title, texts, results, variables],
+    [title, mode, texts, results, variables],
     () => {
       if (applying) return
       changes++
@@ -152,8 +168,7 @@ function save() {
 }
 
 async function persist() {
-  if (invalidName.value >= 0 || disposed || saving.value || !props.scenario || !title.value.trim())
-    return
+  if (disposed || saving.value || !props.scenario || !title.value.trim()) return
   window.clearTimeout(timer)
   const sent = changes
   saving.value = true
@@ -162,11 +177,13 @@ async function persist() {
     const { data } = await identity.scenarioServiceUpdateScenario(id, page, {
       title: title.value,
       expectedRevision: revision.value,
+      mode: view.value === 'form' ? mode.value : undefined,
       texts: formAvailable.value ? { ...texts.value } : undefined,
       results: formAvailable.value ? assignedResults.value : undefined,
       variables: { items: variables.value.map((v) => ({ ...v })) },
     })
     if (!data.scenario?.revision) throw new Error()
+    validation.value = data.scenario.validation
     revision.value = data.scenario.revision
     savedSource.value = data.scenario.source ?? ''
     if (view.value === 'form') sourceText.value = savedSource.value
@@ -194,6 +211,8 @@ async function persist() {
 // Show what the server stored, without treating it as an edit to autosave.
 async function apply(scenario: V1Scenario) {
   applying = true
+  validation.value = scenario.validation
+  mode.value = scenario.mode ?? 'scripted'
   revision.value = scenario.revision
   formAvailable.value = scenario.formAvailable ?? false
   sourceInvalid.value = scenario.sourceInvalid ?? false
@@ -284,7 +303,9 @@ function copy(source?: string) {
             <td>
               <RouterLink :to="base + '/' + item.id">{{ item.title }}</RouterLink>
             </td>
-            <td>{{ item.mode === 'scripted' ? 'Scripted' : 'Hybrid' }}</td>
+            <td>
+              {{ item.mode === 'scripted' ? 'Scripted' : item.mode === 'hybrid' ? 'Hybrid' : '—' }}
+            </td>
             <td>{{ item.version ? 'v' + item.version : '—' }}</td>
             <td>{{ item.agentCount ?? 0 }}</td>
             <td>{{ item.status === 'draft' ? 'Черновик' : item.status }}</td>
@@ -372,6 +393,13 @@ function copy(source?: string) {
           maxlength="256"
         />
         <template v-if="view === 'form'">
+          <label
+            >Режим сценария
+            <select v-model="mode" name="mode">
+              <option value="scripted">Scripted</option>
+              <option value="hybrid">Hybrid</option>
+            </select>
+          </label>
           <label v-for="(label, key) in labels" :key="key"
             >{{ label }}
             <textarea v-model="texts[key]" :name="key" rows="2"></textarea>
@@ -403,7 +431,7 @@ function copy(source?: string) {
         </small>
         <fieldset v-for="(v, i) in variables" :key="i">
           <legend>Переменная {{ i + 1 }}</legend>
-          <label>Имя<input v-model="v.name" :name="'variable-' + i" required /></label>
+          <label>Имя<input v-model="v.name" :name="'variable-' + i" /></label>
           <label
             >Тип<select v-model="v.type">
               <option v-for="(type, key) in variableTypes" :key="key" :value="key">
@@ -449,7 +477,8 @@ function copy(source?: string) {
       >
         <h2>JSON графа</h2>
         <small
-          >Метаданные редактора храните в поле <code>editor</code>. Проверка графа их не
+          >В поле <code>mode</code> укажите <code>scripted</code> или <code>hybrid</code>.
+          Метаданные редактора храните в поле <code>editor</code>. Проверка графа их не
           получает.</small
         >
         <label
@@ -475,14 +504,34 @@ function copy(source?: string) {
         </p>
         <UiButton @click="copy(sourceText)">Создать копию с этим JSON</UiButton>
       </UiConfirm>
+      <section v-if="editable && validation" class="panel" aria-live="polite">
+        <h2>Проверка сценария</h2>
+        <small v-if="checkingStale">Сохраните изменения для проверки.</small>
+        <template v-else>
+          <p v-if="validation.error" role="alert">
+            Публикация и запуск заблокированы.
+            {{ diagnostic(validation.error) }}
+          </p>
+          <p v-else-if="validation.canPublish">Структура сценария допускает публикацию.</p>
+          <template v-if="validation.warnings?.length">
+            <h3>Предупреждения</h3>
+            <ul>
+              <li v-for="(issue, i) in validation.warnings" :key="i">
+                {{ diagnostic(issue) }}
+              </li>
+            </ul>
+          </template>
+        </template>
+      </section>
       <ScenarioPreview
-        v-if="formAvailable"
+        v-if="formAvailable || editable"
+        :custom="!formAvailable"
         :organization="id"
         :scenario="page"
         :variables="variables"
         :labels="labels"
         :revision="revision"
-        :dirty="saving || dirty"
+        :dirty="checkingStale"
       />
     </template>
     <p v-else role="status">Сценарий недоступен.</p>
@@ -545,6 +594,9 @@ textarea {
   background: #101827;
   border: 1px solid #ffffff36;
   border-radius: 8px;
+}
+section {
+  overflow-wrap: anywhere;
 }
 section p {
   white-space: pre-wrap;

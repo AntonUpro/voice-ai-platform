@@ -234,6 +234,7 @@ type PreviewScenarioResponse struct {
 	Step          string                 `protobuf:"bytes,2,opt,name=step,proto3" json:"step,omitempty"`
 	Field         string                 `protobuf:"bytes,3,opt,name=field,proto3" json:"field,omitempty"`
 	Problem       string                 `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	Warnings      []*ScenarioDiagnostic  `protobuf:"bytes,5,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -294,6 +295,13 @@ func (x *PreviewScenarioResponse) GetProblem() string {
 		return x.Problem
 	}
 	return ""
+}
+
+func (x *PreviewScenarioResponse) GetWarnings() []*ScenarioDiagnostic {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
 }
 
 type ScenarioResult struct {
@@ -432,6 +440,127 @@ func (x *ScenarioTexts) GetUndecided() string {
 	return ""
 }
 
+type ScenarioDiagnostic struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Step          string                 `protobuf:"bytes,1,opt,name=step,proto3" json:"step,omitempty"`
+	Field         string                 `protobuf:"bytes,2,opt,name=field,proto3" json:"field,omitempty"`
+	Message       string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScenarioDiagnostic) Reset() {
+	*x = ScenarioDiagnostic{}
+	mi := &file_platform_v1_scenario_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScenarioDiagnostic) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScenarioDiagnostic) ProtoMessage() {}
+
+func (x *ScenarioDiagnostic) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_scenario_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScenarioDiagnostic.ProtoReflect.Descriptor instead.
+func (*ScenarioDiagnostic) Descriptor() ([]byte, []int) {
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ScenarioDiagnostic) GetStep() string {
+	if x != nil {
+		return x.Step
+	}
+	return ""
+}
+
+func (x *ScenarioDiagnostic) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *ScenarioDiagnostic) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type ScenarioValidation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Structural admission only. Execution also requires successful substitution.
+	CanPublish    bool                  `protobuf:"varint,1,opt,name=can_publish,json=canPublish,proto3" json:"can_publish,omitempty"`
+	Error         *ScenarioDiagnostic   `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	Warnings      []*ScenarioDiagnostic `protobuf:"bytes,3,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScenarioValidation) Reset() {
+	*x = ScenarioValidation{}
+	mi := &file_platform_v1_scenario_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScenarioValidation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScenarioValidation) ProtoMessage() {}
+
+func (x *ScenarioValidation) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_scenario_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScenarioValidation.ProtoReflect.Descriptor instead.
+func (*ScenarioValidation) Descriptor() ([]byte, []int) {
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ScenarioValidation) GetCanPublish() bool {
+	if x != nil {
+		return x.CanPublish
+	}
+	return false
+}
+
+func (x *ScenarioValidation) GetError() *ScenarioDiagnostic {
+	if x != nil {
+		return x.Error
+	}
+	return nil
+}
+
+func (x *ScenarioValidation) GetWarnings() []*ScenarioDiagnostic {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
+}
+
 type Scenario struct {
 	state      protoimpl.MessageState     `protogen:"open.v1"`
 	Id         string                     `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -453,13 +582,15 @@ type Scenario struct {
 	FormAvailable bool `protobuf:"varint,13,opt,name=form_available,json=formAvailable,proto3" json:"form_available,omitempty"`
 	// True when source could not be parsed. Execution stays blocked.
 	SourceInvalid bool `protobuf:"varint,14,opt,name=source_invalid,json=sourceInvalid,proto3" json:"source_invalid,omitempty"`
+	// Included on draft reads and writes, omitted in list summaries.
+	Validation    *ScenarioValidation `protobuf:"bytes,15,opt,name=validation,proto3" json:"validation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Scenario) Reset() {
 	*x = Scenario{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[6]
+	mi := &file_platform_v1_scenario_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -471,7 +602,7 @@ func (x *Scenario) String() string {
 func (*Scenario) ProtoMessage() {}
 
 func (x *Scenario) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[6]
+	mi := &file_platform_v1_scenario_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -484,7 +615,7 @@ func (x *Scenario) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Scenario.ProtoReflect.Descriptor instead.
 func (*Scenario) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{6}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Scenario) GetId() string {
@@ -585,6 +716,13 @@ func (x *Scenario) GetSourceInvalid() bool {
 	return false
 }
 
+func (x *Scenario) GetValidation() *ScenarioValidation {
+	if x != nil {
+		return x.Validation
+	}
+	return nil
+}
+
 type ScenarioTemplate struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -595,7 +733,7 @@ type ScenarioTemplate struct {
 
 func (x *ScenarioTemplate) Reset() {
 	*x = ScenarioTemplate{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[7]
+	mi := &file_platform_v1_scenario_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -607,7 +745,7 @@ func (x *ScenarioTemplate) String() string {
 func (*ScenarioTemplate) ProtoMessage() {}
 
 func (x *ScenarioTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[7]
+	mi := &file_platform_v1_scenario_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -620,7 +758,7 @@ func (x *ScenarioTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioTemplate.ProtoReflect.Descriptor instead.
 func (*ScenarioTemplate) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{7}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ScenarioTemplate) GetId() string {
@@ -646,7 +784,7 @@ type ListScenariosRequest struct {
 
 func (x *ListScenariosRequest) Reset() {
 	*x = ListScenariosRequest{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[8]
+	mi := &file_platform_v1_scenario_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -658,7 +796,7 @@ func (x *ListScenariosRequest) String() string {
 func (*ListScenariosRequest) ProtoMessage() {}
 
 func (x *ListScenariosRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[8]
+	mi := &file_platform_v1_scenario_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -671,7 +809,7 @@ func (x *ListScenariosRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScenariosRequest.ProtoReflect.Descriptor instead.
 func (*ListScenariosRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{8}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListScenariosRequest) GetOrganizationId() string {
@@ -691,7 +829,7 @@ type ListScenariosResponse struct {
 
 func (x *ListScenariosResponse) Reset() {
 	*x = ListScenariosResponse{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[9]
+	mi := &file_platform_v1_scenario_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -703,7 +841,7 @@ func (x *ListScenariosResponse) String() string {
 func (*ListScenariosResponse) ProtoMessage() {}
 
 func (x *ListScenariosResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[9]
+	mi := &file_platform_v1_scenario_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -716,7 +854,7 @@ func (x *ListScenariosResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScenariosResponse.ProtoReflect.Descriptor instead.
 func (*ListScenariosResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{9}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListScenariosResponse) GetScenarios() []*Scenario {
@@ -747,7 +885,7 @@ type CreateScenarioRequest struct {
 
 func (x *CreateScenarioRequest) Reset() {
 	*x = CreateScenarioRequest{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[10]
+	mi := &file_platform_v1_scenario_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -759,7 +897,7 @@ func (x *CreateScenarioRequest) String() string {
 func (*CreateScenarioRequest) ProtoMessage() {}
 
 func (x *CreateScenarioRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[10]
+	mi := &file_platform_v1_scenario_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -772,7 +910,7 @@ func (x *CreateScenarioRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateScenarioRequest.ProtoReflect.Descriptor instead.
 func (*CreateScenarioRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{10}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CreateScenarioRequest) GetOrganizationId() string {
@@ -812,7 +950,7 @@ type CreateScenarioResponse struct {
 
 func (x *CreateScenarioResponse) Reset() {
 	*x = CreateScenarioResponse{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[11]
+	mi := &file_platform_v1_scenario_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -824,7 +962,7 @@ func (x *CreateScenarioResponse) String() string {
 func (*CreateScenarioResponse) ProtoMessage() {}
 
 func (x *CreateScenarioResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[11]
+	mi := &file_platform_v1_scenario_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -837,7 +975,7 @@ func (x *CreateScenarioResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateScenarioResponse.ProtoReflect.Descriptor instead.
 func (*CreateScenarioResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{11}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CreateScenarioResponse) GetScenario() *Scenario {
@@ -857,7 +995,7 @@ type GetScenarioRequest struct {
 
 func (x *GetScenarioRequest) Reset() {
 	*x = GetScenarioRequest{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[12]
+	mi := &file_platform_v1_scenario_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -869,7 +1007,7 @@ func (x *GetScenarioRequest) String() string {
 func (*GetScenarioRequest) ProtoMessage() {}
 
 func (x *GetScenarioRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[12]
+	mi := &file_platform_v1_scenario_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -882,7 +1020,7 @@ func (x *GetScenarioRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetScenarioRequest.ProtoReflect.Descriptor instead.
 func (*GetScenarioRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{12}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetScenarioRequest) GetOrganizationId() string {
@@ -908,7 +1046,7 @@ type GetScenarioResponse struct {
 
 func (x *GetScenarioResponse) Reset() {
 	*x = GetScenarioResponse{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[13]
+	mi := &file_platform_v1_scenario_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -920,7 +1058,7 @@ func (x *GetScenarioResponse) String() string {
 func (*GetScenarioResponse) ProtoMessage() {}
 
 func (x *GetScenarioResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[13]
+	mi := &file_platform_v1_scenario_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -933,7 +1071,7 @@ func (x *GetScenarioResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetScenarioResponse.ProtoReflect.Descriptor instead.
 func (*GetScenarioResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{13}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetScenarioResponse) GetScenario() *Scenario {
@@ -953,14 +1091,16 @@ type UpdateScenarioRequest struct {
 	// Omit to keep the existing definitions. An empty list clears them.
 	Variables *ScenarioVariables `protobuf:"bytes,6,opt,name=variables,proto3" json:"variables,omitempty"`
 	// Keyed by finish node ID. Omitted nodes keep their results.
-	Results       map[string]*ScenarioResult `protobuf:"bytes,7,rep,name=results,proto3" json:"results,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Results map[string]*ScenarioResult `protobuf:"bytes,7,rep,name=results,proto3" json:"results,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Form only. Empty preserves the current mode.
+	Mode          string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateScenarioRequest) Reset() {
 	*x = UpdateScenarioRequest{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[14]
+	mi := &file_platform_v1_scenario_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -972,7 +1112,7 @@ func (x *UpdateScenarioRequest) String() string {
 func (*UpdateScenarioRequest) ProtoMessage() {}
 
 func (x *UpdateScenarioRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[14]
+	mi := &file_platform_v1_scenario_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -985,7 +1125,7 @@ func (x *UpdateScenarioRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateScenarioRequest.ProtoReflect.Descriptor instead.
 func (*UpdateScenarioRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{14}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpdateScenarioRequest) GetOrganizationId() string {
@@ -1037,6 +1177,13 @@ func (x *UpdateScenarioRequest) GetResults() map[string]*ScenarioResult {
 	return nil
 }
 
+func (x *UpdateScenarioRequest) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
 type UpdateScenarioResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Scenario      *Scenario              `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
@@ -1046,7 +1193,7 @@ type UpdateScenarioResponse struct {
 
 func (x *UpdateScenarioResponse) Reset() {
 	*x = UpdateScenarioResponse{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[15]
+	mi := &file_platform_v1_scenario_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1058,7 +1205,7 @@ func (x *UpdateScenarioResponse) String() string {
 func (*UpdateScenarioResponse) ProtoMessage() {}
 
 func (x *UpdateScenarioResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[15]
+	mi := &file_platform_v1_scenario_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1071,7 +1218,7 @@ func (x *UpdateScenarioResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateScenarioResponse.ProtoReflect.Descriptor instead.
 func (*UpdateScenarioResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{15}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpdateScenarioResponse) GetScenario() *Scenario {
@@ -1092,7 +1239,7 @@ type DuplicateScenarioRequest struct {
 
 func (x *DuplicateScenarioRequest) Reset() {
 	*x = DuplicateScenarioRequest{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[16]
+	mi := &file_platform_v1_scenario_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1104,7 +1251,7 @@ func (x *DuplicateScenarioRequest) String() string {
 func (*DuplicateScenarioRequest) ProtoMessage() {}
 
 func (x *DuplicateScenarioRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[16]
+	mi := &file_platform_v1_scenario_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1117,7 +1264,7 @@ func (x *DuplicateScenarioRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DuplicateScenarioRequest.ProtoReflect.Descriptor instead.
 func (*DuplicateScenarioRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{16}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DuplicateScenarioRequest) GetOrganizationId() string {
@@ -1150,7 +1297,7 @@ type DuplicateScenarioResponse struct {
 
 func (x *DuplicateScenarioResponse) Reset() {
 	*x = DuplicateScenarioResponse{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[17]
+	mi := &file_platform_v1_scenario_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1162,7 +1309,7 @@ func (x *DuplicateScenarioResponse) String() string {
 func (*DuplicateScenarioResponse) ProtoMessage() {}
 
 func (x *DuplicateScenarioResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[17]
+	mi := &file_platform_v1_scenario_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1175,7 +1322,7 @@ func (x *DuplicateScenarioResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DuplicateScenarioResponse.ProtoReflect.Descriptor instead.
 func (*DuplicateScenarioResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{17}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DuplicateScenarioResponse) GetScenario() *Scenario {
@@ -1199,7 +1346,7 @@ type SaveScenarioSourceRequest struct {
 
 func (x *SaveScenarioSourceRequest) Reset() {
 	*x = SaveScenarioSourceRequest{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[18]
+	mi := &file_platform_v1_scenario_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1211,7 +1358,7 @@ func (x *SaveScenarioSourceRequest) String() string {
 func (*SaveScenarioSourceRequest) ProtoMessage() {}
 
 func (x *SaveScenarioSourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[18]
+	mi := &file_platform_v1_scenario_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1224,7 +1371,7 @@ func (x *SaveScenarioSourceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveScenarioSourceRequest.ProtoReflect.Descriptor instead.
 func (*SaveScenarioSourceRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{18}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SaveScenarioSourceRequest) GetOrganizationId() string {
@@ -1273,7 +1420,7 @@ type SaveScenarioSourceResponse struct {
 
 func (x *SaveScenarioSourceResponse) Reset() {
 	*x = SaveScenarioSourceResponse{}
-	mi := &file_platform_v1_scenario_proto_msgTypes[19]
+	mi := &file_platform_v1_scenario_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1285,7 +1432,7 @@ func (x *SaveScenarioSourceResponse) String() string {
 func (*SaveScenarioSourceResponse) ProtoMessage() {}
 
 func (x *SaveScenarioSourceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_scenario_proto_msgTypes[19]
+	mi := &file_platform_v1_scenario_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1298,7 +1445,7 @@ func (x *SaveScenarioSourceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveScenarioSourceResponse.ProtoReflect.Descriptor instead.
 func (*SaveScenarioSourceResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{19}
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SaveScenarioSourceResponse) GetScenario() *Scenario {
@@ -1338,12 +1485,13 @@ const file_platform_v1_scenario_proto_rawDesc = "" +
 	"\bagent_id\x18\x05 \x01(\tR\aagentId\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe6\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa3\x02\n" +
 	"\x17PreviewScenarioResponse\x12K\n" +
 	"\areplies\x18\x01 \x03(\v21.platform.v1.PreviewScenarioResponse.RepliesEntryR\areplies\x12\x12\n" +
 	"\x04step\x18\x02 \x01(\tR\x04step\x12\x14\n" +
 	"\x05field\x18\x03 \x01(\tR\x05field\x12\x18\n" +
-	"\aproblem\x18\x04 \x01(\tR\aproblem\x1a:\n" +
+	"\aproblem\x18\x04 \x01(\tR\aproblem\x12;\n" +
+	"\bwarnings\x18\x05 \x03(\v2\x1f.platform.v1.ScenarioDiagnosticR\bwarnings\x1a:\n" +
 	"\fRepliesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"8\n" +
@@ -1356,7 +1504,16 @@ const file_platform_v1_scenario_proto_rawDesc = "" +
 	"\rclarification\x18\x03 \x01(\tR\rclarification\x12\x1c\n" +
 	"\tagreement\x18\x04 \x01(\tR\tagreement\x12\x18\n" +
 	"\arefusal\x18\x05 \x01(\tR\arefusal\x12\x1c\n" +
-	"\tundecided\x18\x06 \x01(\tR\tundecided\"\xc1\x04\n" +
+	"\tundecided\x18\x06 \x01(\tR\tundecided\"X\n" +
+	"\x12ScenarioDiagnostic\x12\x12\n" +
+	"\x04step\x18\x01 \x01(\tR\x04step\x12\x14\n" +
+	"\x05field\x18\x02 \x01(\tR\x05field\x12\x18\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"\xa9\x01\n" +
+	"\x12ScenarioValidation\x12\x1f\n" +
+	"\vcan_publish\x18\x01 \x01(\bR\n" +
+	"canPublish\x125\n" +
+	"\x05error\x18\x02 \x01(\v2\x1f.platform.v1.ScenarioDiagnosticR\x05error\x12;\n" +
+	"\bwarnings\x18\x03 \x03(\v2\x1f.platform.v1.ScenarioDiagnosticR\bwarnings\"\x82\x05\n" +
 	"\bScenario\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1f\n" +
@@ -1374,7 +1531,10 @@ const file_platform_v1_scenario_proto_rawDesc = "" +
 	"\aresults\x18\v \x03(\v2\".platform.v1.Scenario.ResultsEntryR\aresults\x12\x16\n" +
 	"\x06source\x18\f \x01(\tR\x06source\x12%\n" +
 	"\x0eform_available\x18\r \x01(\bR\rformAvailable\x12%\n" +
-	"\x0esource_invalid\x18\x0e \x01(\bR\rsourceInvalid\x1aW\n" +
+	"\x0esource_invalid\x18\x0e \x01(\bR\rsourceInvalid\x12?\n" +
+	"\n" +
+	"validation\x18\x0f \x01(\v2\x1f.platform.v1.ScenarioValidationR\n" +
+	"validation\x1aW\n" +
 	"\fResultsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x121\n" +
 	"\x05value\x18\x02 \x01(\v2\x1b.platform.v1.ScenarioResultR\x05value:\x028\x01\"8\n" +
@@ -1399,7 +1559,7 @@ const file_platform_v1_scenario_proto_rawDesc = "" +
 	"\vscenario_id\x18\x02 \x01(\tR\n" +
 	"scenarioId\"H\n" +
 	"\x13GetScenarioResponse\x121\n" +
-	"\bscenario\x18\x01 \x01(\v2\x15.platform.v1.ScenarioR\bscenario\"\xb8\x03\n" +
+	"\bscenario\x18\x01 \x01(\v2\x15.platform.v1.ScenarioR\bscenario\"\xcc\x03\n" +
 	"\x15UpdateScenarioRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x1f\n" +
 	"\vscenario_id\x18\x02 \x01(\tR\n" +
@@ -1408,7 +1568,8 @@ const file_platform_v1_scenario_proto_rawDesc = "" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x120\n" +
 	"\x05texts\x18\x05 \x01(\v2\x1a.platform.v1.ScenarioTextsR\x05texts\x12<\n" +
 	"\tvariables\x18\x06 \x01(\v2\x1e.platform.v1.ScenarioVariablesR\tvariables\x12I\n" +
-	"\aresults\x18\a \x03(\v2/.platform.v1.UpdateScenarioRequest.ResultsEntryR\aresults\x1aW\n" +
+	"\aresults\x18\a \x03(\v2/.platform.v1.UpdateScenarioRequest.ResultsEntryR\aresults\x12\x12\n" +
+	"\x04mode\x18\b \x01(\tR\x04mode\x1aW\n" +
 	"\fResultsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x121\n" +
 	"\x05value\x18\x02 \x01(\v2\x1b.platform.v1.ScenarioResultR\x05value:\x028\x01\"K\n" +
@@ -1452,7 +1613,7 @@ func file_platform_v1_scenario_proto_rawDescGZIP() []byte {
 	return file_platform_v1_scenario_proto_rawDescData
 }
 
-var file_platform_v1_scenario_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_platform_v1_scenario_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_platform_v1_scenario_proto_goTypes = []any{
 	(*ScenarioVariable)(nil),           // 0: platform.v1.ScenarioVariable
 	(*ScenarioVariables)(nil),          // 1: platform.v1.ScenarioVariables
@@ -1460,63 +1621,69 @@ var file_platform_v1_scenario_proto_goTypes = []any{
 	(*PreviewScenarioResponse)(nil),    // 3: platform.v1.PreviewScenarioResponse
 	(*ScenarioResult)(nil),             // 4: platform.v1.ScenarioResult
 	(*ScenarioTexts)(nil),              // 5: platform.v1.ScenarioTexts
-	(*Scenario)(nil),                   // 6: platform.v1.Scenario
-	(*ScenarioTemplate)(nil),           // 7: platform.v1.ScenarioTemplate
-	(*ListScenariosRequest)(nil),       // 8: platform.v1.ListScenariosRequest
-	(*ListScenariosResponse)(nil),      // 9: platform.v1.ListScenariosResponse
-	(*CreateScenarioRequest)(nil),      // 10: platform.v1.CreateScenarioRequest
-	(*CreateScenarioResponse)(nil),     // 11: platform.v1.CreateScenarioResponse
-	(*GetScenarioRequest)(nil),         // 12: platform.v1.GetScenarioRequest
-	(*GetScenarioResponse)(nil),        // 13: platform.v1.GetScenarioResponse
-	(*UpdateScenarioRequest)(nil),      // 14: platform.v1.UpdateScenarioRequest
-	(*UpdateScenarioResponse)(nil),     // 15: platform.v1.UpdateScenarioResponse
-	(*DuplicateScenarioRequest)(nil),   // 16: platform.v1.DuplicateScenarioRequest
-	(*DuplicateScenarioResponse)(nil),  // 17: platform.v1.DuplicateScenarioResponse
-	(*SaveScenarioSourceRequest)(nil),  // 18: platform.v1.SaveScenarioSourceRequest
-	(*SaveScenarioSourceResponse)(nil), // 19: platform.v1.SaveScenarioSourceResponse
-	nil,                                // 20: platform.v1.PreviewScenarioRequest.ValuesEntry
-	nil,                                // 21: platform.v1.PreviewScenarioResponse.RepliesEntry
-	nil,                                // 22: platform.v1.Scenario.ResultsEntry
-	nil,                                // 23: platform.v1.UpdateScenarioRequest.ResultsEntry
+	(*ScenarioDiagnostic)(nil),         // 6: platform.v1.ScenarioDiagnostic
+	(*ScenarioValidation)(nil),         // 7: platform.v1.ScenarioValidation
+	(*Scenario)(nil),                   // 8: platform.v1.Scenario
+	(*ScenarioTemplate)(nil),           // 9: platform.v1.ScenarioTemplate
+	(*ListScenariosRequest)(nil),       // 10: platform.v1.ListScenariosRequest
+	(*ListScenariosResponse)(nil),      // 11: platform.v1.ListScenariosResponse
+	(*CreateScenarioRequest)(nil),      // 12: platform.v1.CreateScenarioRequest
+	(*CreateScenarioResponse)(nil),     // 13: platform.v1.CreateScenarioResponse
+	(*GetScenarioRequest)(nil),         // 14: platform.v1.GetScenarioRequest
+	(*GetScenarioResponse)(nil),        // 15: platform.v1.GetScenarioResponse
+	(*UpdateScenarioRequest)(nil),      // 16: platform.v1.UpdateScenarioRequest
+	(*UpdateScenarioResponse)(nil),     // 17: platform.v1.UpdateScenarioResponse
+	(*DuplicateScenarioRequest)(nil),   // 18: platform.v1.DuplicateScenarioRequest
+	(*DuplicateScenarioResponse)(nil),  // 19: platform.v1.DuplicateScenarioResponse
+	(*SaveScenarioSourceRequest)(nil),  // 20: platform.v1.SaveScenarioSourceRequest
+	(*SaveScenarioSourceResponse)(nil), // 21: platform.v1.SaveScenarioSourceResponse
+	nil,                                // 22: platform.v1.PreviewScenarioRequest.ValuesEntry
+	nil,                                // 23: platform.v1.PreviewScenarioResponse.RepliesEntry
+	nil,                                // 24: platform.v1.Scenario.ResultsEntry
+	nil,                                // 25: platform.v1.UpdateScenarioRequest.ResultsEntry
 }
 var file_platform_v1_scenario_proto_depIdxs = []int32{
 	0,  // 0: platform.v1.ScenarioVariables.items:type_name -> platform.v1.ScenarioVariable
-	20, // 1: platform.v1.PreviewScenarioRequest.values:type_name -> platform.v1.PreviewScenarioRequest.ValuesEntry
-	21, // 2: platform.v1.PreviewScenarioResponse.replies:type_name -> platform.v1.PreviewScenarioResponse.RepliesEntry
-	5,  // 3: platform.v1.Scenario.texts:type_name -> platform.v1.ScenarioTexts
-	1,  // 4: platform.v1.Scenario.variables:type_name -> platform.v1.ScenarioVariables
-	22, // 5: platform.v1.Scenario.results:type_name -> platform.v1.Scenario.ResultsEntry
-	6,  // 6: platform.v1.ListScenariosResponse.scenarios:type_name -> platform.v1.Scenario
-	7,  // 7: platform.v1.ListScenariosResponse.templates:type_name -> platform.v1.ScenarioTemplate
-	6,  // 8: platform.v1.CreateScenarioResponse.scenario:type_name -> platform.v1.Scenario
-	6,  // 9: platform.v1.GetScenarioResponse.scenario:type_name -> platform.v1.Scenario
-	5,  // 10: platform.v1.UpdateScenarioRequest.texts:type_name -> platform.v1.ScenarioTexts
-	1,  // 11: platform.v1.UpdateScenarioRequest.variables:type_name -> platform.v1.ScenarioVariables
-	23, // 12: platform.v1.UpdateScenarioRequest.results:type_name -> platform.v1.UpdateScenarioRequest.ResultsEntry
-	6,  // 13: platform.v1.UpdateScenarioResponse.scenario:type_name -> platform.v1.Scenario
-	6,  // 14: platform.v1.DuplicateScenarioResponse.scenario:type_name -> platform.v1.Scenario
-	6,  // 15: platform.v1.SaveScenarioSourceResponse.scenario:type_name -> platform.v1.Scenario
-	4,  // 16: platform.v1.Scenario.ResultsEntry.value:type_name -> platform.v1.ScenarioResult
-	4,  // 17: platform.v1.UpdateScenarioRequest.ResultsEntry.value:type_name -> platform.v1.ScenarioResult
-	8,  // 18: platform.v1.ScenarioService.ListScenarios:input_type -> platform.v1.ListScenariosRequest
-	10, // 19: platform.v1.ScenarioService.CreateScenario:input_type -> platform.v1.CreateScenarioRequest
-	12, // 20: platform.v1.ScenarioService.GetScenario:input_type -> platform.v1.GetScenarioRequest
-	14, // 21: platform.v1.ScenarioService.UpdateScenario:input_type -> platform.v1.UpdateScenarioRequest
-	16, // 22: platform.v1.ScenarioService.DuplicateScenario:input_type -> platform.v1.DuplicateScenarioRequest
-	18, // 23: platform.v1.ScenarioService.SaveScenarioSource:input_type -> platform.v1.SaveScenarioSourceRequest
-	2,  // 24: platform.v1.ScenarioService.PreviewScenario:input_type -> platform.v1.PreviewScenarioRequest
-	9,  // 25: platform.v1.ScenarioService.ListScenarios:output_type -> platform.v1.ListScenariosResponse
-	11, // 26: platform.v1.ScenarioService.CreateScenario:output_type -> platform.v1.CreateScenarioResponse
-	13, // 27: platform.v1.ScenarioService.GetScenario:output_type -> platform.v1.GetScenarioResponse
-	15, // 28: platform.v1.ScenarioService.UpdateScenario:output_type -> platform.v1.UpdateScenarioResponse
-	17, // 29: platform.v1.ScenarioService.DuplicateScenario:output_type -> platform.v1.DuplicateScenarioResponse
-	19, // 30: platform.v1.ScenarioService.SaveScenarioSource:output_type -> platform.v1.SaveScenarioSourceResponse
-	3,  // 31: platform.v1.ScenarioService.PreviewScenario:output_type -> platform.v1.PreviewScenarioResponse
-	25, // [25:32] is the sub-list for method output_type
-	18, // [18:25] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	22, // 1: platform.v1.PreviewScenarioRequest.values:type_name -> platform.v1.PreviewScenarioRequest.ValuesEntry
+	23, // 2: platform.v1.PreviewScenarioResponse.replies:type_name -> platform.v1.PreviewScenarioResponse.RepliesEntry
+	6,  // 3: platform.v1.PreviewScenarioResponse.warnings:type_name -> platform.v1.ScenarioDiagnostic
+	6,  // 4: platform.v1.ScenarioValidation.error:type_name -> platform.v1.ScenarioDiagnostic
+	6,  // 5: platform.v1.ScenarioValidation.warnings:type_name -> platform.v1.ScenarioDiagnostic
+	5,  // 6: platform.v1.Scenario.texts:type_name -> platform.v1.ScenarioTexts
+	1,  // 7: platform.v1.Scenario.variables:type_name -> platform.v1.ScenarioVariables
+	24, // 8: platform.v1.Scenario.results:type_name -> platform.v1.Scenario.ResultsEntry
+	7,  // 9: platform.v1.Scenario.validation:type_name -> platform.v1.ScenarioValidation
+	8,  // 10: platform.v1.ListScenariosResponse.scenarios:type_name -> platform.v1.Scenario
+	9,  // 11: platform.v1.ListScenariosResponse.templates:type_name -> platform.v1.ScenarioTemplate
+	8,  // 12: platform.v1.CreateScenarioResponse.scenario:type_name -> platform.v1.Scenario
+	8,  // 13: platform.v1.GetScenarioResponse.scenario:type_name -> platform.v1.Scenario
+	5,  // 14: platform.v1.UpdateScenarioRequest.texts:type_name -> platform.v1.ScenarioTexts
+	1,  // 15: platform.v1.UpdateScenarioRequest.variables:type_name -> platform.v1.ScenarioVariables
+	25, // 16: platform.v1.UpdateScenarioRequest.results:type_name -> platform.v1.UpdateScenarioRequest.ResultsEntry
+	8,  // 17: platform.v1.UpdateScenarioResponse.scenario:type_name -> platform.v1.Scenario
+	8,  // 18: platform.v1.DuplicateScenarioResponse.scenario:type_name -> platform.v1.Scenario
+	8,  // 19: platform.v1.SaveScenarioSourceResponse.scenario:type_name -> platform.v1.Scenario
+	4,  // 20: platform.v1.Scenario.ResultsEntry.value:type_name -> platform.v1.ScenarioResult
+	4,  // 21: platform.v1.UpdateScenarioRequest.ResultsEntry.value:type_name -> platform.v1.ScenarioResult
+	10, // 22: platform.v1.ScenarioService.ListScenarios:input_type -> platform.v1.ListScenariosRequest
+	12, // 23: platform.v1.ScenarioService.CreateScenario:input_type -> platform.v1.CreateScenarioRequest
+	14, // 24: platform.v1.ScenarioService.GetScenario:input_type -> platform.v1.GetScenarioRequest
+	16, // 25: platform.v1.ScenarioService.UpdateScenario:input_type -> platform.v1.UpdateScenarioRequest
+	18, // 26: platform.v1.ScenarioService.DuplicateScenario:input_type -> platform.v1.DuplicateScenarioRequest
+	20, // 27: platform.v1.ScenarioService.SaveScenarioSource:input_type -> platform.v1.SaveScenarioSourceRequest
+	2,  // 28: platform.v1.ScenarioService.PreviewScenario:input_type -> platform.v1.PreviewScenarioRequest
+	11, // 29: platform.v1.ScenarioService.ListScenarios:output_type -> platform.v1.ListScenariosResponse
+	13, // 30: platform.v1.ScenarioService.CreateScenario:output_type -> platform.v1.CreateScenarioResponse
+	15, // 31: platform.v1.ScenarioService.GetScenario:output_type -> platform.v1.GetScenarioResponse
+	17, // 32: platform.v1.ScenarioService.UpdateScenario:output_type -> platform.v1.UpdateScenarioResponse
+	19, // 33: platform.v1.ScenarioService.DuplicateScenario:output_type -> platform.v1.DuplicateScenarioResponse
+	21, // 34: platform.v1.ScenarioService.SaveScenarioSource:output_type -> platform.v1.SaveScenarioSourceResponse
+	3,  // 35: platform.v1.ScenarioService.PreviewScenario:output_type -> platform.v1.PreviewScenarioResponse
+	29, // [29:36] is the sub-list for method output_type
+	22, // [22:29] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_scenario_proto_init() }
@@ -1530,7 +1697,7 @@ func file_platform_v1_scenario_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_scenario_proto_rawDesc), len(file_platform_v1_scenario_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

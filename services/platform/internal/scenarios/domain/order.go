@@ -78,14 +78,3 @@ func (t Texts) ContainsNull() bool {
 	}
 	return false
 }
-
-// Use the same joined replies and transitions as the running order scenario.
-func OrderReplies(scenario *dialogue.Scenario) map[string]string {
-	first := scenario.Start()
-	retry := first.Advance(dialogue.Unknown)
-	replies := map[string]string{}
-	for _, step := range []dialogue.Step{first, retry, first.Advance(dialogue.Yes), first.Advance(dialogue.No), retry.Advance(dialogue.Unknown)} {
-		replies[step.NodeID()] = step.Text
-	}
-	return replies
-}

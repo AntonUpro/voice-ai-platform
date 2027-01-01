@@ -103,6 +103,8 @@ export interface ScenarioServiceUpdateScenarioBody {
   variables?: V1ScenarioVariables;
   /** Keyed by finish node ID. Omitted nodes keep their results. */
   results?: Record<string, V1ScenarioResult>;
+  /** Form only. Empty preserves the current mode. */
+  mode?: string;
 }
 
 export interface ProtobufAny {
@@ -362,6 +364,7 @@ export interface V1PreviewScenarioResponse {
   step?: string;
   field?: string;
   problem?: string;
+  warnings?: V1ScenarioDiagnostic[];
 }
 
 export interface V1PreviewVoiceResponse {
@@ -449,6 +452,14 @@ export interface V1Scenario {
   formAvailable?: boolean;
   /** True when source could not be parsed. Execution stays blocked. */
   sourceInvalid?: boolean;
+  /** Included on draft reads and writes, omitted in list summaries. */
+  validation?: V1ScenarioValidation;
+}
+
+export interface V1ScenarioDiagnostic {
+  step?: string;
+  field?: string;
+  message?: string;
 }
 
 export interface V1ScenarioResult {
@@ -468,6 +479,13 @@ export interface V1ScenarioTexts {
   agreement?: string;
   refusal?: string;
   undecided?: string;
+}
+
+export interface V1ScenarioValidation {
+  /** Structural admission only. Execution also requires successful substitution. */
+  canPublish?: boolean;
+  error?: V1ScenarioDiagnostic;
+  warnings?: V1ScenarioDiagnostic[];
 }
 
 export interface V1ScenarioVariable {

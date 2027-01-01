@@ -1926,6 +1926,10 @@
             "$ref": "#/definitions/v1ScenarioResult"
           },
           "description": "Keyed by finish node ID. Omitted nodes keep their results."
+        },
+        "mode": {
+          "type": "string",
+          "description": "Form only. Empty preserves the current mode."
         }
       }
     },
@@ -2517,6 +2521,13 @@
         },
         "problem": {
           "type": "string"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScenarioDiagnostic"
+          }
         }
       }
     },
@@ -2681,6 +2692,24 @@
         "sourceInvalid": {
           "type": "boolean",
           "description": "True when source could not be parsed. Execution stays blocked."
+        },
+        "validation": {
+          "$ref": "#/definitions/v1ScenarioValidation",
+          "description": "Included on draft reads and writes, omitted in list summaries."
+        }
+      }
+    },
+    "v1ScenarioDiagnostic": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
         }
       }
     },
@@ -2726,6 +2755,25 @@
         },
         "undecided": {
           "type": "string"
+        }
+      }
+    },
+    "v1ScenarioValidation": {
+      "type": "object",
+      "properties": {
+        "canPublish": {
+          "type": "boolean",
+          "description": "Structural admission only. Execution also requires successful substitution."
+        },
+        "error": {
+          "$ref": "#/definitions/v1ScenarioDiagnostic"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScenarioDiagnostic"
+          }
         }
       }
     },

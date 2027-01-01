@@ -31,20 +31,31 @@ var (
 	money  = regexp.MustCompile(`^[+-]?[0-9]+([.,][0-9]{1,2})?$`)
 )
 
+const MaxVariables = 100
+
+func (v Variable) ContainsNull() bool {
+	for _, value := range []string{v.Name, v.Description, v.Type, v.Example, v.DefaultValue} {
+		if strings.ContainsRune(value, 0) {
+			return true
+		}
+	}
+	return false
+}
+
 func ValidateVariables(defs []Variable) *Problem {
-	if len(defs) > 100 {
-		return &Problem{Message: "Допускается до 100 переменных"}
+	if len(defs) > MaxVariables {
+		return &Problem{Field: "variables", Message: "Допускается до 100 переменных"}
 	}
 	seen := map[string]bool{agentName: true, organizationName: true}
-	for _, v := range defs {
+	for i, v := range defs {
 		if !variableName.MatchString(v.Name) || seen[v.Name] {
-			return &Problem{Field: v.Name, Message: "Недопустимое или занятое имя переменной"}
+			return &Problem{Field: fmt.Sprintf("variables[%d].name", i), Message: "Недопустимое или занятое имя переменной"}
 		}
 		seen[v.Name] = true
 		if prepareValue[v.Type] == nil {
 			return &Problem{Field: v.Name, Message: "Неизвестный тип переменной"}
 		}
-		if strings.ContainsRune(v.Description, 0) || strings.ContainsRune(v.Example, 0) || strings.ContainsRune(v.DefaultValue, 0) {
+		if v.ContainsNull() {
 			return &Problem{Field: v.Name, Message: "Недопустимый символ"}
 		}
 	}

@@ -237,3 +237,103 @@ func TestDuplicateIsIndependentAndStaysInTheOrganization(t *testing.T) {
 		t.Fatal("empty title accepted:", err)
 	}
 }
+
+func TestDraftValidationAndPreview(t *testing.T) {
+	ctx, s := t.Context(), newStore().Service()
+	for _, tc := range []struct{ source, field, message string }{
+		{`{"nodes":{"x":{"text":"секрет\u0000"}}}`, "/nodes/x/text", "нулевой"},
+		{`{"nodes":{`, "байт", "синтаксиса"},
+		{`{"nodes":{"x":1,"x":2}}`, "/nodes/x", "Повторный"},
+		{`{"start_node":"x","nodes":{"x":{"type":"finish","text":"секрет"}}}`, "result", "результата"},
+		{`{"start_node":"x","nodes":{"x":{"type":"finish","text":42}}}`, "/nodes/x/text", "тип"},
+		{"", "", ""},
+	} {
+		d, err := s.Create(ctx, "", "org", application.CustomTemplate, "Тест", tc.source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		template, warnings, p := d.Validate()
+		preview, err := s.Preview(ctx, "", "org", application.PreviewInput{ScenarioID: d.ID, ExpectedRevision: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.source == "" {
+			if p != nil || template == nil || len(warnings) != 2 || preview.Problem != nil || preview.Replies["greeting"] != "Здравствуйте! Вам удобно говорить?" {
+				t.Fatal(warnings, p, preview)
+			}
+		} else if template != nil || p == nil || !strings.Contains(p.Field, tc.field) || !strings.Contains(p.Message, tc.message) || strings.Contains(p.Error(), "секрет") || preview.Problem == nil || *preview.Problem != *p || preview.Replies != nil {
+			t.Fatal(p, preview)
+		}
+	}
+}
+
+func TestFormModeAndIncompleteDraft(t *testing.T) {
+	ctx, s := t.Context(), newStore().Service()
+	d, err := s.Create(ctx, "", "org", domain.OrderTemplate, "Тест", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	texts := domain.Order().Texts()
+	for _, mode := range []string{"hybrid", "scripted"} {
+		texts.Question = "{{missing}}"
+		d, err = s.Update(ctx, "", "org", application.Edit{ID: d.ID, Title: d.Title, ExpectedRevision: d.Revision, Mode: mode, Texts: &texts})
+		if err != nil {
+			t.Fatal(err)
+		}
+		form, ok := d.Form()
+		template, _, p := d.Validate()
+		if !ok || form.Mode != mode || template != nil || p == nil || p.Step != "question" || p.Field != "missing" {
+			t.Fatal(form.Mode, p)
+		}
+	}
+}
+
+func TestInvalidDeclarationCanBeRepaired(t *testing.T) {
+	ctx, s := t.Context(), newStore().Service()
+	d, err := s.Create(ctx, "", "org", application.CustomTemplate, "Тест", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"", "agent_name", "order_id"} {
+		d, err = s.Update(ctx, "", "org", application.Edit{ID: d.ID, Title: d.Title, ExpectedRevision: d.Revision, Variables: []dialogue.Variable{{Name: name, Type: "text"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		template, _, p := d.Validate()
+		if (template != nil) != (name == "order_id") || (p == nil) != (name == "order_id") {
+			t.Fatal(p)
+		}
+	}
+}
+
+func TestPreparedDraftWarningsAndSafeErrors(t *testing.T) {
+	ctx, s := t.Context(), newStore().Service()
+	d, err := s.Create(ctx, "", "org", domain.OrderTemplate, "Тест", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	texts := domain.Order().Texts()
+	texts.Greeting, texts.Question = "{{x}}", "Я!"
+	d, err = s.Update(ctx, "", "org", application.Edit{ID: d.ID, ExpectedRevision: 1, Title: d.Title, Texts: &texts, Variables: []dialogue.Variable{{Name: "x", Type: "text"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview := func(value string) application.Preview {
+		t.Helper()
+		out, err := s.Preview(ctx, "", "org", application.PreviewInput{ScenarioID: d.ID, ExpectedRevision: 2, Values: map[string]string{"x": value}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	x := "секрет" + strings.Repeat("Я", 4088)
+	if out := preview(x); out.Problem != nil || len(out.Replies["question"]) != 8192 || len(out.Warnings) != 1 || out.Warnings[0].Step != "greeting" {
+		t.Fatal(out.Problem, out.Warnings)
+	}
+	for _, value := range []string{x + "!", "секрет\x00"} {
+		out := preview(value)
+		if out.Problem == nil || out.Replies != nil || strings.Contains(out.Problem.Error(), "секрет") {
+			t.Fatal("unsafe preview")
+		}
+	}
+}

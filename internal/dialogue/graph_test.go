@@ -1,6 +1,8 @@
 package dialogue_test
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -151,5 +153,100 @@ func TestFinishResult(t *testing.T) {
 		if _, err := dialogue.Compile([]byte(invalid)); err == nil {
 			t.Fatal("accepted invalid result", invalid)
 		}
+	}
+}
+
+func TestGraphProblemLocation(t *testing.T) {
+	for _, tc := range []struct{ from, to, step, field string }{
+		{`"start_node":"ask"`, `"start_node":"missing"`, "", "start_node"},
+		{`"type":"finish"`, `"type":"tool"`, "end", "type"},
+		{`"no":"end"`, `"no":"missing"`, "ask", "transitions.no"},
+		{`"unknown":"ask",`, "", "ask", "transitions.unknown"},
+		{`"nodes":{`, `"nodes":{"lost":{"type":"finish","text":"x"},`, "lost", "nodes"},
+		{`"type":"finish"`, `"type":"message","next":"end"`, "ask", "transitions.yes"},
+		{`"max_steps":4`, `"max_steps":65`, "", "max_steps"},
+	} {
+		_, err := dialogue.Compile([]byte(strings.Replace(script, tc.from, tc.to, 1)))
+		p, ok := errors.AsType[*dialogue.Problem](err)
+		if !ok || p.Step != tc.step || p.Field != tc.field || p.Message == "" {
+			t.Errorf("%s: %v", tc.from, err)
+		}
+	}
+}
+
+func TestDraftAdmission(t *testing.T) {
+	source := strings.Replace(script, `"type":"finish"`, `"type":"finish","result":{"code":"x","name":"Конец"}`, 1)
+	defs := []dialogue.Variable{{Name: "id", Type: "text", Required: true}}
+	for _, tc := range []struct {
+		source      string
+		defs        []dialogue.Variable
+		step, field string
+	}{
+		{script, defs, "end", "result"},
+		{source, nil, "ask", "id"},
+		{strings.Replace(source, "Заказ", strings.Repeat("я", 4097), 1), defs, "ask", "reply.text"},
+	} {
+		template, _, p := dialogue.CompileDraft([]byte(tc.source), tc.defs)
+		if template != nil || p == nil || p.Step != tc.step || p.Field != tc.field {
+			t.Fatal(template, p)
+		}
+	}
+	long := strings.Replace(strings.Replace(source, `,"silence":"end"`, "", 1), "Заказ", strings.Repeat("я", 3000), 1)
+	template, warnings, p := dialogue.CompileDraft([]byte(long), defs)
+	if template == nil || p != nil || len(warnings) != 2 || warnings[0].Step != "ask" || warnings[1].Step != "ask" {
+		t.Fatal(warnings, p)
+	}
+}
+
+func TestDraftLimits(t *testing.T) {
+	var defs []dialogue.Variable
+	for i := range 101 {
+		defs = append(defs, dialogue.Variable{Name: fmt.Sprintf("v%d", i), Type: "text"})
+	}
+	graph := func(count int) []byte {
+		var nodes []string
+		for i := 1; i < count; i++ {
+			nodes = append(nodes, fmt.Sprintf(`"%d":{"type":"message","text":"Я","next":"%d"}`, i, i+1))
+		}
+		nodes = append(nodes, fmt.Sprintf(`"%d":{"type":"finish","text":"!","result":{"code":"ok","name":"Конец"}}`, count))
+		return []byte(`{"start_node":"1","nodes":{` + strings.Join(nodes, ",") + `}}`)
+	}
+	for _, tc := range []struct {
+		nodes, variables int
+		field            string
+	}{{256, 100, ""}, {257, 100, "nodes"}, {256, 101, "variables"}} {
+		template, _, p := dialogue.CompileDraft(graph(tc.nodes), defs[:tc.variables])
+		if tc.field == "" {
+			if template == nil || p != nil {
+				t.Fatal(p)
+			}
+		} else if template != nil || p == nil || p.Field != tc.field {
+			t.Fatal(p)
+		}
+	}
+	for count, want := range map[int]dialogue.Outcome{64: dialogue.Finished, 65: dialogue.MaxStepsReached} {
+		scenario, err := dialogue.Load(graph(count), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := scenario.Start().Outcome; got != want {
+			t.Fatal(count, got)
+		}
+	}
+}
+
+func TestRepeatAndSilenceShareClarifications(t *testing.T) {
+	raw := strings.Replace(script, `"silence":"end"`, `"silence":"ask","repeat":"ask"`, 1)
+	scenario, err := dialogue.Load([]byte(raw), map[string]string{"id": "1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry, ok := scenario.Start().Silence()
+	if !ok || retry.Done() || retry.Advance(dialogue.Repeat).Outcome != dialogue.MaxClarificationsReached {
+		t.Fatal(retry)
+	}
+	end, ok := scenario.Start().Advance(dialogue.Repeat).Silence()
+	if !ok || end.Outcome != dialogue.MaxClarificationsReached {
+		t.Fatal(end)
 	}
 }
