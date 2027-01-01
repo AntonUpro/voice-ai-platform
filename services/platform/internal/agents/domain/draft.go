@@ -25,3 +25,12 @@ func ValidDetails(title, name, description string) bool {
 func validText(value string, limit int) bool {
 	return !strings.ContainsRune(value, 0) && utf8.RuneCountInString(value) <= limit
 }
+
+// PreviewCharacters returns zero for an invalid phrase.
+func PreviewCharacters(text string) int {
+	text = strings.TrimSpace(text)
+	if !validText(text, 200) {
+		return 0
+	}
+	return utf8.RuneCountInString(text)
+}

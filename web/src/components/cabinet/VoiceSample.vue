@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { identity } from '../../api/identity'
 import UiButton from '../ui/UiButton.vue'
 import type { V1AgentSpeech } from '../../api/generated/Api'
@@ -13,6 +13,7 @@ const props = defineProps<{
 const player = ref<HTMLAudioElement>()
 const loading = ref(false)
 const text = ref('')
+const invalid = computed(() => Array.from(text.value.trim()).length > 200 || text.value.includes('\0'))
 const custom = ref(false)
 const error = ref('')
 let request: AbortController | undefined
@@ -116,12 +117,12 @@ async function play(ownText: boolean) {
         <textarea
           name="previewText"
           v-model="text"
-          maxlength="200"
           rows="2"
           placeholder="Введите фразу до 200 символов"
         />
       </label>
-      <UiButton :disabled="loading || !text.trim()" @click="play(true)"
+      <small v-if="invalid" role="alert">Введите до 200 символов без нулевого байта.</small>
+      <UiButton :disabled="loading || invalid || !text.trim()" @click="play(true)"
         >Прослушать свой текст</UiButton
       >
     </template>

@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	_ "embed"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"io"
@@ -11,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/wav"
 )
 
 //go:embed models.json
@@ -57,9 +57,7 @@ func readSample(path string) []byte {
 	defer f.Close()
 	const limit = 2 << 20
 	b, err := io.ReadAll(io.LimitReader(f, limit+1))
-	if err != nil || len(b) <= 44 || len(b) > limit ||
-		string(b[:4]) != "RIFF" || string(b[8:16]) != "WAVEfmt " || string(b[36:40]) != "data" ||
-		binary.LittleEndian.Uint16(b[20:]) != 1 || binary.LittleEndian.Uint16(b[22:]) != 1 || binary.LittleEndian.Uint16(b[34:]) != 16 {
+	if err != nil || len(b) > limit || !wav.Valid(b) {
 		return nil
 	}
 	return b

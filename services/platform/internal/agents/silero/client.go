@@ -3,13 +3,13 @@ package silero
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/wav"
 )
 
 type Client struct{ URL string }
@@ -44,10 +44,9 @@ func (c Client) Synthesize(ctx context.Context, s domain.Speech, text string) ([
 		return nil, errors.New("synthesis failed")
 	}
 	const limit = 3 << 20
-	wav, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	if err != nil || len(wav) > limit || len(wav) <= 44 || string(wav[:4]) != "RIFF" || string(wav[8:16]) != "WAVEfmt " || string(wav[36:40]) != "data" ||
-		binary.LittleEndian.Uint32(wav[40:]) != uint32(len(wav)-44) {
+	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil || len(b) > limit || !wav.Valid(b) {
 		return nil, errors.New("invalid preview audio")
 	}
-	return wav, nil
+	return b, nil
 }

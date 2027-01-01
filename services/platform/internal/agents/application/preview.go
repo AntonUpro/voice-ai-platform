@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
@@ -25,13 +24,13 @@ type Synthesizer interface {
 
 func (s Service) PreviewVoice(ctx context.Context, token, org string, speech *agents.Speech, text string) ([]byte, error) {
 	text = strings.TrimSpace(text)
-	quantity := utf8.RuneCountInString(text)
+	quantity := agents.PreviewCharacters(text)
 	var id string
 	err := s.Repository.WithOrganization(ctx, token, org, true, func(role domain.Role, d Drafts) error {
 		if !role.Allows(domain.PreviewVoice) {
 			return identity.ErrForbidden
 		}
-		if quantity < 1 || quantity > 200 || strings.ContainsRune(text, 0) {
+		if quantity == 0 {
 			return ErrPhrase
 		}
 		if speech == nil {
