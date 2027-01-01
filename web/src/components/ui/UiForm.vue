@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import UiButton from './UiButton.vue'
-defineProps<{ submitLabel: string; busy?: boolean }>()
+defineProps<{ submitLabel: string; busy?: boolean; disabled?: boolean }>()
 defineEmits<{ submit: [] }>()
 
 // A fast response can re-enable the button before the second click.
@@ -10,10 +10,10 @@ function preventRepeat(event: MouseEvent) {
 </script>
 
 <template>
-  <form :aria-busy="busy" @submit.prevent="!busy && $emit('submit')">
+  <form :aria-busy="busy" @submit.prevent="!busy && !disabled && $emit('submit')">
     <slot />
     <div>
-      <UiButton primary type="submit" :disabled="busy" @click="preventRepeat">
+      <UiButton primary type="submit" :disabled="busy || disabled" @click="preventRepeat">
         {{ busy ? 'Отправляем…' : submitLabel }}
       </UiButton>
       <slot name="actions" />

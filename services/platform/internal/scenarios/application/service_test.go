@@ -210,7 +210,7 @@ func TestDuplicateIsIndependentAndStaysInTheOrganization(t *testing.T) {
 	}
 	orig = st.drafts["org"][orig.ID]
 
-	dup, err := s.Duplicate(ctx, "", "org", orig.ID, "Копия")
+	dup, err := s.Duplicate(ctx, "", "org", orig.ID, "Копия", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,13 +227,13 @@ func TestDuplicateIsIndependentAndStaysInTheOrganization(t *testing.T) {
 		t.Fatal("editing the copy changed the original")
 	}
 
-	if _, err := s.Duplicate(ctx, "", "other", orig.ID, "Чужая"); err != application.ErrNotFound {
+	if _, err := s.Duplicate(ctx, "", "other", orig.ID, "Чужая", nil); err != application.ErrNotFound {
 		t.Fatal("copy from another organization:", err)
 	}
-	if _, err := s.Duplicate(ctx, "", "viewer", orig.ID, "x"); err == nil {
+	if _, err := s.Duplicate(ctx, "", "viewer", orig.ID, "x", nil); err == nil {
 		t.Fatal("viewer duplicated a scenario")
 	}
-	if _, err := s.Duplicate(ctx, "", "org", orig.ID, " "); err != application.ErrInvalid {
+	if _, err := s.Duplicate(ctx, "", "org", orig.ID, " ", nil); err != application.ErrInvalid {
 		t.Fatal("empty title accepted:", err)
 	}
 }

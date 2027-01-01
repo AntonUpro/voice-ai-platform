@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
-import { identity, requestError } from '../api/identity'
+import DraftStatus from '../components/cabinet/DraftStatus.vue'
+import { copyTitle, useDraft } from '../components/cabinet/useDraft'
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { identity } from '../api/identity'
 import type {
   V1ListScenariosResponse,
   V1Scenario,
@@ -39,7 +41,7 @@ const assignedResults = computed(() =>
   Object.fromEntries(
     Object.entries(results.value).filter(
       ([key, result]) =>
-        props.scenario?.results?.[key] || result.code != null || result.name != null,
+        current.value?.results?.[key] || result.code != null || result.name != null,
     ),
   ),
 )
@@ -77,10 +79,8 @@ function create(templateId: string, name = title.value, source?: string) {
     return base + '/' + data.scenario.id
   }, '')
 }
-const copyTitle = () => [...(title.value + ' (копия)')].slice(0, 256).join('')
-
 const mode = ref(props.scenario?.mode ?? 'scripted')
-const validation = ref(props.scenario?.validation)
+
 function diagnostic(issue: V1ScenarioDiagnostic) {
   const step = issue.step ?? ''
   const label =
@@ -91,192 +91,102 @@ function diagnostic(issue: V1ScenarioDiagnostic) {
     .filter(Boolean)
     .join(' · ')
 }
-const revision = ref(props.scenario?.revision)
-// The form edits the template structure. Any other graph is edited as JSON.
-const formAvailable = ref(props.scenario?.formAvailable ?? false)
-const view = ref<'form' | 'json'>(formAvailable.value ? 'form' : 'json')
-const savedSource = ref(props.scenario?.source ?? '')
-const sourceText = ref(savedSource.value)
-const sourceInvalid = ref(props.scenario?.sourceInvalid ?? false)
-const sourceBusy = ref(false)
-const sourceStatus = ref('')
-const confirming = ref(false)
-let applying = false
-// The unsaved JSON went into a copy, so leaving must not warn about it.
-let copiedSource = false
-const saving = ref(false)
-const dirty = ref(false)
-const checkingStale = computed(
-  () => dirty.value || saving.value || sourceBusy.value || sourceText.value !== savedSource.value,
-)
-const status = ref('')
-const error = ref('')
-let timer: number | undefined
-let changes = 0
-let saved = 0
-let pending: Promise<void> | undefined
-
-function warnBeforeUnload(event: BeforeUnloadEvent) {
-  if (saved !== changes || sourceText.value !== savedSource.value) event.preventDefault()
-}
-
-async function flush() {
-  if (pending) await pending
-  if (saved !== changes && !error.value) await save()
-}
-
-async function leaveEditor() {
-  await flush()
-  return (
-    (saved === changes && (copiedSource || sourceText.value === savedSource.value)) ||
-    window.confirm('Изменения не сохранены. Уйти со страницы и потерять их?')
-  )
-}
-
-function schedule() {
-  window.clearTimeout(timer)
-  timer = window.setTimeout(save, 1200)
-}
-if (editable && props.scenario) {
-  onBeforeRouteLeave(leaveEditor)
-  onBeforeRouteUpdate(leaveEditor)
-  window.addEventListener('beforeunload', warnBeforeUnload)
-  watch(
-    [title, mode, texts, results, variables],
-    () => {
-      if (applying) return
-      changes++
-      dirty.value = true
-      status.value = 'Есть несохранённые изменения'
-      schedule()
-    },
-    { deep: true },
-  )
-}
-let disposed = false
-onUnmounted(() => {
-  window.removeEventListener('beforeunload', warnBeforeUnload)
-  disposed = true
-  window.clearTimeout(timer)
+const view = ref<'form' | 'json'>(props.scenario?.formAvailable ? 'form' : 'json')
+const sourceText = ref(props.scenario?.source ?? '')
+const formFields = () => ({
+  texts: texts.value,
+  results: assignedResults.value,
+  mode: mode.value,
 })
-
-function save() {
-  pending ??= persist().finally(() => {
-    pending = undefined
+const definitions = () => ({ items: variables.value })
+const { last, saving, dirty, status, error, conflict, confirming, save, flush, reload, copy } =
+  useDraft<V1Scenario>({
+    initial: props.scenario && editable ? props.scenario : undefined,
+    run: props.run,
+    fields: () => [
+      title.value,
+      mode.value,
+      texts.value,
+      results.value,
+      variables.value,
+      sourceText.value,
+    ],
+    valid: () => !!title.value.trim(),
+    read: async () =>
+      (await identity.scenarioServiceGetScenario(id, page, { cache: 'no-store' })).data.scenario,
+    write: async (expectedRevision, confirmCustom) => {
+      const common = { title: title.value, variables: definitions(), expectedRevision }
+      if (view.value === 'json') {
+        const { data } = await identity.scenarioServiceSaveScenarioSource(id, page, {
+          ...common,
+          source: sourceText.value,
+          confirmCustom,
+        })
+        if (data.requiresConfirmation) return
+        if (!data.scenario) throw new Error()
+        return data.scenario
+      }
+      const { data } = await identity.scenarioServiceUpdateScenario(id, page, {
+        ...common,
+        ...formFields(),
+      })
+      if (!data.scenario) throw new Error()
+      return data.scenario
+    },
+    apply(scenario) {
+      title.value = scenario.title ?? ''
+      mode.value = scenario.mode ?? 'scripted'
+      sourceText.value = scenario.source ?? ''
+      if (!scenario.formAvailable) view.value = 'json'
+      texts.value = { ...scenario.texts }
+      results.value = Object.fromEntries(
+        endings.map((key) => [key, { ...scenario.results?.[key] }]),
+      )
+      variables.value = (scenario.variables?.items ?? []).map((v) => ({ ...v }))
+    },
+    copy: async () => {
+      const { data } = await identity.scenarioServiceDuplicateScenario(id, page, {
+        title: copyTitle(title.value),
+        snapshot: {
+          source: sourceText.value,
+          variables: definitions(),
+          ...(view.value === 'form' ? formFields() : {}),
+        },
+      })
+      if (!data.scenario?.id) throw new Error()
+      return base + '/' + data.scenario.id
+    },
   })
-  return pending
-}
-
-async function persist() {
-  if (disposed || saving.value || !props.scenario || !title.value.trim()) return
-  window.clearTimeout(timer)
-  const sent = changes
-  saving.value = true
-  error.value = ''
-  try {
-    const { data } = await identity.scenarioServiceUpdateScenario(id, page, {
-      title: title.value,
-      expectedRevision: revision.value,
-      mode: view.value === 'form' ? mode.value : undefined,
-      texts: formAvailable.value ? { ...texts.value } : undefined,
-      results: formAvailable.value ? assignedResults.value : undefined,
-      variables: { items: variables.value.map((v) => ({ ...v })) },
-    })
-    if (!data.scenario?.revision) throw new Error()
-    validation.value = data.scenario.validation
-    revision.value = data.scenario.revision
-    savedSource.value = data.scenario.source ?? ''
-    if (view.value === 'form') sourceText.value = savedSource.value
-    saved = sent
-    dirty.value = sent !== changes
-    if (sent === changes) status.value = 'Черновик сохранён'
-    else if (!disposed) schedule()
-  } catch (reason) {
-    if (disposed) return
-    if (reason instanceof Response && [401, 403, 404].includes(reason.status)) {
-      void props.run(async () => {
-        throw reason
-      }, '')
-      return
-    }
-    error.value =
-      reason instanceof Response && reason.status === 409
-        ? 'Черновик изменён другим сотрудником. Скопируйте свои правки и обновите страницу.'
-        : requestError(reason)
-  } finally {
-    saving.value = false
-  }
-}
-
-// Show what the server stored, without treating it as an edit to autosave.
-async function apply(scenario: V1Scenario) {
-  applying = true
-  validation.value = scenario.validation
-  mode.value = scenario.mode ?? 'scripted'
-  revision.value = scenario.revision
-  formAvailable.value = scenario.formAvailable ?? false
-  sourceInvalid.value = scenario.sourceInvalid ?? false
-  savedSource.value = sourceText.value = scenario.source ?? ''
-  texts.value = { ...scenario.texts }
-  results.value = Object.fromEntries(endings.map((key) => [key, { ...scenario.results?.[key] }]))
-  await nextTick()
-  applying = false
-}
+const current = computed(() => last.value ?? props.scenario)
+const revision = computed(() => current.value?.revision)
+const validation = computed(() => current.value?.validation)
+const formAvailable = computed(() => current.value?.formAvailable)
+const checkingStale = computed(() => dirty.value || saving.value)
 
 async function showJson() {
   if (view.value === 'json') return
   await flush()
-  sourceText.value = savedSource.value
-  view.value = 'json'
+  if (!dirty.value && !conflict.value) view.value = 'json'
 }
 
-async function saveSource(confirm = false) {
-  confirming.value = false
-  await flush()
-  if (disposed || sourceBusy.value) return
-  sourceBusy.value = true
-  error.value = ''
-  try {
-    const { data } = await identity.scenarioServiceSaveScenarioSource(id, page, {
-      expectedRevision: revision.value,
-      source: sourceText.value,
-      confirmCustom: confirm,
-    })
-    if (data.requiresConfirmation) {
-      confirming.value = true
-      return
-    }
-    if (!data.scenario?.revision) throw new Error()
-    await apply(data.scenario)
-    sourceStatus.value = data.scenario.sourceInvalid
-      ? 'Текст сохранён, но JSON не разобран'
-      : 'JSON сохранён'
-  } catch (reason) {
-    error.value =
-      reason instanceof Response && reason.status === 409
-        ? 'Черновик изменён другим сотрудником. Скопируйте свой JSON и обновите страницу.'
-        : requestError(reason)
-  } finally {
-    sourceBusy.value = false
+function comparison(scenario?: V1Scenario): Record<string, unknown> {
+  const fields: Record<string, unknown> = {
+    Название: scenario ? scenario.title : title.value,
+    Переменные: scenario ? (scenario.variables?.items ?? []) : variables.value,
   }
-}
-
-function copy(source?: string) {
-  return props.run(async () => {
-    await flush()
-    const { data } = source
-      ? await identity.scenarioServiceCreateScenario(id, {
-          title: copyTitle(),
-          templateId: 'custom',
-          source,
-        })
-      : await identity.scenarioServiceDuplicateScenario(id, page, {
-          title: copyTitle(),
-        })
-    if (!data.scenario?.id) throw new Error()
-    copiedSource = !!source
-    return base + '/' + data.scenario.id
-  }, '')
+  if (view.value === 'json') {
+    fields['JSON графа'] = scenario ? scenario.source : sourceText.value
+  } else {
+    fields['Режим'] = scenario ? scenario.mode : mode.value
+    for (const key of Object.keys(labels) as (keyof V1ScenarioTexts)[]) {
+      fields[labels[key]] = scenario ? scenario.texts?.[key] : texts.value[key]
+    }
+    fields['Результаты'] = scenario ? scenario.results : assignedResults.value
+    if (conflict.value && !conflict.value.formAvailable) {
+      fields['JSON графа'] = scenario?.source
+    }
+  }
+  return fields
 }
 </script>
 
@@ -366,12 +276,12 @@ function copy(source?: string) {
       <div v-if="editable" class="row" role="group" aria-label="Режим редактора">
         <UiButton
           :primary="view === 'form'"
-          :disabled="!formAvailable || sourceText !== savedSource"
+          :disabled="!formAvailable || dirty || saving || !!conflict"
           @click="view = 'form'"
           >Форма</UiButton
         >
         <UiButton :primary="view === 'json'" @click="showJson">JSON</UiButton>
-        <UiButton @click="copy()">Дублировать</UiButton>
+        <UiButton :disabled="saving" @click="copy()">Дублировать</UiButton>
       </div>
       <small v-if="editable && view === 'json' && !formAvailable"
         >Структура графа отличается от шаблона, поэтому форма недоступна. Она вернётся, когда граф
@@ -382,7 +292,8 @@ function copy(source?: string) {
         class="panel"
         submit-label="Сохранить черновик"
         :busy="saving"
-        @submit="save"
+        :disabled="!!conflict"
+        @submit="save()"
       >
         <UiField
           v-model="title"
@@ -453,8 +364,17 @@ function copy(source?: string) {
             >Добавить переменную</UiButton
           >
         </div>
-        <p v-if="error" role="alert">{{ error }}</p>
-        <small v-else role="status">{{ saving ? 'Сохраняем изменения…' : status }}</small>
+        <DraftStatus
+          :last="last"
+          :saving="saving"
+          :error="error"
+          :status="status"
+          :conflict="conflict"
+          :local="comparison()"
+          :remote="comparison(conflict)"
+          @reload="reload"
+          @copy="copy"
+        />
       </UiForm>
       <section v-else-if="!formAvailable" class="panel">
         <p>Сценарий создан в JSON-редакторе. Ниже можно проверить реплики.</p>
@@ -472,8 +392,9 @@ function copy(source?: string) {
         v-if="editable && view === 'json'"
         class="panel"
         submit-label="Сохранить JSON"
-        :busy="sourceBusy"
-        @submit="saveSource()"
+        :busy="saving"
+        :disabled="!!conflict"
+        @submit="save()"
       >
         <h2>JSON графа</h2>
         <small
@@ -485,24 +406,23 @@ function copy(source?: string) {
           >Граф
           <textarea v-model="sourceText" name="source" rows="18" spellcheck="false"></textarea>
         </label>
-        <p v-if="sourceInvalid" role="alert">
+        <p v-if="current?.sourceInvalid" role="alert">
           JSON не разобран. Текст сохранён как черновик. Исправьте его и сохраните снова.
         </p>
-        <p v-if="error" role="alert">{{ error }}</p>
-        <small v-else role="status">{{ sourceStatus }}</small>
+        <small v-if="!dirty && status === 'Черновик сохранён'" role="status">JSON сохранён</small>
       </UiForm>
       <UiConfirm
         v-if="confirming"
         title="Граф станет пользовательским"
         confirm-label="Сохранить граф"
-        @confirm="saveSource(true)"
+        @confirm="save(true)"
         @cancel="confirming = false"
       >
         <p>
           Структура перестанет соответствовать шаблону «Подтверждение заказа», и форма станет
           недоступна. Отмена оставит прежний вариант. Можно сохранить эти правки в копии.
         </p>
-        <UiButton @click="copy(sourceText)">Создать копию с этим JSON</UiButton>
+        <UiButton @click="copy()">Создать копию с этим JSON</UiButton>
       </UiConfirm>
       <section v-if="validation" class="panel" aria-live="polite">
         <h2>Проверка сценария</h2>

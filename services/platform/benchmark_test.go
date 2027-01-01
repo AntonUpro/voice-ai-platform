@@ -330,7 +330,7 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 	case "GetScenario":
 		return func() error { _, err := svc.Get(ctx, token, org, draft.ID); return err }
 	case "DuplicateScenario":
-		return func() error { _, err := svc.Duplicate(ctx, token, org, draft.ID, "Copy"); return err }
+		return func() error { _, err := svc.Duplicate(ctx, token, org, draft.ID, "Copy", nil); return err }
 	case "SaveScenarioSource":
 		source, err := draft.Text()
 		if err != nil {

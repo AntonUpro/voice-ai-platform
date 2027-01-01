@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
@@ -34,6 +35,8 @@ type Draft struct {
 	Source           *string
 	Variables        []dialogue.Variable
 	OrganizationName string
+	UpdatedAt        time.Time
+	UpdatedBy        string
 }
 
 // Form returns the graph for the order form while it still fits the template.
@@ -122,9 +125,14 @@ func (s Service) Create(ctx context.Context, token, org, template, title, source
 	return out, err
 }
 
+type Snapshot struct {
+	Source string
+	Edit   Edit
+}
+
 // Duplicate starts an independent draft from the current one. Only a draft of
 // the same organization is visible, so another organization's ID is not found.
-func (s Service) Duplicate(ctx context.Context, token, org, id, title string) (Draft, error) {
+func (s Service) Duplicate(ctx context.Context, token, org, id, title string, snapshot *Snapshot) (Draft, error) {
 	var out Draft
 	err := s.Repository.WithOrganization(ctx, token, org, true, func(role roles.Role, d Drafts) error {
 		if !role.Allows(roles.EditAgentsAndScenarios) {
@@ -140,6 +148,23 @@ func (s Service) Duplicate(ctx context.Context, token, org, id, title string) (D
 		copy, err := d.Get(ctx, id)
 		if err != nil {
 			return err
+		}
+		if snapshot != nil {
+			if !validSource(snapshot.Source) {
+				return ErrInvalid
+			}
+			copy.Graph, copy.Editor = []byte("{}"), []byte("{}")
+			copy.setSource(snapshot.Source)
+			if snapshot.Edit.Variables == nil {
+				return ErrInvalid
+			}
+			if snapshot.Edit.Texts == nil && snapshot.Edit.Mode == "" && len(snapshot.Edit.Results) == 0 {
+				if err := copy.setVariables(snapshot.Edit.Variables); err != nil {
+					return err
+				}
+			} else if err := copy.apply(snapshot.Edit); err != nil {
+				return err
+			}
 		}
 		copy.ID, copy.Title = "", title
 		out, err = d.CreateWithAudit(ctx, copy)
@@ -212,7 +237,7 @@ func (s Service) Update(ctx context.Context, token, org string, e Edit) (Draft, 
 			return ErrNotFound
 		}
 		title := strings.TrimSpace(e.Title)
-		if !validTitle(title) || e.ExpectedRevision < 1 || strings.ContainsRune(e.Mode, 0) || (e.Texts != nil && e.Texts.ContainsNull()) {
+		if !validTitle(title) || e.ExpectedRevision < 1 {
 			return ErrInvalid
 		}
 		current, err := d.Get(ctx, e.ID)
@@ -222,33 +247,8 @@ func (s Service) Update(ctx context.Context, token, org string, e Edit) (Draft, 
 		if current.Revision != e.ExpectedRevision {
 			return ErrConflict
 		}
-		if e.Variables != nil {
-			if len(e.Variables) > dialogue.MaxVariables || slices.ContainsFunc(e.Variables, dialogue.Variable.ContainsNull) {
-				return ErrInvalid
-			}
-			current.Variables = e.Variables
-		}
-		if form, ok := current.Form(); ok {
-			if e.Texts == nil {
-				return ErrInvalid
-			}
-			for id, result := range e.Results {
-				node := form.Nodes[id]
-				if node == nil || node.Type != "finish" || strings.ContainsRune(result.Code, 0) || strings.ContainsRune(result.Name, 0) {
-					return ErrInvalid
-				}
-				node.Result = &result
-			}
-			if e.Mode != "" {
-				form.Mode = e.Mode
-			}
-			form.SetTexts(*e.Texts)
-			if current.Graph, err = json.Marshal(form); err != nil {
-				return err
-			}
-		} else if e.Mode != "" || e.Texts != nil || len(e.Results) > 0 {
-			// The form cannot describe this graph. Only JSON edits it.
-			return ErrInvalid
+		if err := current.apply(e); err != nil {
+			return err
 		}
 		current.Title = title
 		out, err = d.Update(ctx, current)
@@ -257,11 +257,56 @@ func (s Service) Update(ctx context.Context, token, org string, e Edit) (Draft, 
 	return out, err
 }
 
+func (current *Draft) setVariables(variables []dialogue.Variable) error {
+	if variables != nil {
+		if len(variables) > dialogue.MaxVariables || slices.ContainsFunc(variables, dialogue.Variable.ContainsNull) {
+			return ErrInvalid
+		}
+		current.Variables = variables
+	}
+	return nil
+}
+
+func (current *Draft) apply(e Edit) error {
+	if strings.ContainsRune(e.Mode, 0) || (e.Texts != nil && e.Texts.ContainsNull()) {
+		return ErrInvalid
+	}
+	if err := current.setVariables(e.Variables); err != nil {
+		return err
+	}
+	if form, ok := current.Form(); ok {
+		if e.Texts == nil {
+			return ErrInvalid
+		}
+		for id, result := range e.Results {
+			node := form.Nodes[id]
+			if node == nil || node.Type != "finish" || strings.ContainsRune(result.Code, 0) || strings.ContainsRune(result.Name, 0) {
+				return ErrInvalid
+			}
+			node.Result = &result
+		}
+		if e.Mode != "" {
+			form.Mode = e.Mode
+		}
+		form.SetTexts(*e.Texts)
+		var err error
+		if current.Graph, err = json.Marshal(form); err != nil {
+			return err
+		}
+	} else if e.Mode != "" || e.Texts != nil || len(e.Results) > 0 {
+		// The form cannot describe this graph. Only JSON edits it.
+		return ErrInvalid
+	}
+	return nil
+}
+
 type SourceEdit struct {
 	ID               string
 	ExpectedRevision int32
 	Source           string
 	Confirm          bool
+	Title            *string
+	Variables        []dialogue.Variable
 }
 
 // SaveSource stores the editor text. A text that is not a usable graph is kept
@@ -285,6 +330,15 @@ func (s Service) SaveSource(ctx context.Context, token, org string, e SourceEdit
 		}
 		if current.Revision != e.ExpectedRevision {
 			return ErrConflict
+		}
+		if e.Title != nil {
+			current.Title = strings.TrimSpace(*e.Title)
+			if !validTitle(current.Title) {
+				return ErrInvalid
+			}
+		}
+		if err := current.setVariables(e.Variables); err != nil {
+			return err
 		}
 		_, wasForm := domain.Form(current.Graph)
 		current.setSource(e.Source)

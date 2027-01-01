@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type Server struct {
@@ -62,6 +63,7 @@ func diagnostics(problems []dialogue.Problem) []*pb.ScenarioDiagnostic {
 
 func scenario(a app.Draft) (*pb.Scenario, error) {
 	out := summary(a.Summary)
+	out.UpdatedAt, out.UpdatedBy = timestamppb.New(a.UpdatedAt), a.UpdatedBy
 	_, warnings, problem := a.Validate()
 	out.Validation = &pb.ScenarioValidation{CanPublish: problem == nil, Warnings: diagnostics(warnings)}
 	if problem != nil {
@@ -108,13 +110,17 @@ func (s *Server) CreateScenario(ctx context.Context, r *pb.CreateScenarioRequest
 }
 
 func (s *Server) DuplicateScenario(ctx context.Context, r *pb.DuplicateScenarioRequest) (*pb.DuplicateScenarioResponse, error) {
-	a, err := one(s.Service.Duplicate(ctx, token(ctx), r.OrganizationId, r.ScenarioId, r.Title))
+	var snapshot *app.Snapshot
+	if v := r.Snapshot; v != nil {
+		snapshot = &app.Snapshot{Source: v.Source, Edit: draftEdit(v.Mode, v.Texts, v.Results, v.Variables)}
+	}
+	a, err := one(s.Service.Duplicate(ctx, token(ctx), r.OrganizationId, r.ScenarioId, r.Title, snapshot))
 	return &pb.DuplicateScenarioResponse{Scenario: a}, err
 }
 
 func (s *Server) SaveScenarioSource(ctx context.Context, r *pb.SaveScenarioSourceRequest) (*pb.SaveScenarioSourceResponse, error) {
 	draft, confirm, err := s.Service.SaveSource(ctx, token(ctx), r.OrganizationId, app.SourceEdit{
-		ID: r.ScenarioId, ExpectedRevision: r.ExpectedRevision, Source: r.Source, Confirm: r.ConfirmCustom,
+		ID: r.ScenarioId, ExpectedRevision: r.ExpectedRevision, Source: r.Source, Confirm: r.ConfirmCustom, Title: r.Title, Variables: variableDefinitions(r.Variables),
 	})
 	if confirm {
 		return &pb.SaveScenarioSourceResponse{RequiresConfirmation: true}, nil
@@ -143,21 +149,33 @@ func (s *Server) GetScenario(ctx context.Context, r *pb.GetScenarioRequest) (*pb
 	return &pb.GetScenarioResponse{Scenario: a}, err
 }
 
-func (s *Server) UpdateScenario(ctx context.Context, r *pb.UpdateScenarioRequest) (*pb.UpdateScenarioResponse, error) {
-	edit := app.Edit{Mode: r.Mode, ID: r.ScenarioId, Title: r.Title, ExpectedRevision: r.ExpectedRevision}
-	if t := r.Texts; t != nil {
+func draftEdit(mode string, texts *pb.ScenarioTexts, results map[string]*pb.ScenarioResult, variables *pb.ScenarioVariables) app.Edit {
+	edit := app.Edit{Mode: mode}
+	if t := texts; t != nil {
 		edit.Texts = &domain.Texts{Greeting: t.Greeting, Question: t.Question, Clarification: t.Clarification, Agreement: t.Agreement, Refusal: t.Refusal, Undecided: t.Undecided}
 	}
-	edit.Results = make(map[string]dialogue.Result, len(r.Results))
-	for id, r := range r.Results {
+	edit.Results = make(map[string]dialogue.Result, len(results))
+	for id, r := range results {
 		edit.Results[id] = dialogue.Result{Code: r.GetCode(), Name: r.GetName()}
 	}
-	if r.Variables != nil {
-		edit.Variables = make([]dialogue.Variable, len(r.Variables.Items))
-		for i, v := range r.Variables.Items {
-			edit.Variables[i] = dialogue.Variable{Name: v.GetName(), Description: v.GetDescription(), Type: v.GetType(), Required: v.GetRequired(), Example: v.GetExample(), DefaultValue: v.GetDefaultValue()}
+	edit.Variables = variableDefinitions(variables)
+	return edit
+}
+
+func variableDefinitions(variables *pb.ScenarioVariables) []dialogue.Variable {
+	var items []dialogue.Variable
+	if variables != nil {
+		items = make([]dialogue.Variable, len(variables.Items))
+		for i, v := range variables.Items {
+			items[i] = dialogue.Variable{Name: v.GetName(), Description: v.GetDescription(), Type: v.GetType(), Required: v.GetRequired(), Example: v.GetExample(), DefaultValue: v.GetDefaultValue()}
 		}
 	}
+	return items
+}
+
+func (s *Server) UpdateScenario(ctx context.Context, r *pb.UpdateScenarioRequest) (*pb.UpdateScenarioResponse, error) {
+	edit := draftEdit(r.Mode, r.Texts, r.Results, r.Variables)
+	edit.ID, edit.Title, edit.ExpectedRevision = r.ScenarioId, r.Title, r.ExpectedRevision
 	a, err := one(s.Service.Update(ctx, token(ctx), r.OrganizationId, edit))
 	return &pb.UpdateScenarioResponse{Scenario: a}, err
 }

@@ -35,7 +35,7 @@ echo 'PostgreSQL / Identity'
 IDENTITY_TEST_DATABASE_URL="$admin" go test -count=1 -v -run '^TestPostgres' ./services/platform/internal/identity
 
 PLATFORM_BENCH_DATABASE_URL="postgresql://voice_app@/postgres?host=$tmp&port=5432" \
-    go test -run '^$' -bench '^BenchmarkPostgres$/^Organizations$/^(ListScenarios|GetScenario|CreateScenario|UpdateScenario|PreviewScenario|DuplicateScenario|SaveScenarioSource)$' -benchmem -benchtime=50x -cpu=2 ./services/platform
+    go test -run '^$' -bench '^BenchmarkPostgres$/^Organizations$/^(ListAgents|GetAgent|CreateAgent|UpdateAgent|ListScenarios|GetScenario|CreateScenario|UpdateScenario|PreviewScenario|DuplicateScenario|SaveScenarioSource)$' -benchmem -benchtime=50x -cpu=2 ./services/platform
 
 echo 'Mailpit'
 mailpit=$(docker run -d --rm -p 127.0.0.1::1025 -p 127.0.0.1::8025 axllent/mailpit:latest)

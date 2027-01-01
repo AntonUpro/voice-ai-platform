@@ -99,6 +99,8 @@ async function checkScenarios(anna, boris, admin, viewer) {
   assert.equal(created.status(), 200)
   const { scenario } = await created.json()
   assert.equal(scenario.revision, 1)
+  assert.equal(scenario.updatedBy, 'Boris')
+  assert.ok(Date.parse(scenario.updatedAt))
   assert.equal(scenario.texts.agreement, 'Спасибо за согласие!')
   const { members } = await (await admin.request.get(api(anna.id) + '/members')).json()
   const { events } = await (await admin.request.get(api(anna.id) + '/audit')).json()
@@ -212,7 +214,8 @@ async function checkScenarios(anna, boris, admin, viewer) {
   await checkJsonEditor(admin, viewer, anna.id, boris.id, item)
   return async () => {
     await denied()
-    assert.deepEqual(await read(viewer, item), copy)
+    // Operators have no access to the organization directory.
+    assert.deepEqual(await read(viewer, item), { ...copy, updatedBy: '' })
     assert.equal((await preview(viewer, item, {}, 1)).status(), 200)
     const firstAgent = async (org) =>
       (await (await admin.request.get(api(org) + '/agents')).json()).agents[0].id
@@ -607,6 +610,8 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   const { agent } = await created.json()
   const saved = await (await anna.page.request.get(agents + '/' + agent.id)).json()
   assert.deepEqual(saved.agent, {
+    updatedBy: 'Boris',
+    updatedAt: agent.updatedAt,
     ...draft,
     speech,
     behavior: {
@@ -948,6 +953,101 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   }
 }
 
+async function checkDrafts(owner, admin) {
+  for (const kind of ['agent', 'scenario']) {
+    const path = api(owner.id) + '/' + kind + 's'
+    const scenario = kind === 'scenario'
+    const key = scenario ? 'greeting' : 'description'
+    const data = { title: 'Две вкладки' }
+    if (scenario) data.templateId = 'order-confirmation'
+    const created = await admin.request.post(path, { headers: { Origin: origin }, data })
+    const { id } = (await created.json())[kind]
+    const url = path + '/' + id
+    const read = async () => (await (await admin.request.get(url)).json())[kind]
+    const first = await owner.page.context().newPage()
+    const second = await admin.context().newPage()
+    for (const page of [first, second]) {
+      await page.goto(url.replace('/api/v1/', '/app/'))
+      await field(page, key).waitFor()
+    }
+    await field(first, key).fill('Версия Анны')
+    await see(first, 'Черновик сохранён')
+    const winner = await read()
+    assert.equal(winner.updatedBy, 'Anna')
+    assert.equal(winner.revision, 2)
+    assert.equal(winner.status, 'draft')
+    assert.ok(Date.parse(winner.updatedAt))
+    await first.reload()
+    assert.equal(await field(first, key).inputValue(), 'Версия Анны')
+    await first.locator('time[datetime="' + winner.updatedAt + '"]').waitFor()
+    await field(second, key).fill('Версия Бориса')
+    await button(second, 'Сохранить черновик').click()
+    await second.getByText(/Изменил.*Anna/).waitFor()
+    await button(second, 'Сравнить').click()
+    await see(second, 'Версия Анны')
+    await see(second, 'Версия Бориса')
+    await button(second, 'Загрузить актуальную редакцию').click()
+    await second.waitForFunction(
+      (name) => document.getElementsByName(name)[0]?.value === 'Версия Анны',
+      key,
+    )
+    await field(first, key).fill('Ещё правка')
+    await button(first, 'Сохранить черновик').click()
+    await see(first, 'Черновик сохранён')
+    if (scenario) {
+      await button(second, 'Добавить переменную').click()
+      await field(second, 'variable-0').fill('local_value')
+    }
+    await field(second, key).fill('Своя копия')
+    await button(second, 'Сохранить копию').click()
+    await second.waitForURL((u) => !u.pathname.endsWith(id))
+    assert.equal(await field(second, key).inputValue(), 'Своя копия')
+    if (scenario) assert.equal(await field(second, 'variable-0').inputValue(), 'local_value')
+    assert.equal((await read()).revision, 3)
+    // Abort the first write, then hold the retry response while typing.
+    const pattern = '**' + url
+    await first.route(pattern, (route) => route.abort(), { times: 1 })
+    await field(first, key).fill('Повторить')
+    await button(first, 'Сохранить черновик').click()
+    await first.getByText(/Не удалось связаться с сервером/).waitFor()
+    assert.equal(await field(first, key).inputValue(), 'Повторить')
+    // A background refresh on tab focus must also keep the editor mounted offline.
+    await first.route('**/api/v1/identity/profile', (route) => route.abort(), { times: 1 })
+    await first.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await first.getByText(/Не удалось обновить кабинет/).waitFor()
+    assert.equal(await field(first, key).inputValue(), 'Повторить')
+    const received = first.waitForRequest(
+      (request) => request.url().endsWith(url) && request.method() === 'PUT',
+    )
+    const release = Promise.withResolvers()
+    await first.route(
+      pattern,
+      async (route) => {
+        const response = await route.fetch()
+        await release.promise
+        await route.fulfill({ response })
+      },
+      { times: 1 },
+    )
+    await button(first, 'Сохранить черновик').click()
+    await received
+    await field(first, key).fill('Новее ответа')
+    release.resolve()
+    await see(first, 'Черновик сохранён')
+    assert.equal(await field(first, key).inputValue(), 'Новее ответа')
+    const latest = await read()
+    assert.equal(latest.revision, 5)
+    assert.equal((scenario ? latest.texts : latest)[key], 'Новее ответа')
+    const { events } = await (await admin.request.get(api(owner.id) + '/audit')).json()
+    assert.deepEqual(
+      events.filter((e) => e.objectId === id).map((e) => e.action),
+      ['create_' + kind],
+    )
+    await first.close()
+    await second.close()
+  }
+  console.log('Draft conflicts, comparison, reload and local copies passed')
+}
 const browser = await chromium.launch()
 try {
   const anna = await user(browser, 'Anna', 1280)
@@ -968,6 +1068,7 @@ try {
   await see(boris.page, 'Роль изменена')
   await checkOperatorScenarios()
   await checkOperatorAgents()
+  await checkDrafts(anna, admin)
 
   await boris.page.reload()
   await boris.page.getByLabel('Роль · ' + anna.email).selectOption('admin')

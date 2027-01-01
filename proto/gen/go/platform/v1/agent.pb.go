@@ -10,6 +10,7 @@ import (
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -23,15 +24,18 @@ const (
 )
 
 type Agent struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Description   string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	Revision      int32                  `protobuf:"varint,5,opt,name=revision,proto3" json:"revision,omitempty"`
-	Status        string                 `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
-	Speech        *AgentSpeech           `protobuf:"bytes,7,opt,name=speech,proto3" json:"speech,omitempty"`
-	Behavior      *AgentBehavior         `protobuf:"bytes,8,opt,name=behavior,proto3" json:"behavior,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title       string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Name        string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	Revision    int32                  `protobuf:"varint,5,opt,name=revision,proto3" json:"revision,omitempty"`
+	Status      string                 `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	Speech      *AgentSpeech           `protobuf:"bytes,7,opt,name=speech,proto3" json:"speech,omitempty"`
+	Behavior    *AgentBehavior         `protobuf:"bytes,8,opt,name=behavior,proto3" json:"behavior,omitempty"`
+	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Display name, empty if the member is not visible.
+	UpdatedBy     string `protobuf:"bytes,10,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -120,6 +124,20 @@ func (x *Agent) GetBehavior() *AgentBehavior {
 		return x.Behavior
 	}
 	return nil
+}
+
+func (x *Agent) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *Agent) GetUpdatedBy() string {
+	if x != nil {
+		return x.UpdatedBy
+	}
+	return ""
 }
 
 type CreateAgentRequest struct {
@@ -1259,7 +1277,7 @@ var File_platform_v1_agent_proto protoreflect.FileDescriptor
 
 const file_platform_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x17platform/v1/agent.proto\x12\vplatform.v1\x1a\x1cgoogle/api/annotations.proto\"\x81\x02\n" +
+	"\x17platform/v1/agent.proto\x12\vplatform.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdb\x02\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -1268,7 +1286,12 @@ const file_platform_v1_agent_proto_rawDesc = "" +
 	"\brevision\x18\x05 \x01(\x05R\brevision\x12\x16\n" +
 	"\x06status\x18\x06 \x01(\tR\x06status\x120\n" +
 	"\x06speech\x18\a \x01(\v2\x18.platform.v1.AgentSpeechR\x06speech\x126\n" +
-	"\bbehavior\x18\b \x01(\v2\x1a.platform.v1.AgentBehaviorR\bbehavior\"\xf3\x01\n" +
+	"\bbehavior\x18\b \x01(\v2\x1a.platform.v1.AgentBehaviorR\bbehavior\x129\n" +
+	"\n" +
+	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1d\n" +
+	"\n" +
+	"updated_by\x18\n" +
+	" \x01(\tR\tupdatedBy\"\xf3\x01\n" +
 	"\x12CreateAgentRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -1397,42 +1420,44 @@ var file_platform_v1_agent_proto_goTypes = []any{
 	(*GetVoiceSampleResponse)(nil),  // 17: platform.v1.GetVoiceSampleResponse
 	(*PreviewVoiceRequest)(nil),     // 18: platform.v1.PreviewVoiceRequest
 	(*PreviewVoiceResponse)(nil),    // 19: platform.v1.PreviewVoiceResponse
+	(*timestamppb.Timestamp)(nil),   // 20: google.protobuf.Timestamp
 }
 var file_platform_v1_agent_proto_depIdxs = []int32{
 	10, // 0: platform.v1.Agent.speech:type_name -> platform.v1.AgentSpeech
 	9,  // 1: platform.v1.Agent.behavior:type_name -> platform.v1.AgentBehavior
-	10, // 2: platform.v1.CreateAgentRequest.speech:type_name -> platform.v1.AgentSpeech
-	9,  // 3: platform.v1.CreateAgentRequest.behavior:type_name -> platform.v1.AgentBehavior
-	0,  // 4: platform.v1.CreateAgentResponse.agent:type_name -> platform.v1.Agent
-	0,  // 5: platform.v1.GetAgentResponse.agent:type_name -> platform.v1.Agent
-	0,  // 6: platform.v1.ListAgentsResponse.agents:type_name -> platform.v1.Agent
-	10, // 7: platform.v1.UpdateAgentRequest.speech:type_name -> platform.v1.AgentSpeech
-	9,  // 8: platform.v1.UpdateAgentRequest.behavior:type_name -> platform.v1.AgentBehavior
-	0,  // 9: platform.v1.UpdateAgentResponse.agent:type_name -> platform.v1.Agent
-	13, // 10: platform.v1.GetModelCatalogResponse.models:type_name -> platform.v1.AgentModel
-	15, // 11: platform.v1.AgentModel.voices:type_name -> platform.v1.ModelVoice
-	14, // 12: platform.v1.AgentModel.speed_percent:type_name -> platform.v1.ParameterRange
-	14, // 13: platform.v1.AgentModel.pitch_semitones:type_name -> platform.v1.ParameterRange
-	10, // 14: platform.v1.PreviewVoiceRequest.speech:type_name -> platform.v1.AgentSpeech
-	11, // 15: platform.v1.AgentService.GetModelCatalog:input_type -> platform.v1.GetModelCatalogRequest
-	16, // 16: platform.v1.AgentService.GetVoiceSample:input_type -> platform.v1.GetVoiceSampleRequest
-	18, // 17: platform.v1.AgentService.PreviewVoice:input_type -> platform.v1.PreviewVoiceRequest
-	1,  // 18: platform.v1.AgentService.CreateAgent:input_type -> platform.v1.CreateAgentRequest
-	3,  // 19: platform.v1.AgentService.GetAgent:input_type -> platform.v1.GetAgentRequest
-	5,  // 20: platform.v1.AgentService.ListAgents:input_type -> platform.v1.ListAgentsRequest
-	7,  // 21: platform.v1.AgentService.UpdateAgent:input_type -> platform.v1.UpdateAgentRequest
-	12, // 22: platform.v1.AgentService.GetModelCatalog:output_type -> platform.v1.GetModelCatalogResponse
-	17, // 23: platform.v1.AgentService.GetVoiceSample:output_type -> platform.v1.GetVoiceSampleResponse
-	19, // 24: platform.v1.AgentService.PreviewVoice:output_type -> platform.v1.PreviewVoiceResponse
-	2,  // 25: platform.v1.AgentService.CreateAgent:output_type -> platform.v1.CreateAgentResponse
-	4,  // 26: platform.v1.AgentService.GetAgent:output_type -> platform.v1.GetAgentResponse
-	6,  // 27: platform.v1.AgentService.ListAgents:output_type -> platform.v1.ListAgentsResponse
-	8,  // 28: platform.v1.AgentService.UpdateAgent:output_type -> platform.v1.UpdateAgentResponse
-	22, // [22:29] is the sub-list for method output_type
-	15, // [15:22] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	20, // 2: platform.v1.Agent.updated_at:type_name -> google.protobuf.Timestamp
+	10, // 3: platform.v1.CreateAgentRequest.speech:type_name -> platform.v1.AgentSpeech
+	9,  // 4: platform.v1.CreateAgentRequest.behavior:type_name -> platform.v1.AgentBehavior
+	0,  // 5: platform.v1.CreateAgentResponse.agent:type_name -> platform.v1.Agent
+	0,  // 6: platform.v1.GetAgentResponse.agent:type_name -> platform.v1.Agent
+	0,  // 7: platform.v1.ListAgentsResponse.agents:type_name -> platform.v1.Agent
+	10, // 8: platform.v1.UpdateAgentRequest.speech:type_name -> platform.v1.AgentSpeech
+	9,  // 9: platform.v1.UpdateAgentRequest.behavior:type_name -> platform.v1.AgentBehavior
+	0,  // 10: platform.v1.UpdateAgentResponse.agent:type_name -> platform.v1.Agent
+	13, // 11: platform.v1.GetModelCatalogResponse.models:type_name -> platform.v1.AgentModel
+	15, // 12: platform.v1.AgentModel.voices:type_name -> platform.v1.ModelVoice
+	14, // 13: platform.v1.AgentModel.speed_percent:type_name -> platform.v1.ParameterRange
+	14, // 14: platform.v1.AgentModel.pitch_semitones:type_name -> platform.v1.ParameterRange
+	10, // 15: platform.v1.PreviewVoiceRequest.speech:type_name -> platform.v1.AgentSpeech
+	11, // 16: platform.v1.AgentService.GetModelCatalog:input_type -> platform.v1.GetModelCatalogRequest
+	16, // 17: platform.v1.AgentService.GetVoiceSample:input_type -> platform.v1.GetVoiceSampleRequest
+	18, // 18: platform.v1.AgentService.PreviewVoice:input_type -> platform.v1.PreviewVoiceRequest
+	1,  // 19: platform.v1.AgentService.CreateAgent:input_type -> platform.v1.CreateAgentRequest
+	3,  // 20: platform.v1.AgentService.GetAgent:input_type -> platform.v1.GetAgentRequest
+	5,  // 21: platform.v1.AgentService.ListAgents:input_type -> platform.v1.ListAgentsRequest
+	7,  // 22: platform.v1.AgentService.UpdateAgent:input_type -> platform.v1.UpdateAgentRequest
+	12, // 23: platform.v1.AgentService.GetModelCatalog:output_type -> platform.v1.GetModelCatalogResponse
+	17, // 24: platform.v1.AgentService.GetVoiceSample:output_type -> platform.v1.GetVoiceSampleResponse
+	19, // 25: platform.v1.AgentService.PreviewVoice:output_type -> platform.v1.PreviewVoiceResponse
+	2,  // 26: platform.v1.AgentService.CreateAgent:output_type -> platform.v1.CreateAgentResponse
+	4,  // 27: platform.v1.AgentService.GetAgent:output_type -> platform.v1.GetAgentResponse
+	6,  // 28: platform.v1.AgentService.ListAgents:output_type -> platform.v1.ListAgentsResponse
+	8,  // 29: platform.v1.AgentService.UpdateAgent:output_type -> platform.v1.UpdateAgentResponse
+	23, // [23:30] is the sub-list for method output_type
+	16, // [16:23] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_agent_proto_init() }

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DraftStatus from '../components/cabinet/DraftStatus.vue'
+import { copyTitle, useDraft } from '../components/cabinet/useDraft'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { identity } from '../api/identity'
@@ -47,29 +49,64 @@ const behavior = ref<V1AgentBehavior>({
   classificationContext: '',
   ...props.agent?.behavior,
 })
-const revision = ref(props.agent?.revision)
-function save() {
-  return props.run(async () => {
-    const body = {
-      title: title.value.trim(),
-      name: name.value.trim(),
-      description: description.value,
-      behavior: behavior.value,
-      speech: speech.value.language ? speech.value : undefined,
-    }
-    if (route.params.agentId === 'new') {
-      const { data } = await identity.agentServiceCreateAgent(id, body)
-      if (!data.agent?.id) throw new Error()
-      return base + '/' + data.agent.id
-    }
-    const { data } = await identity.agentServiceUpdateAgent(id, String(route.params.agentId), {
-      ...body,
-      expectedRevision: revision.value,
+const body = () => ({
+  title: title.value.trim(),
+  name: name.value.trim(),
+  description: description.value,
+  behavior: behavior.value,
+  speech: speech.value.language ? speech.value : undefined,
+})
+function compare(agent?: V1Agent) {
+  return {
+    Название: agent?.title,
+    Имя: agent?.name,
+    Описание: agent?.description,
+    Речь: agent?.speech,
+    Поведение: agent?.behavior,
+  }
+}
+async function create(newTitle: string) {
+  const { data } = await identity.agentServiceCreateAgent(id, { ...body(), title: newTitle })
+  if (!data.agent?.id) throw new Error()
+  return base + '/' + data.agent.id
+}
+const page = String(route.params.agentId)
+const {
+  last,
+  saving,
+  status: saveStatus,
+  error,
+  conflict,
+  save,
+  reload,
+  copy,
+} = useDraft<V1Agent>({
+  initial: editable ? props.agent : undefined,
+  run: props.run,
+  fields: () => [title.value, name.value, description.value, speech.value, behavior.value],
+  valid: () => !!title.value.trim(),
+  read: async () =>
+    (await identity.agentServiceGetAgent(id, page, { cache: 'no-store' })).data.agent,
+  write: async (expectedRevision) => {
+    const { data } = await identity.agentServiceUpdateAgent(id, page, {
+      ...body(),
+      expectedRevision,
     })
-    revision.value = data.agent?.revision
-    title.value = body.title
-    name.value = body.name
-  }, 'Черновик сохранён')
+    if (!data.agent) throw new Error()
+    return data.agent
+  },
+  apply(agent) {
+    title.value = agent.title ?? ''
+    name.value = agent.name ?? ''
+    description.value = agent.description ?? ''
+    speech.value = { ...agent.speech }
+    behavior.value = { ...agent.behavior }
+  },
+  copy: () => create(copyTitle(title.value)),
+})
+function submit() {
+  if (page === 'new') return props.run(() => create(title.value.trim()), 'Черновик сохранён')
+  return save()
 }
 </script>
 
@@ -116,9 +153,18 @@ function save() {
   <template v-else>
     <RouterLink :to="base">← Все агенты</RouterLink>
     <template v-if="agent || (editable && route.params.agentId === 'new')">
-      <h1>{{ agent?.title ?? 'Новый агент' }}</h1>
-      <small v-if="agent">Черновик · Редакция {{ editable ? revision : agent.revision }}</small>
-      <UiForm v-if="editable" class="panel" submit-label="Сохранить черновик" @submit="save">
+      <h1>{{ last?.title ?? agent?.title ?? 'Новый агент' }}</h1>
+      <small v-if="agent"
+        >Черновик · Редакция {{ editable ? last?.revision : agent.revision }}</small
+      >
+      <UiForm
+        v-if="editable"
+        class="panel"
+        submit-label="Сохранить черновик"
+        :busy="saving"
+        :disabled="!!conflict"
+        @submit="submit"
+      >
         <UiField
           v-model="title"
           name="title"
@@ -138,6 +184,18 @@ function save() {
         </label>
         <AgentSpeech v-model="speech" :org="id" :models="models" />
         <AgentBehavior v-model="behavior" />
+        <DraftStatus
+          v-if="agent"
+          :last="last"
+          :saving="saving"
+          :error="error"
+          :status="saveStatus"
+          :conflict="conflict"
+          :local="compare(body())"
+          :remote="compare(conflict)"
+          @reload="reload"
+          @copy="copy"
+        />
       </UiForm>
       <section v-else class="panel">
         <small>Имя агента в разговоре</small>

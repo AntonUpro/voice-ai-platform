@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type Server struct {
@@ -62,7 +63,7 @@ func behavior(b *pb.AgentBehavior) domain.Behavior {
 }
 
 func agent(a app.Agent) *pb.Agent {
-	return &pb.Agent{Id: a.ID, Title: a.Title, Name: a.Name, Description: a.Description, Revision: a.Revision, Status: "draft", Speech: speechMessage(a.Speech),
+	return &pb.Agent{UpdatedAt: timestamppb.New(a.UpdatedAt), UpdatedBy: a.UpdatedBy, Id: a.ID, Title: a.Title, Name: a.Name, Description: a.Description, Revision: a.Revision, Status: "draft", Speech: speechMessage(a.Speech),
 		Behavior: &pb.AgentBehavior{AllowInterruption: a.AllowInterruption, ResponseTimeoutSeconds: a.ResponseTimeoutSeconds,
 			MaxDurationMinutes: a.MaxDurationMinutes, ClassificationContext: a.ClassificationContext}}
 }

@@ -1865,6 +1865,9 @@
       "properties": {
         "title": {
           "type": "string"
+        },
+        "snapshot": {
+          "$ref": "#/definitions/v1ScenarioSnapshot"
         }
       }
     },
@@ -1900,6 +1903,13 @@
         "confirmCustom": {
           "type": "boolean",
           "description": "Accept a change that makes the form unavailable."
+        },
+        "title": {
+          "type": "string",
+          "description": "Optional accompanying changes from the same editor."
+        },
+        "variables": {
+          "$ref": "#/definitions/v1ScenarioVariables"
         }
       }
     },
@@ -1994,6 +2004,14 @@
         },
         "behavior": {
           "$ref": "#/definitions/v1AgentBehavior"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Display name, empty if the member is not visible."
         }
       }
     },
@@ -2696,6 +2714,14 @@
         "validation": {
           "$ref": "#/definitions/v1ScenarioValidation",
           "description": "Included on draft reads and writes, omitted in list summaries."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Display name, empty if the member is not visible."
         }
       }
     },
@@ -2723,6 +2749,32 @@
           "type": "string"
         }
       }
+    },
+    "v1ScenarioSnapshot": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "variables": {
+          "$ref": "#/definitions/v1ScenarioVariables",
+          "description": "Required. Send an empty collection for a draft without variables."
+        },
+        "texts": {
+          "$ref": "#/definitions/v1ScenarioTexts",
+          "description": "Form edits on top of the last source loaded by the editor."
+        },
+        "results": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/v1ScenarioResult"
+          }
+        },
+        "mode": {
+          "type": "string"
+        }
+      },
+      "description": "Local editor state, independent of later changes to the shared draft."
     },
     "v1ScenarioTemplate": {
       "type": "object",

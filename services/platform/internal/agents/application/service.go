@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
@@ -24,6 +25,8 @@ type Agent struct {
 	Revision                     int32
 	Speech                       *agents.Speech
 	agents.Behavior
+	UpdatedAt time.Time
+	UpdatedBy string
 }
 
 type Repository interface {

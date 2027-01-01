@@ -76,6 +76,8 @@ export interface ScenarioServiceCreateScenarioBody {
 
 export interface ScenarioServiceDuplicateScenarioBody {
   title?: string;
+  /** Local editor state, independent of later changes to the shared draft. */
+  snapshot?: V1ScenarioSnapshot;
 }
 
 export interface ScenarioServicePreviewScenarioBody {
@@ -92,6 +94,9 @@ export interface ScenarioServiceSaveScenarioSourceBody {
   source?: string;
   /** Accept a change that makes the form unavailable. */
   confirmCustom?: boolean;
+  /** Optional accompanying changes from the same editor. */
+  title?: string;
+  variables?: V1ScenarioVariables;
 }
 
 export interface ScenarioServiceUpdateScenarioBody {
@@ -134,6 +139,10 @@ export interface V1Agent {
   speech?: V1AgentSpeech;
   /** Omitted fields keep their values on update and use platform defaults on creation. */
   behavior?: V1AgentBehavior;
+  /** @format date-time */
+  updatedAt?: string;
+  /** Display name, empty if the member is not visible. */
+  updatedBy?: string;
 }
 
 /** Omitted fields keep their values on update and use platform defaults on creation. */
@@ -454,6 +463,10 @@ export interface V1Scenario {
   sourceInvalid?: boolean;
   /** Included on draft reads and writes, omitted in list summaries. */
   validation?: V1ScenarioValidation;
+  /** @format date-time */
+  updatedAt?: string;
+  /** Display name, empty if the member is not visible. */
+  updatedBy?: string;
 }
 
 export interface V1ScenarioDiagnostic {
@@ -465,6 +478,17 @@ export interface V1ScenarioDiagnostic {
 export interface V1ScenarioResult {
   code?: string;
   name?: string;
+}
+
+/** Local editor state, independent of later changes to the shared draft. */
+export interface V1ScenarioSnapshot {
+  source?: string;
+  /** Required. Send an empty collection for a draft without variables. */
+  variables?: V1ScenarioVariables;
+  /** Form edits on top of the last source loaded by the editor. */
+  texts?: V1ScenarioTexts;
+  results?: Record<string, V1ScenarioResult>;
+  mode?: string;
 }
 
 export interface V1ScenarioTemplate {

@@ -112,10 +112,20 @@ async function load(retry = true, remember = false, signal = begin()): Promise<v
     }
     if (next.current && remember) localStorage.setItem(key, id)
 
+    if (error.value === refreshError) error.value = ''
     data.value = next
   } catch (reason) {
     if (signal.aborted) return
     if (reason instanceof Response && reason.status === 401) return void signIn()
+    // A failed background refresh must not unmount an open draft.
+    if (
+      data.value &&
+      (route.params.agentId || route.params.scenarioId) &&
+      (!(reason instanceof Response) || reason.status >= 500)
+    ) {
+      error.value = refreshError
+      return
+    }
     data.value = undefined
     if (reason instanceof Response && [403, 404].includes(reason.status) && retry) {
       await load(false, remember, signal)
@@ -201,6 +211,7 @@ function refresh() {
   clear()
   void load(true, true)
 }
+const refreshError = 'Не удалось обновить кабинет. Проверьте подключение.'
 function focus() {
   if (!busy.value && data.value) void load()
 }

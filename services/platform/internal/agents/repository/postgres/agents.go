@@ -42,8 +42,9 @@ type drafts struct {
 }
 
 const selectAgents = `SELECT a.id::text,a.title,d.name,a.description,d.revision,d.speech,
- d.allow_interruption,d.response_timeout_seconds,d.max_duration_minutes,d.classification_context
+ d.allow_interruption,d.response_timeout_seconds,d.max_duration_minutes,d.classification_context,d.updated_at,coalesce(author.name,'')
  FROM agents a JOIN agent_drafts d ON (d.organization_id,d.agent_id)=(a.organization_id,a.id)
+ LEFT JOIN organization_members() author ON author.user_id=d.updated_by
  WHERE a.organization_id=$1`
 
 func (d drafts) List(ctx context.Context) ([]app.Agent, error) {
@@ -57,7 +58,7 @@ func (d drafts) List(ctx context.Context) ([]app.Agent, error) {
 func (d drafts) Get(ctx context.Context, id string) (app.Agent, error) {
 	var a app.Agent
 	err := d.tx.QueryRow(ctx, selectAgents+" AND a.id=$2", d.org, id).Scan(&a.ID, &a.Title, &a.Name, &a.Description, &a.Revision, &a.Speech,
-		&a.AllowInterruption, &a.ResponseTimeoutSeconds, &a.MaxDurationMinutes, &a.ClassificationContext)
+		&a.AllowInterruption, &a.ResponseTimeoutSeconds, &a.MaxDurationMinutes, &a.ClassificationContext, &a.UpdatedAt, &a.UpdatedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, app.ErrNotFound
 	}
@@ -74,9 +75,9 @@ func (d drafts) CreateWithAudit(ctx context.Context, a app.Agent) (app.Agent, er
  INSERT INTO agent_drafts(organization_id,agent_id,updated_by,name,speech,
  allow_interruption,response_timeout_seconds,max_duration_minutes,classification_context)
  SELECT organization_id,id,$4,$5,$6,COALESCE($7,true),COALESCE($8,15),COALESCE($9,5),COALESCE($10,'')
- FROM created RETURNING agent_id::text,revision,allow_interruption,response_timeout_seconds,max_duration_minutes,classification_context`, d.org, a.Title, a.Description, d.user, a.Name, a.Speech,
+ FROM created RETURNING agent_id::text,revision,allow_interruption,response_timeout_seconds,max_duration_minutes,classification_context,updated_at,coalesce((SELECT name FROM users WHERE id=updated_by),'')`, d.org, a.Title, a.Description, d.user, a.Name, a.Speech,
 		a.AllowInterruption, a.ResponseTimeoutSeconds, a.MaxDurationMinutes, a.ClassificationContext).Scan(&a.ID, &a.Revision,
-		&a.AllowInterruption, &a.ResponseTimeoutSeconds, &a.MaxDurationMinutes, &a.ClassificationContext)
+		&a.AllowInterruption, &a.ResponseTimeoutSeconds, &a.MaxDurationMinutes, &a.ClassificationContext, &a.UpdatedAt, &a.UpdatedBy)
 	return a, err
 }
 
@@ -86,10 +87,10 @@ func (d drafts) Update(ctx context.Context, a app.Agent) (app.Agent, error) {
  max_duration_minutes=COALESCE($9,max_duration_minutes),classification_context=COALESCE($10,classification_context),
  updated_by=$4,updated_at=clock_timestamp(),revision=revision+1
  WHERE organization_id=$1 AND agent_id=$2 AND revision=$5 RETURNING revision,speech,
- allow_interruption,response_timeout_seconds,max_duration_minutes,classification_context`,
+ allow_interruption,response_timeout_seconds,max_duration_minutes,classification_context,updated_at,coalesce((SELECT name FROM users WHERE id=updated_by),'')`,
 		d.org, a.ID, a.Name, d.user, a.Revision, a.Speech,
 		a.AllowInterruption, a.ResponseTimeoutSeconds, a.MaxDurationMinutes, a.ClassificationContext).Scan(&a.Revision, &a.Speech,
-		&a.AllowInterruption, &a.ResponseTimeoutSeconds, &a.MaxDurationMinutes, &a.ClassificationContext)
+		&a.AllowInterruption, &a.ResponseTimeoutSeconds, &a.MaxDurationMinutes, &a.ClassificationContext, &a.UpdatedAt, &a.UpdatedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if _, err = d.Get(ctx, a.ID); err != nil {
 			return a, err

@@ -3,6 +3,7 @@ syntax = "proto3";
 package platform.v1;
 
 import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1";
 
@@ -56,6 +57,9 @@ message Agent {
   string status = 6;
   AgentSpeech speech = 7;
   AgentBehavior behavior = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  // Display name, empty if the member is not visible.
+  string updated_by = 10;
 }
 
 message CreateAgentRequest {

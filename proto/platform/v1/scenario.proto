@@ -3,6 +3,7 @@ syntax = "proto3";
 package platform.v1;
 
 import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1";
 
@@ -125,6 +126,9 @@ message Scenario {
   bool source_invalid = 14;
   // Included on draft reads and writes, omitted in list summaries.
   ScenarioValidation validation = 15;
+  google.protobuf.Timestamp updated_at = 16;
+  // Display name, empty if the member is not visible.
+  string updated_by = 17;
 }
 
 message ScenarioTemplate {
@@ -181,10 +185,22 @@ message UpdateScenarioResponse {
   Scenario scenario = 1;
 }
 
+// Local editor state, independent of later changes to the shared draft.
+message ScenarioSnapshot {
+  string source = 1;
+  // Required. Send an empty collection for a draft without variables.
+  ScenarioVariables variables = 2;
+  // Form edits on top of the last source loaded by the editor.
+  ScenarioTexts texts = 3;
+  map<string, ScenarioResult> results = 4;
+  string mode = 5;
+}
+
 message DuplicateScenarioRequest {
   string organization_id = 1;
   string scenario_id = 2;
   string title = 3;
+  ScenarioSnapshot snapshot = 4;
 }
 
 message DuplicateScenarioResponse {
@@ -198,6 +214,9 @@ message SaveScenarioSourceRequest {
   string source = 4;
   // Accept a change that makes the form unavailable.
   bool confirm_custom = 5;
+  // Optional accompanying changes from the same editor.
+  optional string title = 6;
+  ScenarioVariables variables = 7;
 }
 
 message SaveScenarioSourceResponse {
