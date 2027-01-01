@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
 	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	app "github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/application"
@@ -49,6 +50,10 @@ func summary(a app.Summary) *pb.Scenario {
 
 func scenario(a app.Draft) *pb.Scenario {
 	out := summary(a.Summary)
+	out.Variables = &pb.ScenarioVariables{}
+	for _, v := range a.Variables {
+		out.Variables.Items = append(out.Variables.Items, &pb.ScenarioVariable{Name: v.Name, Description: v.Description, Type: v.Type, Required: v.Required, Example: v.Example, DefaultValue: v.DefaultValue})
+	}
 	t := a.Graph.Texts()
 	out.Texts = &pb.ScenarioTexts{Greeting: t.Greeting, Question: t.Question, Clarification: t.Clarification, Agreement: t.Agreement, Refusal: t.Refusal, Undecided: t.Undecided}
 	return out
@@ -90,9 +95,26 @@ func (s *Server) UpdateScenario(ctx context.Context, r *pb.UpdateScenarioRequest
 	if t := r.Texts; t != nil {
 		edit.Texts = &domain.Texts{Greeting: t.Greeting, Question: t.Question, Clarification: t.Clarification, Agreement: t.Agreement, Refusal: t.Refusal, Undecided: t.Undecided}
 	}
+	if r.Variables != nil {
+		edit.Variables = make([]dialogue.Variable, len(r.Variables.Items))
+		for i, v := range r.Variables.Items {
+			edit.Variables[i] = dialogue.Variable{Name: v.GetName(), Description: v.GetDescription(), Type: v.GetType(), Required: v.GetRequired(), Example: v.GetExample(), DefaultValue: v.GetDefaultValue()}
+		}
+	}
 	a, err := s.Service.Update(ctx, token(ctx), r.OrganizationId, edit)
 	if err != nil {
 		return nil, rpcError(err)
 	}
 	return &pb.UpdateScenarioResponse{Scenario: scenario(a)}, nil
+}
+
+func (s *Server) PreviewScenario(ctx context.Context, r *pb.PreviewScenarioRequest) (*pb.PreviewScenarioResponse, error) {
+	preview, err := s.Service.Preview(ctx, token(ctx), r.OrganizationId, r.ScenarioId, r.ExpectedRevision, r.Values)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	if p := preview.Problem; p != nil {
+		return &pb.PreviewScenarioResponse{Step: p.Step, Field: p.Field, Problem: p.Message}, nil
+	}
+	return &pb.PreviewScenarioResponse{Replies: preview.Replies}, nil
 }

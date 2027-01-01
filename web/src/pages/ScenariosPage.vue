@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 import { identity, requestError } from '../api/identity'
-import type { V1ListScenariosResponse, V1Scenario, V1ScenarioTexts } from '../api/generated/Api'
+import type {
+  V1ListScenariosResponse,
+  V1Scenario,
+  V1ScenarioTexts,
+  V1ScenarioVariable,
+} from '../api/generated/Api'
 import { canManage, type Organization, type Run } from '../components/cabinet/cabinet'
+import ScenarioPreview from '../components/cabinet/ScenarioPreview.vue'
+import UiButton from '../components/ui/UiButton.vue'
 import UiField from '../components/ui/UiField.vue'
 import UiForm from '../components/ui/UiForm.vue'
 
@@ -19,6 +26,25 @@ const page = String(useRoute().params.scenarioId ?? '')
 const editable = canManage(role)
 const title = ref(props.scenario?.title ?? props.list.templates?.[0]?.title ?? '')
 const texts = ref<V1ScenarioTexts>({ ...props.scenario?.texts })
+const variables = ref<V1ScenarioVariable[]>(
+  (props.scenario?.variables?.items ?? []).map((v) => ({ ...v })),
+)
+const types = {
+  text: 'Текст',
+  number: 'Число',
+  rubles: 'Сумма в рублях',
+  date: 'Дата',
+  time: 'Время',
+}
+const invalidName = computed(() => {
+  const names = new Set(['agent_name', 'organization_name'])
+  return variables.value.findIndex((v) => {
+    const name = v.name ?? ''
+    if (!/^[A-Za-z_][A-Za-z_0-9]*$/.test(name) || names.has(name)) return true
+    names.add(name)
+    return false
+  })
+})
 const labels: Record<keyof V1ScenarioTexts, string> = {
   greeting: 'Приветствие',
   question: 'Вопрос',
@@ -41,6 +67,7 @@ function create(templateId?: string) {
 
 const revision = ref(props.scenario?.revision)
 const saving = ref(false)
+const dirty = ref(false)
 const status = ref('')
 const error = ref('')
 let timer: number | undefined
@@ -69,9 +96,10 @@ if (editable && props.scenario) {
   onBeforeRouteUpdate(leaveEditor)
   window.addEventListener('beforeunload', warnBeforeUnload)
   watch(
-    [title, texts],
+    [title, texts, variables],
     () => {
       changes++
+      dirty.value = true
       status.value = 'Есть несохранённые изменения'
       schedule()
     },
@@ -93,7 +121,8 @@ function save() {
 }
 
 async function persist() {
-  if (disposed || saving.value || !props.scenario || !title.value.trim()) return
+  if (invalidName.value >= 0 || disposed || saving.value || !props.scenario || !title.value.trim())
+    return
   window.clearTimeout(timer)
   const sent = changes
   saving.value = true
@@ -103,10 +132,12 @@ async function persist() {
       title: title.value,
       expectedRevision: revision.value,
       texts: { ...texts.value },
+      variables: { items: variables.value.map((v) => ({ ...v })) },
     })
     if (!data.scenario?.revision) throw new Error()
     revision.value = data.scenario.revision
     saved = sent
+    dirty.value = sent !== changes
     if (sent === changes) status.value = 'Черновик сохранён'
     else if (!disposed) schedule()
   } catch (reason) {
@@ -204,6 +235,36 @@ async function persist() {
           >{{ label }}
           <textarea v-model="texts[key]" :name="key" rows="2"></textarea>
         </label>
+        <h2>Переменные</h2>
+        <small>
+          Для номера заказа добавьте текстовую переменную order_id и вставьте в реплику
+          <code v-text="'{{order_id}}'"></code>. Для имени агента используйте
+          <code v-text="'{{agent_name}}'"></code>, для названия организации —
+          <code v-text="'{{organization_name}}'"></code>. Начните имя с латинской буквы или
+          подчёркивания. Дальше можно использовать и цифры.
+        </small>
+        <fieldset v-for="(v, i) in variables" :key="i">
+          <legend>Переменная {{ i + 1 }}</legend>
+          <label>Имя<input v-model="v.name" :name="'variable-' + i" required /></label>
+          <label
+            >Тип<select v-model="v.type">
+              <option v-for="(name, key) in types" :key="key" :value="key">{{ name }}</option>
+            </select></label
+          >
+          <label>Описание<input v-model="v.description" /></label>
+          <label>Синтетический пример<input v-model="v.example" :name="'example-' + i" /></label>
+          <label><input v-model="v.required" type="checkbox" /> Обязательная</label>
+          <label v-if="!v.required">По умолчанию<input v-model="v.defaultValue" /></label>
+          <UiButton @click="variables.splice(i, 1)">Удалить переменную</UiButton>
+          <small v-if="invalidName === i" role="alert"
+            >Укажите допустимое уникальное имя. Системные имена заняты.</small
+          >
+        </fieldset>
+        <div>
+          <UiButton :disabled="variables.length >= 100" @click="variables.push({ type: 'text' })"
+            >Добавить переменную</UiButton
+          >
+        </div>
         <p v-if="error" role="alert">{{ error }}</p>
         <small v-else role="status">{{ saving ? 'Сохраняем изменения…' : status }}</small>
       </UiForm>
@@ -213,6 +274,14 @@ async function persist() {
           <p>{{ scenario.texts?.[key] || 'Не задано' }}</p>
         </div>
       </section>
+      <ScenarioPreview
+        :organization="id"
+        :scenario="page"
+        :variables="variables"
+        :labels="labels"
+        :revision="revision"
+        :dirty="saving || dirty"
+      />
     </template>
     <p v-else role="status">Сценарий недоступен.</p>
   </template>
@@ -246,6 +315,21 @@ label {
   font-size: 13px;
   font-weight: 600;
 }
+fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 14px;
+  align-items: center;
+  border: 1px solid #ffffff36;
+  border-radius: 10px;
+  min-width: 0;
+  padding: 16px;
+}
+legend {
+  padding: 0 6px;
+}
+select,
+input:not([type='checkbox']),
 textarea {
   display: block;
   width: 100%;

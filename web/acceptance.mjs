@@ -136,11 +136,68 @@ async function checkScenarios(anna, boris, admin, viewer) {
   const read = async (page, url) => (await (await page.request.get(url)).json()).scenario
   assert.equal((await read(anna.page, original)).texts.question ?? '', '')
   assert.deepEqual(await read(admin, item), copy)
+  const variables = {
+    items: [
+      {
+        name: 'amount',
+        type: 'rubles',
+        description: 'Сумма',
+        example: '21.02',
+        required: true,
+      },
+      { name: 'day', type: 'date', defaultValue: '2028-02-29' },
+      { name: 'hour', type: 'time', example: '14:30' },
+      { name: 'count', type: 'number', example: '2' },
+      { name: 'order', type: 'text', example: '001452' },
+    ],
+  }
+  const texts = {
+    ...scenario.texts,
+    greeting: '{{agent_name}}, {{organization_name}}.',
+    refusal: '{{amount}} {{day}}',
+  }
+  const saved = await admin.request.put(original, {
+    headers,
+    data: { title: 'Новая версия', texts, expectedRevision: 2, variables },
+  })
+  assert.equal(saved.status(), 200)
+  assert.deepEqual(
+    (await read(admin, original)).variables.items,
+    variables.items.map((v) => ({
+      description: '',
+      required: false,
+      example: '',
+      defaultValue: '',
+      ...v,
+    })),
+  )
+  const preview = (page, url, values, expectedRevision = 3) =>
+    page.request.post(url + '/preview', {
+      headers,
+      data: { expectedRevision, values },
+    })
+  assert.equal((await preview(viewer, item, {})).status(), 404)
+  assert.equal((await preview(admin, wrong, {})).status(), 404)
+  assert.equal((await preview(admin, original, {}, 2)).status(), 409)
+  const bad = await (await preview(admin, original, { amount: 'private' })).json()
+  assert.equal(bad.step, 'refusal')
+  assert.equal(bad.field, 'amount')
+  assert.ok(!JSON.stringify(bad).includes('private') && !Object.keys(bad.replies ?? {}).length)
+  const ok = await (
+    await preview(admin, original, {
+      amount: '21.02',
+      agent_name: 'X',
+      organization_name: 'Y',
+    })
+  ).json()
+  assert.equal(ok.replies.question, 'Анна, Anna. Подтверждаете заказ?')
+  assert.equal(ok.replies.refusal, '21 рубль 2 копейки 2028-02-29')
   console.log('Scenario permissions and concurrent saves passed')
   await checkScenarioEditor(admin, anna.id, original)
   return async () => {
     await denied()
     assert.deepEqual(await read(viewer, item), copy)
+    assert.equal((await preview(viewer, item, {}, 1)).status(), 200)
     assert.equal((await (await viewer.request.get(other)).json()).scenarios[0].id, copy.id)
   }
 }
@@ -175,7 +232,10 @@ async function checkScenarioEditor(admin, org, original) {
   await see(tab, 'Черновик сохранён')
   await tab.reload()
   assert.equal(await field(tab, 'undecided').inputValue(), 'Уточним позже.')
-  assert.equal((await (await admin.request.get(original)).json()).scenario.texts.greeting ?? '', '')
+  assert.equal(
+    (await (await admin.request.get(original)).json()).scenario.texts.greeting,
+    '{{agent_name}}, {{organization_name}}.',
+  )
   await field(tab, 'question').fill('Сохранить заказ?')
   await tab.getByRole('link', { name: '← Все сценарии' }).click()
   const row = tab.getByRole('row').filter({ hasText: 'Покупки' })
@@ -189,6 +249,16 @@ async function checkScenarioEditor(admin, org, original) {
   ])
   await row.getByRole('link').click()
   assert.equal(await field(tab, 'question').inputValue(), 'Сохранить заказ?')
+  await button(tab, 'Добавить переменную').click()
+  await field(tab, 'variable-0').fill('order_id')
+  await field(tab, 'example-0').fill('001452')
+  await field(tab, 'question').fill('Заказ {{order_id}}?')
+  await button(tab, 'Сохранить черновик').click()
+  await see(tab, 'Черновик сохранён')
+  await tab.reload()
+  await button(tab, 'Заполнить примерами').click()
+  await button(tab, 'Проверить подстановку').click()
+  await see(tab, 'Добрый день! Заказ 001452?')
   await tab.close()
   console.log('Scenario template and independent drafts passed')
 }

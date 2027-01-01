@@ -25,6 +25,40 @@ service ScenarioService {
       body: "*"
     };
   }
+  rpc PreviewScenario(PreviewScenarioRequest) returns (PreviewScenarioResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/preview"
+      body: "*"
+    };
+  }
+}
+
+message ScenarioVariable {
+  string name = 1;
+  string description = 2;
+  // text, number, rubles, date (YYYY-MM-DD), time (HH:MM).
+  string type = 3;
+  bool required = 4;
+  string example = 5;
+  string default_value = 6;
+}
+
+message ScenarioVariables {
+  repeated ScenarioVariable items = 1;
+}
+
+message PreviewScenarioRequest {
+  string organization_id = 1;
+  string scenario_id = 2;
+  int32 expected_revision = 3;
+  map<string, string> values = 4;
+}
+
+message PreviewScenarioResponse {
+  map<string, string> replies = 1;
+  string step = 2;
+  string field = 3;
+  string problem = 4;
 }
 
 message ScenarioTexts {
@@ -46,6 +80,7 @@ message Scenario {
   int32 agent_count = 7;
   int32 revision = 8;
   ScenarioTexts texts = 9;
+  ScenarioVariables variables = 10;
 }
 
 message ScenarioTemplate {
@@ -87,6 +122,8 @@ message UpdateScenarioRequest {
   int32 expected_revision = 3;
   string title = 4;
   ScenarioTexts texts = 5;
+  // Omit to keep the existing definitions. An empty list clears them.
+  ScenarioVariables variables = 6;
 }
 
 message UpdateScenarioResponse {

@@ -18,5 +18,6 @@
 \i /migrations/017_agent_behavior.sql
 \i /migrations/018_voice_preview.sql
 \i /migrations/019_scenarios.sql
+\i /migrations/020_scenario_variables.sql
 \getenv app_password VOICE_APP_PASSWORD
 ALTER ROLE voice_app PASSWORD :'app_password';

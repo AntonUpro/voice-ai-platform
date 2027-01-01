@@ -88,12 +88,21 @@ func Compile(data []byte) (*Template, error) {
 
 // Bind renders a fresh set of nodes. Transition maps are read-only.
 func (t *Template) Bind(variables map[string]string) (*Scenario, error) {
+	scenario, problem := t.bind(variables, false)
+	if problem != nil {
+		return nil, fmt.Errorf("node %q: %s %q", problem.Step, problem.Message, problem.Field)
+	}
+	return scenario, nil
+}
+
+func (t *Template) bind(variables map[string]string, optional bool) (*Scenario, *Problem) {
 	g := t.g
 	g.Nodes = make(map[string]node, len(t.g.Nodes))
 	for id, n := range t.g.Nodes {
-		text, err := render(t.texts[id], variables)
-		if err != nil {
-			return nil, fmt.Errorf("node %q: %w", id, err)
+		text, problem := render(t.texts[id], variables, optional)
+		if problem != nil {
+			problem.Step = id
+			return nil, problem
 		}
 		n.template = n.Text
 		n.Text = text
@@ -107,14 +116,14 @@ func (t *Template) Bind(variables map[string]string) (*Scenario, error) {
 
 // A message has exactly one successor. validatePaths has already ruled out
 // message-only cycles, so every chain ends at a question or finish.
-func (g graph) validateReplies() error {
+func (g graph) validateReplies() *Problem {
 	for id, n := range g.Nodes {
 		size := len(n.Text)
 		for n.Type == "message" {
 			n = g.Nodes[n.Next]
 			size += 1 + len(n.Text) // Step.enter joins nodes with a space.
 			if size > transcript.MaxTextBytes {
-				return fmt.Errorf("node %q: combined reply exceeds %d bytes", id, transcript.MaxTextBytes)
+				return &Problem{Step: id, Message: "Объединённая реплика превышает 8192 байта"}
 			}
 		}
 	}
@@ -229,24 +238,25 @@ func parseText(text string) ([]textPart, error) {
 	}
 }
 
-func render(parts []textPart, vars map[string]string) (string, error) {
+func render(parts []textPart, vars map[string]string, optional bool) (string, *Problem) {
 	var out strings.Builder
 	for _, part := range parts {
 		value := ""
 		if part.variable != "" {
-			value = vars[part.variable]
-			if strings.TrimSpace(value) == "" {
-				return "", fmt.Errorf("missing variable %q", part.variable)
+			var exists bool
+			value, exists = vars[part.variable]
+			if !exists || (!optional && strings.TrimSpace(value) == "") {
+				return "", &Problem{Field: part.variable, Message: "Переменная не задана"}
 			}
 		}
 		if out.Len()+len(part.literal)+len(value) > transcript.MaxTextBytes {
-			return "", fmt.Errorf("text exceeds %d bytes", transcript.MaxTextBytes)
+			return "", &Problem{Field: part.variable, Message: "Реплика превышает 8192 байта"}
 		}
 		out.WriteString(part.literal)
 		out.WriteString(value)
 	}
-	if !transcript.ValidText(out.String()) {
-		return "", fmt.Errorf("invalid transcript text")
+	if !transcript.ValidText(out.String()) || strings.TrimSpace(out.String()) == "" {
+		return "", &Problem{Message: "Недопустимая или пустая реплика"}
 	}
 	return out.String(), nil
 }

@@ -2,10 +2,12 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
 	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	roles "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/domain"
@@ -25,7 +27,9 @@ type Summary struct {
 
 type Draft struct {
 	Summary
-	Graph domain.Graph
+	Graph            domain.Graph
+	Variables        []dialogue.Variable
+	OrganizationName string
 }
 
 type Repository interface {
@@ -99,6 +103,7 @@ type Edit struct {
 	ID, Title        string
 	ExpectedRevision int32
 	Texts            *domain.Texts
+	Variables        []dialogue.Variable
 }
 
 func (s Service) Update(ctx context.Context, token, org string, e Edit) (Draft, error) {
@@ -121,10 +126,44 @@ func (s Service) Update(ctx context.Context, token, org string, e Edit) (Draft, 
 		if current.Revision != e.ExpectedRevision {
 			return ErrConflict
 		}
+		if e.Variables != nil {
+			if dialogue.ValidateVariables(e.Variables) != nil {
+				return ErrInvalid
+			}
+			current.Variables = e.Variables
+		}
 		current.Title = title
 		current.Graph.SetTexts(*e.Texts)
 		out, err = d.Update(ctx, current)
 		return err
 	})
 	return out, err
+}
+
+type Preview struct {
+	Replies map[string]string
+	Problem *dialogue.Problem
+}
+
+func (s Service) Preview(ctx context.Context, token, org, id string, revision int32, values map[string]string) (Preview, error) {
+	draft, err := s.Get(ctx, token, org, id)
+	if err != nil {
+		return Preview{}, err
+	}
+	if draft.Revision != revision {
+		return Preview{}, ErrConflict
+	}
+	raw, err := json.Marshal(draft.Graph)
+	if err != nil {
+		return Preview{}, err
+	}
+	template, err := dialogue.Compile(raw)
+	if err != nil {
+		return Preview{Problem: &dialogue.Problem{Message: "Заполните все реплики и проверьте обозначения переменных"}}, nil
+	}
+	scenario, problem := template.Prepare(draft.Variables, values, dialogue.SystemValues{Agent: "Анна", Organization: draft.OrganizationName})
+	if problem != nil {
+		return Preview{Problem: problem}, nil
+	}
+	return Preview{Replies: domain.OrderReplies(scenario)}, nil
 }

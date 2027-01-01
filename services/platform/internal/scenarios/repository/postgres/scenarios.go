@@ -19,22 +19,22 @@ type Repository struct {
 
 func (r Repository) Check(ctx context.Context) error {
 	var ready bool
-	err := r.Sessions.DB.QueryRow(ctx, `SELECT row_security_active('scenarios') AND row_security_active('scenario_drafts')`).Scan(&ready)
+	err := r.Sessions.DB.QueryRow(ctx, `SELECT row_security_active('scenarios') AND row_security_active('scenario_drafts') AND EXISTS (SELECT FROM pg_attribute WHERE attrelid='scenario_drafts'::regclass AND attname='variables')`).Scan(&ready)
 	if err != nil || !ready {
-		return errors.New("scenarios require migration 019 and active row security")
+		return errors.New("scenarios require migration 020 and active row security")
 	}
 	return nil
 }
 
 func (r Repository) WithOrganization(ctx context.Context, token, org string, write bool, fn func(domain.Role, app.Drafts) error) error {
 	return r.Sessions.WithOrganization(ctx, token, org, write, r.Now, func(tx pgx.Tx, o identity.Organization, user string) error {
-		return fn(o.Role, drafts{tx, o.ID, user})
+		return fn(o.Role, drafts{tx, o.ID, user, o.Name})
 	})
 }
 
 type drafts struct {
-	tx        pgx.Tx
-	org, user string
+	tx                 pgx.Tx
+	org, user, orgName string
 }
 
 func (d drafts) CreateWithAudit(ctx context.Context, a app.Draft) (app.Draft, error) {
@@ -63,24 +63,25 @@ func (d drafts) List(ctx context.Context) ([]app.Summary, error) {
 
 func (d drafts) Get(ctx context.Context, id string) (app.Draft, error) {
 	var a app.Draft
-	err := d.tx.QueryRow(ctx, `SELECT s.id::text,s.title,s.template_id,d.revision,d.graph`+selectScenarios+" AND s.id=$2", d.org, id).Scan(&a.ID, &a.Title, &a.TemplateID, &a.Revision, &a.Graph)
+	err := d.tx.QueryRow(ctx, `SELECT s.id::text,s.title,s.template_id,d.revision,d.graph,d.variables`+selectScenarios+" AND s.id=$2", d.org, id).Scan(&a.ID, &a.Title, &a.TemplateID, &a.Revision, &a.Graph, &a.Variables)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, app.ErrNotFound
 	}
 	if err == nil && !a.Graph.HasOrderFields() {
 		return a, errors.New("missing order template fields")
 	}
+	a.OrganizationName = d.orgName
 	a.Mode = a.Graph.Mode
 	return a, err
 }
 
 func (d drafts) Update(ctx context.Context, a app.Draft) (app.Draft, error) {
 	err := d.tx.QueryRow(ctx, `WITH saved AS (
- UPDATE scenario_drafts SET graph=$3,revision=revision+1,updated_at=clock_timestamp(),updated_by=$4
+ UPDATE scenario_drafts SET graph=$3,variables=$7,revision=revision+1,updated_at=clock_timestamp(),updated_by=$4
  WHERE organization_id=$1 AND scenario_id=$2 AND revision=$5 RETURNING revision
  )
  UPDATE scenarios SET title=$6 FROM saved WHERE organization_id=$1 AND id=$2 RETURNING saved.revision`,
-		d.org, a.ID, a.Graph, d.user, a.Revision, a.Title).Scan(&a.Revision)
+		d.org, a.ID, a.Graph, d.user, a.Revision, a.Title, a.Variables).Scan(&a.Revision)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, app.ErrConflict
 	}

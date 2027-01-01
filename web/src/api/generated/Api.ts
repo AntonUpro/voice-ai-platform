@@ -69,11 +69,19 @@ export interface ScenarioServiceCreateScenarioBody {
   title?: string;
 }
 
+export interface ScenarioServicePreviewScenarioBody {
+  /** @format int32 */
+  expectedRevision?: number;
+  values?: Record<string, string>;
+}
+
 export interface ScenarioServiceUpdateScenarioBody {
   /** @format int32 */
   expectedRevision?: number;
   title?: string;
   texts?: V1ScenarioTexts;
+  /** Omit to keep the existing definitions. An empty list clears them. */
+  variables?: V1ScenarioVariables;
 }
 
 export interface ProtobufAny {
@@ -324,6 +332,13 @@ export interface V1PingResponse {
   service?: string;
 }
 
+export interface V1PreviewScenarioResponse {
+  replies?: Record<string, string>;
+  step?: string;
+  field?: string;
+  problem?: string;
+}
+
 export interface V1PreviewVoiceResponse {
   /** @format byte */
   wav?: Blob;
@@ -389,6 +404,7 @@ export interface V1Scenario {
   /** @format int32 */
   revision?: number;
   texts?: V1ScenarioTexts;
+  variables?: V1ScenarioVariables;
 }
 
 export interface V1ScenarioTemplate {
@@ -403,6 +419,20 @@ export interface V1ScenarioTexts {
   agreement?: string;
   refusal?: string;
   undecided?: string;
+}
+
+export interface V1ScenarioVariable {
+  name?: string;
+  description?: string;
+  /** text, number, rubles, date (YYYY-MM-DD), time (HH:MM). */
+  type?: string;
+  required?: boolean;
+  example?: string;
+  defaultValue?: string;
+}
+
+export interface V1ScenarioVariables {
+  items?: V1ScenarioVariable[];
 }
 
 export interface V1UpdateAgentResponse {
@@ -1573,6 +1603,28 @@ export class Api<
       this.request<V1UpdateScenarioResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}`,
         method: "PUT",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServicePreviewScenario
+     * @request POST:/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/preview
+     */
+    scenarioServicePreviewScenario: (
+      organizationId: string,
+      scenarioId: string,
+      body: ScenarioServicePreviewScenarioBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1PreviewScenarioResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}/preview`,
+        method: "POST",
         body: body,
         type: ContentType.Json,
         format: "json",

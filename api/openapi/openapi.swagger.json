@@ -1533,6 +1533,50 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/preview": {
+      "post": {
+        "operationId": "ScenarioService_PreviewScenario",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PreviewScenarioResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "scenarioId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScenarioServicePreviewScenarioBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/voice-preview": {
       "post": {
         "operationId": "AgentService_PreviewVoice",
@@ -1724,6 +1768,21 @@
         }
       }
     },
+    "ScenarioServicePreviewScenarioBody": {
+      "type": "object",
+      "properties": {
+        "expectedRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "ScenarioServiceUpdateScenarioBody": {
       "type": "object",
       "properties": {
@@ -1736,6 +1795,10 @@
         },
         "texts": {
           "$ref": "#/definitions/v1ScenarioTexts"
+        },
+        "variables": {
+          "$ref": "#/definitions/v1ScenarioVariables",
+          "description": "Omit to keep the existing definitions. An empty list clears them."
         }
       }
     },
@@ -2302,6 +2365,26 @@
         }
       }
     },
+    "v1PreviewScenarioResponse": {
+      "type": "object",
+      "properties": {
+        "replies": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "step": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        }
+      }
+    },
     "v1PreviewVoiceResponse": {
       "type": "object",
       "properties": {
@@ -2430,6 +2513,9 @@
         },
         "texts": {
           "$ref": "#/definitions/v1ScenarioTexts"
+        },
+        "variables": {
+          "$ref": "#/definitions/v1ScenarioVariables"
         }
       }
     },
@@ -2464,6 +2550,42 @@
         },
         "undecided": {
           "type": "string"
+        }
+      }
+    },
+    "v1ScenarioVariable": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "text, number, rubles, date (YYYY-MM-DD), time (HH:MM)."
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "example": {
+          "type": "string"
+        },
+        "defaultValue": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ScenarioVariables": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScenarioVariable"
+          }
         }
       }
     },
