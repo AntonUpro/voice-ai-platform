@@ -278,6 +278,9 @@ async function checkScenarioEditor(admin, org, original) {
   await button(tab, 'Заполнить примерами').click()
   await button(tab, 'Проверить подстановку').click()
   await see(tab, 'Добрый день! Заказ 001452?')
+  await field(tab, 'test-0').fill('Я'.repeat(4090))
+  await button(tab, 'Проверить подстановку').click()
+  await see(tab, 'Приветствие и вопрос · Текст реплики · Реплика превышает 8192 байта')
   await tab.close()
   console.log('Scenario template and independent drafts passed')
 }

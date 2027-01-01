@@ -52,6 +52,12 @@ watch(
   { deep: true },
 )
 
+function problemLocation(step = '', field = '') {
+  if (field !== 'text' || props.variables.some((v) => v.name === field))
+    return [props.labels[step], field]
+  return [step === 'greeting' ? 'Приветствие и вопрос' : props.labels[step], 'Текст реплики']
+}
+
 async function preview() {
   if (props.dirty || busy.value) return
   const current = generation
@@ -86,7 +92,7 @@ async function preview() {
     <label
       >Имя агента для проверки
       <select v-model="agentId">
-        <option value="">Без агента · Алиса</option>
+        <option value="">Без агента · тестовое имя</option>
         <option v-for="agent in agents" :key="agent.id" :value="agent.id">
           {{ agent.title }} · {{ agent.name }}
         </option>
@@ -116,7 +122,7 @@ async function preview() {
     </div>
     <small v-if="dirty">Проверка доступна после сохранения черновика.</small>
     <p v-if="result?.problem" role="alert">
-      {{ [labels[result.step ?? ''], result.field, result.problem].filter(Boolean).join(' · ') }}
+      {{ [...problemLocation(result.step, result.field), result.problem].filter(Boolean).join(' · ') }}
     </p>
     <div v-else-if="result?.replies" role="status">
       <h3>Подготовленные реплики</h3>

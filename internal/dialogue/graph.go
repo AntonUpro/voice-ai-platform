@@ -1,9 +1,12 @@
 package dialogue
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/transcript"
@@ -67,7 +70,8 @@ func Compile(data []byte) (*Template, error) {
 		return nil, fmt.Errorf("missing start_node %q", g.Start)
 	}
 	texts := make(map[string][]textPart, len(g.Nodes))
-	for id, n := range g.Nodes {
+	for _, id := range slices.Sorted(maps.Keys(g.Nodes)) {
+		n := g.Nodes[id]
 		if strings.TrimSpace(id) == "" || strings.ContainsRune(id, 0) {
 			return nil, fmt.Errorf("invalid node ID")
 		}
@@ -98,7 +102,8 @@ func (t *Template) Bind(variables map[string]string) (*Scenario, error) {
 func (t *Template) bind(variables map[string]string, optional bool) (*Scenario, *Problem) {
 	g := t.g
 	g.Nodes = make(map[string]node, len(t.g.Nodes))
-	for id, n := range t.g.Nodes {
+	for _, id := range slices.Sorted(maps.Keys(t.g.Nodes)) {
+		n := t.g.Nodes[id]
 		text, problem := render(t.texts[id], variables, optional)
 		if problem != nil {
 			problem.Step = id
@@ -123,7 +128,7 @@ func (g graph) validateReplies() *Problem {
 			starts[id] = true
 		}
 	}
-	for id := range starts {
+	for _, id := range slices.Sorted(maps.Keys(starts)) {
 		size := 0
 		for n := g.Nodes[id]; ; n = g.Nodes[n.Next] {
 			if n.Text != "" {
@@ -134,14 +139,14 @@ func (g graph) validateReplies() *Problem {
 				size += len(n.Text)
 			}
 			if size > transcript.MaxTextBytes {
-				return &Problem{Step: id, Message: replyTooLong()}
+				return &Problem{Step: id, Field: "text", Message: replyTooLong()}
 			}
 			if n.Type != "message" {
 				break
 			}
 		}
 		if size == 0 {
-			return &Problem{Step: id, Message: "После подстановки реплика пуста"}
+			return &Problem{Step: id, Field: "text", Message: "После подстановки реплика пуста"}
 		}
 	}
 	return nil
@@ -271,13 +276,13 @@ func render(parts []textPart, vars map[string]string, optional bool) (string, *P
 			}
 		}
 		if out.Len()+len(part.literal)+len(value) > transcript.MaxTextBytes {
-			return "", &Problem{Field: part.variable, Message: replyTooLong()}
+			return "", &Problem{Field: cmp.Or(part.variable, "text"), Message: replyTooLong()}
 		}
 		out.WriteString(part.literal)
 		out.WriteString(value)
 	}
 	if !transcript.ValidText(out.String()) {
-		return "", &Problem{Message: "Недопустимая или пустая реплика"}
+		return "", &Problem{Field: "text", Message: "Недопустимая или пустая реплика"}
 	}
 	if strings.TrimSpace(out.String()) == "" {
 		return "", nil

@@ -69,7 +69,7 @@ func TestPreparedReplyLimit(t *testing.T) {
 	if s, p := prepare(x); p != nil || s.Start().Text != x+" Я!" {
 		t.Fatal(p)
 	}
-	if _, p := prepare(x + "!"); p == nil || p.Step != "a" {
+	if _, p := prepare(x + "!"); p == nil || p.Step != "a" || p.Field != "text" {
 		t.Fatal(p)
 	}
 	if s, p := prepare(""); p != nil || s.Start().Text != "Я!" {
@@ -79,7 +79,7 @@ func TestPreparedReplyLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, p := empty.Prepare([]dialogue.Variable{{Name: "x", Type: "text"}}, nil, dialogue.SystemValues{}); p == nil || p.Step != "a" {
+	if _, p := empty.Prepare([]dialogue.Variable{{Name: "x", Type: "text"}}, nil, dialogue.SystemValues{}); p == nil || p.Step != "a" || p.Field != "text" {
 		t.Fatal(p)
 	}
 }
@@ -100,5 +100,22 @@ func TestMissingAgentNameCannotComeFromInput(t *testing.T) {
 	_, p := template.Prepare(nil, map[string]string{"agent_name": "Подмена"}, dialogue.SystemValues{})
 	if p == nil || p.Step != "ask" || p.Field != "agent_name" {
 		t.Fatal(p)
+	}
+}
+
+func TestPrepareReportsSameBranchFirst(t *testing.T) {
+	template, err := dialogue.Compile([]byte(`{"start_node":"q","nodes":{
+		"q":{"type":"question","text":"Заказ?","transitions":{"yes":"agreement","no":"refusal","unknown":"refusal"}},
+		"agreement":{"type":"finish","text":"{{note}}"},
+		"refusal":{"type":"finish","text":"{{note}}"}
+	}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 50 {
+		_, p := template.Prepare([]dialogue.Variable{{Name: "note", Type: "text"}}, nil, dialogue.SystemValues{})
+		if p == nil || p.Step != "agreement" || p.Field != "text" {
+			t.Fatal(p)
+		}
 	}
 }

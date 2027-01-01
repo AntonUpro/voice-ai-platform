@@ -86,8 +86,8 @@ func (t *Template) Prepare(defs []Variable, input map[string]string, system Syst
 		}
 	}
 	values := map[string]string{agentName: system.Agent, organizationName: system.Organization}
-	for name, value := range values {
-		if steps[name] != "" && strings.TrimSpace(value) == "" {
+	for _, name := range []string{agentName, organizationName} {
+		if steps[name] != "" && strings.TrimSpace(values[name]) == "" {
 			return nil, &Problem{steps[name], name, "Заполните системное значение в настройках"}
 		}
 	}
