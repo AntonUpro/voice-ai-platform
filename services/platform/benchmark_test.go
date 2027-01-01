@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
 	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/application"
 	agentdomain "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
@@ -109,7 +110,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					email, token := rand.Text()+"@example.invalid", rand.Text()
@@ -140,7 +141,7 @@ func BenchmarkPostgres(b *testing.B) {
 						}
 					}
 					switch op {
-					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario":
+					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario":
 						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
 						return scenarioOperation(b, svc, token, o.ID, op)
 					}
@@ -304,6 +305,24 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 			list, err := svc.List(ctx, token, org)
 			if err == nil && len(list.Scenarios) != count {
 				return errors.New("incomplete scenario list")
+			}
+			return err
+		}
+	case "PreviewScenario":
+		texts := draft.Graph.Texts()
+		texts.Question = "Заказ {{order_id}}?"
+		draft, err := svc.Update(ctx, token, org, scenarios.Edit{
+			ID: draft.ID, Title: draft.Title, ExpectedRevision: draft.Revision, Texts: &texts,
+			Variables: []dialogue.Variable{{Name: "order_id", Type: "text", Required: true}},
+		})
+		if err != nil {
+			b.Fatal(err)
+		}
+		values := map[string]string{"order_id": "001452"}
+		return func() error {
+			preview, err := svc.Preview(ctx, token, org, scenarios.PreviewInput{ScenarioID: draft.ID, ExpectedRevision: draft.Revision, Values: values})
+			if err == nil && preview.Replies["question"] != "Здравствуйте! Заказ 001452?" {
+				return errors.New("invalid scenario preview")
 			}
 			return err
 		}

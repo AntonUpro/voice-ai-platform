@@ -109,7 +109,9 @@ func (s *Server) UpdateScenario(ctx context.Context, r *pb.UpdateScenarioRequest
 }
 
 func (s *Server) PreviewScenario(ctx context.Context, r *pb.PreviewScenarioRequest) (*pb.PreviewScenarioResponse, error) {
-	preview, err := s.Service.Preview(ctx, token(ctx), r.OrganizationId, r.ScenarioId, r.ExpectedRevision, r.Values)
+	preview, err := s.Service.Preview(ctx, token(ctx), r.OrganizationId, app.PreviewInput{
+		ScenarioID: r.ScenarioId, AgentID: r.AgentId, ExpectedRevision: r.ExpectedRevision, Values: r.Values,
+	})
 	if err != nil {
 		return nil, rpcError(err)
 	}

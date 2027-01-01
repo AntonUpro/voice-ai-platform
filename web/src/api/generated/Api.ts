@@ -73,6 +73,8 @@ export interface ScenarioServicePreviewScenarioBody {
   /** @format int32 */
   expectedRevision?: number;
   values?: Record<string, string>;
+  /** Optional agent draft in the same organization. */
+  agentId?: string;
 }
 
 export interface ScenarioServiceUpdateScenarioBody {

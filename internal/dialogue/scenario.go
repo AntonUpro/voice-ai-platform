@@ -133,7 +133,9 @@ func (s Step) enter(id string, intent Intent) Step {
 	for s.steps < g.MaxSteps {
 		s.steps++
 		n := g.Nodes[id]
-		parts = append(parts, n.Text)
+		if n.Text != "" {
+			parts = append(parts, n.Text)
+		}
 		if n.Type == "message" {
 			id = n.Next
 			continue

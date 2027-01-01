@@ -1,6 +1,7 @@
 package dialogue
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -15,6 +16,10 @@ type Variable struct {
 
 type SystemValues struct{ Agent, Organization string }
 type Problem struct{ Step, Field, Message string }
+
+func (p *Problem) Error() string {
+	return fmt.Sprintf("node %q: %s %q", p.Step, p.Message, p.Field)
+}
 
 const (
 	agentName        = "agent_name"
@@ -36,9 +41,7 @@ func ValidateVariables(defs []Variable) *Problem {
 			return &Problem{Field: v.Name, Message: "Недопустимое или занятое имя переменной"}
 		}
 		seen[v.Name] = true
-		switch v.Type {
-		case "text", "number", "rubles", "date", "time":
-		default:
+		if prepareValue[v.Type] == nil {
 			return &Problem{Field: v.Name, Message: "Неизвестный тип переменной"}
 		}
 		if strings.ContainsRune(v.Description, 0) || strings.ContainsRune(v.Example, 0) || strings.ContainsRune(v.DefaultValue, 0) {
@@ -48,21 +51,23 @@ func ValidateVariables(defs []Variable) *Problem {
 	return nil
 }
 
-func (v Variable) valid(raw string) bool {
-	switch v.Type {
-	case "number":
-		return number.MatchString(raw)
-	case "rubles":
-		return money.MatchString(raw)
-	case "date", "time":
-		layout := time.DateOnly
-		if v.Type == "time" {
-			layout = "15:04"
+var prepareValue = map[string]func(string) (string, bool){
+	"text":   func(raw string) (string, bool) { return raw, !strings.ContainsRune(raw, 0) },
+	"number": func(raw string) (string, bool) { return raw, number.MatchString(raw) },
+	"rubles": func(raw string) (string, bool) {
+		if !money.MatchString(raw) {
+			return "", false
 		}
+		return rubles(raw), true
+	},
+	"date": temporal(time.DateOnly),
+	"time": temporal("15:04"),
+}
+
+func temporal(layout string) func(string) (string, bool) {
+	return func(raw string) (string, bool) {
 		parsed, err := time.Parse(layout, raw)
-		return err == nil && parsed.Format(layout) == raw
-	default:
-		return !strings.ContainsRune(raw, 0)
+		return raw, err == nil && parsed.Format(layout) == raw
 	}
 }
 
@@ -81,6 +86,11 @@ func (t *Template) Prepare(defs []Variable, input map[string]string, system Syst
 		}
 	}
 	values := map[string]string{agentName: system.Agent, organizationName: system.Organization}
+	for name, value := range values {
+		if steps[name] != "" && strings.TrimSpace(value) == "" {
+			return nil, &Problem{steps[name], name, "Заполните системное значение в настройках"}
+		}
+	}
 	for _, v := range defs {
 		raw := input[v.Name]
 		if strings.TrimSpace(raw) == "" {
@@ -90,11 +100,10 @@ func (t *Template) Prepare(defs []Variable, input map[string]string, system Syst
 			raw = v.DefaultValue
 		}
 		if raw != "" {
-			if !v.valid(raw) {
+			var ok bool
+			raw, ok = prepareValue[v.Type](raw)
+			if !ok {
 				return nil, &Problem{steps[v.Name], v.Name, "Значение не соответствует типу"}
-			}
-			if v.Type == "rubles" {
-				raw = rubles(raw)
 			}
 		}
 		values[v.Name] = raw

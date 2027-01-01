@@ -9,6 +9,7 @@ import type {
   V1ScenarioVariable,
 } from '../api/generated/Api'
 import { canManage, type Organization, type Run } from '../components/cabinet/cabinet'
+import { variableTypes } from '../components/cabinet/scenarioVariables'
 import ScenarioPreview from '../components/cabinet/ScenarioPreview.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiField from '../components/ui/UiField.vue'
@@ -29,13 +30,6 @@ const texts = ref<V1ScenarioTexts>({ ...props.scenario?.texts })
 const variables = ref<V1ScenarioVariable[]>(
   (props.scenario?.variables?.items ?? []).map((v) => ({ ...v })),
 )
-const types = {
-  text: 'Текст',
-  number: 'Число',
-  rubles: 'Сумма в рублях',
-  date: 'Дата',
-  time: 'Время',
-}
 const invalidName = computed(() => {
   const names = new Set(['agent_name', 'organization_name'])
   return variables.value.findIndex((v) => {
@@ -248,7 +242,9 @@ async function persist() {
           <label>Имя<input v-model="v.name" :name="'variable-' + i" required /></label>
           <label
             >Тип<select v-model="v.type">
-              <option v-for="(name, key) in types" :key="key" :value="key">{{ name }}</option>
+              <option v-for="(type, key) in variableTypes" :key="key" :value="key">
+                {{ type.label }}
+              </option>
             </select></label
           >
           <label>Описание<input v-model="v.description" /></label>

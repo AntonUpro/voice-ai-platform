@@ -87,3 +87,12 @@ func (d drafts) Update(ctx context.Context, a app.Draft) (app.Draft, error) {
 	}
 	return a, err
 }
+
+func (d drafts) AgentName(ctx context.Context, id string) (string, error) {
+	var name string
+	err := d.tx.QueryRow(ctx, `SELECT name FROM agent_drafts WHERE organization_id=$1 AND agent_id=$2`, d.org, id).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", app.ErrNotFound
+	}
+	return name, err
+}

@@ -157,8 +157,10 @@ type PreviewScenarioRequest struct {
 	ScenarioId       string                 `protobuf:"bytes,2,opt,name=scenario_id,json=scenarioId,proto3" json:"scenario_id,omitempty"`
 	ExpectedRevision int32                  `protobuf:"varint,3,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
 	Values           map[string]string      `protobuf:"bytes,4,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Optional agent draft in the same organization.
+	AgentId       string `protobuf:"bytes,5,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PreviewScenarioRequest) Reset() {
@@ -217,6 +219,13 @@ func (x *PreviewScenarioRequest) GetValues() map[string]string {
 		return x.Values
 	}
 	return nil
+}
+
+func (x *PreviewScenarioRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
 }
 
 type PreviewScenarioResponse struct {
@@ -977,13 +986,14 @@ const file_platform_v1_scenario_proto_rawDesc = "" +
 	"\aexample\x18\x05 \x01(\tR\aexample\x12#\n" +
 	"\rdefault_value\x18\x06 \x01(\tR\fdefaultValue\"H\n" +
 	"\x11ScenarioVariables\x123\n" +
-	"\x05items\x18\x01 \x03(\v2\x1d.platform.v1.ScenarioVariableR\x05items\"\x93\x02\n" +
+	"\x05items\x18\x01 \x03(\v2\x1d.platform.v1.ScenarioVariableR\x05items\"\xae\x02\n" +
 	"\x16PreviewScenarioRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x1f\n" +
 	"\vscenario_id\x18\x02 \x01(\tR\n" +
 	"scenarioId\x12+\n" +
 	"\x11expected_revision\x18\x03 \x01(\x05R\x10expectedRevision\x12G\n" +
-	"\x06values\x18\x04 \x03(\v2/.platform.v1.PreviewScenarioRequest.ValuesEntryR\x06values\x1a9\n" +
+	"\x06values\x18\x04 \x03(\v2/.platform.v1.PreviewScenarioRequest.ValuesEntryR\x06values\x12\x19\n" +
+	"\bagent_id\x18\x05 \x01(\tR\aagentId\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe6\x01\n" +

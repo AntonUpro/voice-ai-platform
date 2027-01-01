@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { identity, requestError } from '../../api/identity'
-import type { V1ScenarioVariable, V1PreviewScenarioResponse } from '../../api/generated/Api'
+import { variableTypes } from './scenarioVariables'
+import type {
+  V1Agent,
+  V1ScenarioVariable,
+  V1PreviewScenarioResponse,
+} from '../../api/generated/Api'
 import UiButton from '../ui/UiButton.vue'
 import UiField from '../ui/UiField.vue'
 
@@ -13,13 +18,17 @@ const props = defineProps<{
   variables: V1ScenarioVariable[]
   labels: Record<string, string>
 }>()
-const hints: Record<string, string> = {
-  text: 'Текст',
-  number: 'Число',
-  rubles: 'Рубли, например 21,02',
-  date: 'ГГГГ-ММ-ДД',
-  time: 'ЧЧ:ММ',
-}
+const agents = ref<V1Agent[]>([])
+const agentId = ref('')
+const agentError = ref('')
+onMounted(async () => {
+  try {
+    const { data } = await identity.agentServiceListAgents(props.organization)
+    agents.value = data.agents ?? []
+  } catch {
+    agentError.value = 'Не удалось загрузить имена агентов. Можно проверить с тестовым именем.'
+  }
+})
 const inputs = ref<string[]>([])
 const result = ref<V1PreviewScenarioResponse>()
 const busy = ref(false)
@@ -35,7 +44,7 @@ watch(
   { immediate: true },
 )
 watch(
-  [inputs, () => props.dirty, () => props.revision],
+  [inputs, agentId, () => props.dirty, () => props.revision],
   () => {
     generation++
     result.value = undefined
@@ -53,7 +62,7 @@ async function preview() {
     const { data } = await identity.scenarioServicePreviewScenario(
       props.organization,
       props.scenario,
-      { expectedRevision: props.revision, values },
+      { expectedRevision: props.revision, values, agentId: agentId.value },
     )
     if (current === generation) result.value = data
   } catch (e) {
@@ -73,15 +82,27 @@ async function preview() {
 <template>
   <section class="panel">
     <h2>Проверка подстановки</h2>
-    <small
-      >Без агента используем имя «Анна». Введите синтетические данные. Значения проверки не
-      сохраняются.</small
-    >
+    <small>Введите синтетические данные. Значения проверки не сохраняются.</small>
+    <label
+      >Имя агента для проверки
+      <select v-model="agentId">
+        <option value="">Без агента · Алиса</option>
+        <option v-for="agent in agents" :key="agent.id" :value="agent.id">
+          {{ agent.title }} · {{ agent.name }}
+        </option>
+      </select>
+    </label>
+    <small v-if="agentError">{{ agentError }}</small>
     <div v-for="(v, i) in variables" :key="i">
       <UiField
         v-model="inputs[i]"
         :label="
-          [v.name, v.description, hints[v.type ?? ''], v.required ? 'Обязательно' : '']
+          [
+            v.name,
+            v.description,
+            variableTypes[v.type ?? '']?.hint,
+            v.required ? 'Обязательно' : '',
+          ]
             .filter(Boolean)
             .join(' · ')
         "
@@ -109,6 +130,17 @@ async function preview() {
   </section>
 </template>
 <style scoped>
+select {
+  display: block;
+  max-width: 100%;
+  margin-top: 7px;
+  padding: 10px;
+  font: inherit;
+  color: inherit;
+  background: #101827;
+  border: 1px solid #ffffff36;
+  border-radius: 8px;
+}
 section {
   display: grid;
   gap: 16px;

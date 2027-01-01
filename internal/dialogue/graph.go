@@ -76,7 +76,7 @@ func Compile(data []byte) (*Template, error) {
 		}
 		parts, err := parseText(n.Text)
 		if err != nil {
-			return nil, fmt.Errorf("node %q: %w", id, err)
+			return nil, &Problem{Step: id, Field: "text", Message: err.Error()}
 		}
 		texts[id] = parts
 	}
@@ -90,7 +90,7 @@ func Compile(data []byte) (*Template, error) {
 func (t *Template) Bind(variables map[string]string) (*Scenario, error) {
 	scenario, problem := t.bind(variables, false)
 	if problem != nil {
-		return nil, fmt.Errorf("node %q: %s %q", problem.Step, problem.Message, problem.Field)
+		return nil, problem
 	}
 	return scenario, nil
 }
@@ -117,17 +117,38 @@ func (t *Template) bind(variables map[string]string, optional bool) (*Scenario, 
 // A message has exactly one successor. validatePaths has already ruled out
 // message-only cycles, so every chain ends at a question or finish.
 func (g graph) validateReplies() *Problem {
-	for id, n := range g.Nodes {
-		size := len(n.Text)
-		for n.Type == "message" {
-			n = g.Nodes[n.Next]
-			size += 1 + len(n.Text) // Step.enter joins nodes with a space.
-			if size > transcript.MaxTextBytes {
-				return &Problem{Step: id, Message: "Объединённая реплика превышает 8192 байта"}
+	starts := map[string]bool{g.Start: true}
+	for _, n := range g.Nodes {
+		for _, id := range n.Transitions {
+			starts[id] = true
+		}
+	}
+	for id := range starts {
+		size := 0
+		for n := g.Nodes[id]; ; n = g.Nodes[n.Next] {
+			if n.Text != "" {
+				// Step.enter joins nonempty parts with one space.
+				if size > 0 {
+					size++
+				}
+				size += len(n.Text)
 			}
+			if size > transcript.MaxTextBytes {
+				return &Problem{Step: id, Message: replyTooLong()}
+			}
+			if n.Type != "message" {
+				break
+			}
+		}
+		if size == 0 {
+			return &Problem{Step: id, Message: "После подстановки реплика пуста"}
 		}
 	}
 	return nil
+}
+
+func replyTooLong() string {
+	return fmt.Sprintf("Реплика превышает %d байта", transcript.MaxTextBytes)
 }
 
 func (n node) validate() error {
@@ -218,20 +239,20 @@ type textPart struct {
 
 func parseText(text string) ([]textPart, error) {
 	if strings.TrimSpace(text) == "" || strings.ContainsRune(text, 0) {
-		return nil, fmt.Errorf("expected nonempty text without NUL")
+		return nil, fmt.Errorf("Укажите непустой текст без нулевого байта")
 	}
 	var parts []textPart
 	for {
 		before, rest, found := strings.Cut(text, "{{")
 		if strings.ContainsAny(before, "{}") {
-			return nil, fmt.Errorf("invalid placeholder")
+			return nil, fmt.Errorf("Проверьте имя переменной и двойные фигурные скобки")
 		}
 		if !found {
 			return append(parts, textPart{literal: before}), nil
 		}
 		name, tail, closed := strings.Cut(rest, "}}")
 		if !closed || !variableName.MatchString(name) {
-			return nil, fmt.Errorf("invalid placeholder")
+			return nil, fmt.Errorf("Проверьте имя переменной и двойные фигурные скобки")
 		}
 		parts = append(parts, textPart{literal: before, variable: name})
 		text = tail
@@ -250,13 +271,16 @@ func render(parts []textPart, vars map[string]string, optional bool) (string, *P
 			}
 		}
 		if out.Len()+len(part.literal)+len(value) > transcript.MaxTextBytes {
-			return "", &Problem{Field: part.variable, Message: "Реплика превышает 8192 байта"}
+			return "", &Problem{Field: part.variable, Message: replyTooLong()}
 		}
 		out.WriteString(part.literal)
 		out.WriteString(value)
 	}
-	if !transcript.ValidText(out.String()) || strings.TrimSpace(out.String()) == "" {
+	if !transcript.ValidText(out.String()) {
 		return "", &Problem{Message: "Недопустимая или пустая реплика"}
+	}
+	if strings.TrimSpace(out.String()) == "" {
+		return "", nil
 	}
 	return out.String(), nil
 }

@@ -52,6 +52,8 @@ message PreviewScenarioRequest {
   string scenario_id = 2;
   int32 expected_revision = 3;
   map<string, string> values = 4;
+  // Optional agent draft in the same organization.
+  string agent_id = 5;
 }
 
 message PreviewScenarioResponse {

@@ -1780,6 +1780,10 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "agentId": {
+          "type": "string",
+          "description": "Optional agent draft in the same organization."
         }
       }
     },

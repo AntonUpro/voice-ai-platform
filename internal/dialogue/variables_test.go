@@ -1,6 +1,7 @@
 package dialogue_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -68,9 +69,36 @@ func TestPreparedReplyLimit(t *testing.T) {
 	if s, p := prepare(x); p != nil || s.Start().Text != x+" Я!" {
 		t.Fatal(p)
 	}
-	for _, bad := range []string{x + "!", ""} {
-		if _, p := prepare(bad); p == nil || p.Step != "a" {
-			t.Fatal(p)
-		}
+	if _, p := prepare(x + "!"); p == nil || p.Step != "a" {
+		t.Fatal(p)
+	}
+	if s, p := prepare(""); p != nil || s.Start().Text != "Я!" {
+		t.Fatal(p)
+	}
+	empty, err := dialogue.Compile([]byte(`{"start_node":"a","nodes":{"a":{"type":"finish","text":"{{x}}"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, p := empty.Prepare([]dialogue.Variable{{Name: "x", Type: "text"}}, nil, dialogue.SystemValues{}); p == nil || p.Step != "a" {
+		t.Fatal(p)
+	}
+}
+
+func TestInvalidPlaceholderLocation(t *testing.T) {
+	_, err := dialogue.Compile([]byte(strings.Replace(script, "До свидания!", "секрет {{order.id}}", 1)))
+	var p *dialogue.Problem
+	if !errors.As(err, &p) || p.Step != "end" || p.Field != "text" || strings.Contains(err.Error(), "секрет") {
+		t.Fatal(err)
+	}
+}
+
+func TestMissingAgentNameCannotComeFromInput(t *testing.T) {
+	template, err := dialogue.Compile([]byte(strings.Replace(script, "{{id}}", "{{agent_name}}", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, p := template.Prepare(nil, map[string]string{"agent_name": "Подмена"}, dialogue.SystemValues{})
+	if p == nil || p.Step != "ask" || p.Field != "agent_name" {
+		t.Fatal(p)
 	}
 }

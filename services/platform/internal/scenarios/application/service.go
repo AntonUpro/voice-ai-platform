@@ -38,6 +38,7 @@ type Repository interface {
 
 type Drafts interface {
 	List(context.Context) ([]Summary, error)
+	AgentName(context.Context, string) (string, error)
 	Get(context.Context, string) (Draft, error)
 	Update(context.Context, Draft) (Draft, error)
 	CreateWithAudit(context.Context, Draft) (Draft, error)
@@ -87,16 +88,29 @@ func (s Service) List(ctx context.Context, token, org string) (List, error) {
 }
 
 func (s Service) Get(ctx context.Context, token, org, id string) (Draft, error) {
+	draft, _, err := s.read(ctx, token, org, id, "")
+	return draft, err
+}
+
+func (s Service) read(ctx context.Context, token, org, id, agentID string) (Draft, string, error) {
 	var out Draft
+	var agentName string
 	err := s.Repository.WithOrganization(ctx, token, org, false, func(role roles.Role, d Drafts) error {
 		if !role.Allows(roles.ViewDrafts) || !organization.ValidID(id) {
 			return ErrNotFound
 		}
 		var err error
 		out, err = d.Get(ctx, id)
+		if err != nil || agentID == "" {
+			return err
+		}
+		if !organization.ValidID(agentID) {
+			return ErrNotFound
+		}
+		agentName, err = d.AgentName(ctx, agentID)
 		return err
 	})
-	return out, err
+	return out, agentName, err
 }
 
 type Edit struct {
@@ -145,12 +159,18 @@ type Preview struct {
 	Problem *dialogue.Problem
 }
 
-func (s Service) Preview(ctx context.Context, token, org, id string, revision int32, values map[string]string) (Preview, error) {
-	draft, err := s.Get(ctx, token, org, id)
+type PreviewInput struct {
+	ScenarioID, AgentID string
+	ExpectedRevision    int32
+	Values              map[string]string
+}
+
+func (s Service) Preview(ctx context.Context, token, org string, input PreviewInput) (Preview, error) {
+	draft, agentName, err := s.read(ctx, token, org, input.ScenarioID, input.AgentID)
 	if err != nil {
 		return Preview{}, err
 	}
-	if draft.Revision != revision {
+	if draft.Revision != input.ExpectedRevision {
 		return Preview{}, ErrConflict
 	}
 	raw, err := json.Marshal(draft.Graph)
@@ -159,9 +179,15 @@ func (s Service) Preview(ctx context.Context, token, org, id string, revision in
 	}
 	template, err := dialogue.Compile(raw)
 	if err != nil {
+		if problem, ok := errors.AsType[*dialogue.Problem](err); ok {
+			return Preview{Problem: problem}, nil
+		}
 		return Preview{Problem: &dialogue.Problem{Message: "Заполните все реплики и проверьте обозначения переменных"}}, nil
 	}
-	scenario, problem := template.Prepare(draft.Variables, values, dialogue.SystemValues{Agent: "Анна", Organization: draft.OrganizationName})
+	if input.AgentID == "" {
+		agentName = "Алиса"
+	}
+	scenario, problem := template.Prepare(draft.Variables, input.Values, dialogue.SystemValues{Agent: agentName, Organization: draft.OrganizationName})
 	if problem != nil {
 		return Preview{Problem: problem}, nil
 	}

@@ -171,10 +171,10 @@ async function checkScenarios(anna, boris, admin, viewer) {
       ...v,
     })),
   )
-  const preview = (page, url, values, expectedRevision = 3) =>
+  const preview = (page, url, values, expectedRevision = 3, agentId) =>
     page.request.post(url + '/preview', {
       headers,
-      data: { expectedRevision, values },
+      data: { expectedRevision, values, agentId },
     })
   assert.equal((await preview(viewer, item, {})).status(), 404)
   assert.equal((await preview(admin, wrong, {})).status(), 404)
@@ -190,7 +190,7 @@ async function checkScenarios(anna, boris, admin, viewer) {
       organization_name: 'Y',
     })
   ).json()
-  assert.equal(ok.replies.question, 'Анна, Anna. Подтверждаете заказ?')
+  assert.equal(ok.replies.question, 'Алиса, Anna. Подтверждаете заказ?')
   assert.equal(ok.replies.refusal, '21 рубль 2 копейки 2028-02-29')
   console.log('Scenario permissions and concurrent saves passed')
   await checkScenarioEditor(admin, anna.id, original)
@@ -198,6 +198,25 @@ async function checkScenarios(anna, boris, admin, viewer) {
     await denied()
     assert.deepEqual(await read(viewer, item), copy)
     assert.equal((await preview(viewer, item, {}, 1)).status(), 200)
+    const firstAgent = async (org) =>
+      (await (await admin.request.get(api(org) + '/agents')).json()).agents[0].id
+    const values = { amount: '5', agent_name: 'Подмена' }
+    const foreign = await firstAgent(boris.id)
+    assert.equal((await preview(admin, original, values, 3, foreign)).status(), 404)
+    const own = await firstAgent(anna.id)
+    const selected = await (await preview(admin, original, values, 3, own)).json()
+    assert.equal(selected.replies.question, 'Анна, Anna. Подтверждаете заказ?')
+    const tab = await admin.context().newPage()
+    await tab.goto('/app/organizations/' + anna.id + '/scenarios/' + scenario.id)
+    await tab.getByLabel('Имя агента для проверки').selectOption(own)
+    await button(tab, 'Проверить подстановку').click()
+    await see(tab, 'Отказ · amount · Заполните обязательное поле')
+    await button(tab, 'Заполнить примерами').click()
+    await button(tab, 'Проверить подстановку').click()
+    await see(tab, 'Анна, Anna. Подтверждаете заказ?')
+    await see(tab, '21 рубль 2 копейки 2028-02-29')
+    assert.equal(await field(tab, 'test-0').inputValue(), '21.02')
+    await tab.close()
     assert.equal((await (await viewer.request.get(other)).json()).scenarios[0].id, copy.id)
   }
 }
