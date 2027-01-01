@@ -9,6 +9,7 @@ const actions: Record<string, string> = {
   create_scenario: 'Создание сценария',
   create_agent: 'Создание агента',
   publish_agent: 'Публикация агента',
+  publish_scenario: 'Публикация сценария',
   create_organization: 'Создание организации',
   update_organization: 'Изменение настроек организации',
   grant_owner: 'Назначение владельца',

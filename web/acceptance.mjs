@@ -1045,6 +1045,194 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   }
 }
 
+async function checkScenarioPublication(anna, boris, admin, viewer) {
+  const headers = { Origin: origin }
+  const list = api(anna.id) + '/scenarios'
+  const create = async (page, path, data) =>
+    (await (await page.request.post(path, { headers, data })).json()).scenario
+  const read = async (page, url) => (await (await page.request.get(url)).json()).scenario
+  const put = (url, data) => admin.request.put(url, { headers, data })
+  const publish = (page, url, expectedRevision, comment) =>
+    page.request.post(url + '/publish', {
+      headers,
+      data: { expectedRevision, comment },
+    })
+  const order = { templateId: 'order-confirmation' }
+  const shop = await create(admin, list, { ...order, title: 'Магазин' })
+  const delivery = await create(admin, list, { ...order, title: 'Доставка' })
+  const shopUrl = list + '/' + shop.id
+  const deliveryUrl = list + '/' + delivery.id
+  assert.equal(shop.status, 'draft')
+  assert.ok(!shop.published && !shop.version)
+
+  // Errors stop a release through the API and the cabinet. Warnings do not.
+  const broken = await create(admin, list, {
+    templateId: 'custom',
+    title: 'С ошибкой',
+    source: '{"start_node":"x","nodes":{"x":{"type":"finish","text":"Пока"}}}',
+  })
+  const unfinished = await create(admin, list, {
+    templateId: 'custom',
+    title: 'Не дописан',
+    source: '{"nodes": {',
+  })
+  for (const item of [broken, unfinished]) {
+    assert.equal(item.validation.canPublish, false)
+    assert.equal((await publish(admin, list + '/' + item.id, 1)).status(), 400)
+    assert.equal((await read(admin, list + '/' + item.id)).status, 'draft')
+  }
+  const tab = await admin.context().newPage()
+  const page = (id) => '/app/organizations/' + anna.id + '/scenarios/' + id
+  await tab.goto(page(broken.id))
+  await button(tab, 'Проверить перед публикацией').click()
+  await tab.getByText(/^Публикация заблокирована\./).waitFor()
+  assert.equal(await button(tab, 'Подтвердить публикацию').count(), 0)
+  const warned = await create(admin, list, {
+    templateId: 'custom',
+    title: 'Предупреждения',
+  })
+  await tab.goto(page(warned.id))
+  await button(tab, 'Проверить перед публикацией').click()
+  await see(tab, 'Предупреждения не блокируют выпуск. Проверьте их и подтвердите публикацию.')
+  await field(tab, 'publicationComment').fill('Предупреждения учтены')
+  await button(tab, 'Подтвердить публикацию').click()
+  await see(tab, 'Опубликована версия 1')
+  const released = await read(admin, list + '/' + warned.id)
+  assert.equal(released.published.comment, 'Предупреждения учтены')
+  assert.equal(released.hasUnpublishedChanges, false)
+
+  // Invalid requests and other organizations.
+  assert.equal((await publish(admin, shopUrl, 1, 'я'.repeat(4097))).status(), 400)
+  assert.equal((await publish(admin, shopUrl, 1, 'x\0')).status(), 400)
+  assert.equal((await publish(admin, api(boris.id) + '/scenarios/' + shop.id, 1)).status(), 404)
+  assert.equal((await publish(admin, shopUrl, 7)).status(), 409)
+  assert.ok(!(await read(admin, shopUrl)).published)
+
+  // Concurrent confirmations make one version. Two scenarios both get v1.
+  const releases = await Promise.all(
+    [admin, anna.page].map((p) => publish(p, shopUrl, shop.revision, 'Первый выпуск')),
+  )
+  assert.deepEqual(
+    releases.map((r) => r.status()),
+    [200, 200],
+  )
+  assert.equal((await publish(admin, deliveryUrl, delivery.revision)).status(), 200)
+  const v1 = await read(admin, shopUrl)
+  const other = await read(admin, deliveryUrl)
+  assert.equal(v1.status, 'published')
+  assert.equal(v1.version, 1)
+  assert.equal(other.published.number, 1)
+  assert.ok(v1.published.graphId && other.published.graphId)
+  assert.notEqual(v1.published.graphId, other.published.graphId)
+  assert.equal(v1.published.comment, 'Первый выпуск')
+  assert.equal(v1.published.language, 'ru')
+  assert.equal(v1.published.mode, 'scripted')
+  assert.ok(v1.published.author && v1.published.publishedAt)
+  assert.deepEqual(v1.published.results, v1.results)
+  assert.deepEqual(v1.published.variables, v1.variables)
+  assert.equal(v1.hasUnpublishedChanges, false)
+
+  // Renaming needs no release. Other edits leave v1 as released.
+  assert.equal(
+    (
+      await put(deliveryUrl, {
+        title: 'Доставка заказов',
+        expectedRevision: 1,
+        texts: other.texts,
+      })
+    ).status(),
+    200,
+  )
+  assert.equal((await read(admin, deliveryUrl)).hasUnpublishedChanges, false)
+  const texts = { ...v1.texts, greeting: 'Новое приветствие' }
+  assert.equal(
+    (
+      await put(shopUrl, {
+        title: 'Магазин',
+        expectedRevision: 1,
+        texts,
+        mode: 'hybrid',
+      })
+    ).status(),
+    200,
+  )
+  const edited = await read(admin, shopUrl)
+  assert.equal(edited.hasUnpublishedChanges, true)
+  assert.deepEqual(edited.published, v1.published)
+  assert.equal((await publish(admin, shopUrl, 1)).status(), 409)
+
+  // A revision changed after review cannot be released.
+  await tab.goto(page(shop.id))
+  await button(tab, 'Проверить перед публикацией').click()
+  await see(tab, 'Проверка редакции 2')
+  await see(tab, 'Изменённые шаги')
+  assert.equal(
+    (
+      await put(shopUrl, {
+        title: 'Магазин',
+        expectedRevision: 2,
+        texts: { ...texts, question: 'Вопрос после просмотра' },
+        mode: 'hybrid',
+      })
+    ).status(),
+    200,
+  )
+  await button(tab, 'Подтвердить публикацию').click()
+  await see(tab, 'Черновик изменился. Загрузите новую редакцию и проверьте её снова.')
+  assert.equal((await read(admin, shopUrl)).published.number, 1)
+  await button(tab, 'Загрузить новую редакцию').click()
+  await button(tab, 'Проверить перед публикацией').click()
+  await see(tab, 'Проверка редакции 3')
+  await field(tab, 'publicationComment').fill('Второй выпуск')
+  await button(tab, 'Подтвердить публикацию').click()
+  await see(tab, 'Опубликована версия 2')
+  const v2 = await read(admin, shopUrl)
+  assert.equal(v2.published.number, 2)
+  assert.equal(v2.published.mode, 'hybrid')
+  assert.notEqual(v2.published.graphId, v1.published.graphId)
+  assert.ok(v2.published.source.includes('Вопрос после просмотра'))
+  assert.ok(!v1.published.source.includes('Вопрос после просмотра'))
+  assert.equal(v2.hasUnpublishedChanges, false)
+  await tab.close()
+
+  const log = await (await admin.request.get(api(anna.id) + '/audit')).json()
+  const versions = (id) =>
+    log.events
+      .filter((e) => e.action === 'publish_scenario' && e.objectId === id)
+      .map((e) => e.objectVersion)
+      .sort()
+  assert.deepEqual(versions(shop.id), [1, 2])
+  assert.deepEqual(versions(delivery.id), [1])
+  assert.ok(!JSON.stringify(log).includes('Вопрос после просмотра'))
+  assert.ok(!JSON.stringify(log).includes('Второй выпуск'))
+
+  // Only the owner and administrators release. Another organization is untouched.
+  const mine = await create(boris.page, api(boris.id) + '/scenarios', {
+    ...order,
+    title: 'Чужой',
+  })
+  const mineUrl = api(boris.id) + '/scenarios/' + mine.id
+  const denied = async () => {
+    assert.equal((await publish(viewer, mineUrl, 1)).status(), 403)
+    assert.equal((await read(boris.page, mineUrl)).status, 'draft')
+  }
+  await denied()
+  console.log('Scenario publication, versions and audit passed')
+  return async () => {
+    await denied()
+    assert.equal((await publish(boris.page, mineUrl, 1, 'Выпуск владельца')).status(), 200)
+    const seen = await read(viewer, mineUrl)
+    assert.equal(seen.published.number, 1)
+    assert.equal(seen.published.author, 'Boris')
+    const operatorTab = await viewer.context().newPage()
+    await operatorTab.goto('/app/organizations/' + boris.id + '/scenarios/' + mine.id)
+    await see(operatorTab, 'Опубликована версия 1')
+    assert.equal(await button(operatorTab, 'Проверить перед публикацией').count(), 0)
+    await operatorTab.close()
+    console.log('Scenario publication is closed to operators and viewers')
+  }
+}
+
 async function checkDrafts(owner, admin) {
   for (const kind of ['agent', 'scenario']) {
     const path = api(owner.id) + '/' + kind + 's'
@@ -1187,11 +1375,13 @@ try {
 
   const checkOperatorScenarios = await checkScenarios(anna, boris, admin, viewer)
   const checkOperatorAgents = await checkAgents(browser, anna, boris, admin, viewer)
+  const checkOperatorPublication = await checkScenarioPublication(anna, boris, admin, viewer)
   await boris.page.reload()
   await boris.page.getByLabel('Роль · ' + anna.email).selectOption('operator')
   await see(boris.page, 'Роль изменена')
   await checkOperatorScenarios()
   await checkOperatorAgents()
+  await checkOperatorPublication()
   await checkDrafts(anna, admin)
 
   await boris.page.reload()

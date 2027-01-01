@@ -250,3 +250,18 @@ func TestRepeatAndSilenceShareClarifications(t *testing.T) {
 		t.Fatal(end)
 	}
 }
+
+func TestTemplateExposesModeAndResults(t *testing.T) {
+	tpl, err := dialogue.Compile([]byte(`{"mode":"hybrid","start_node":"a","nodes":{"a":{"type":"message","text":"x","next":"b"},"b":{"type":"finish","text":"y","result":{"code":"done","name":"Готово"}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := tpl.Results()
+	if tpl.Mode() != "hybrid" || len(results) != 1 || results["b"] != (dialogue.Result{Code: "done", Name: "Готово"}) {
+		t.Fatal(tpl.Mode(), results)
+	}
+	results["b"] = dialogue.Result{}
+	if tpl.Results()["b"].Code != "done" {
+		t.Fatal("Results must return a copy")
+	}
+}

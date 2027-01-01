@@ -33,6 +33,7 @@ psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/019_scenarios.sql
 psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/020_scenario_variables.sql
 psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/022_scenario_source.sql
 psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/023_agent_versions.sql
+psql -Xq "$admin" -v ON_ERROR_STOP=1 -f migrations/024_scenario_versions.sql
 MAIL_TEST_MAILPIT=0 MAIL_TEST_DATABASE_URL="$app" go test -race -count=1 -run '^TestPostgresMail$' ./services/platform/internal/mail
 
 IDENTITY_TEST_DATABASE_URL="$admin" go test -race -count=1 -run '^TestPostgres(Registration|Sessions|Passwords|Organizations|Invitations.*|Ownership.*|Audit.*|DeleteAccount.*)$' ./services/platform/internal/identity

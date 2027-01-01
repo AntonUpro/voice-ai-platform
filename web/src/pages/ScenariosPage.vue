@@ -15,6 +15,7 @@ import type {
 import { canManage, type Organization, type Run } from '../components/cabinet/cabinet'
 import { variableTypes } from '../components/cabinet/scenarioVariables'
 import ScenarioPreview from '../components/cabinet/ScenarioPreview.vue'
+import ScenarioPublication from '../components/cabinet/ScenarioPublication.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiField from '../components/ui/UiField.vue'
 import UiConfirm from '../components/ui/UiConfirm.vue'
@@ -217,7 +218,15 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
             </td>
             <td>{{ item.version ? 'v' + item.version : '—' }}</td>
             <td>{{ item.agentCount ?? 0 }}</td>
-            <td>{{ item.status === 'draft' ? 'Черновик' : item.status }}</td>
+            <td>
+              {{
+                item.status === 'draft'
+                  ? 'Черновик'
+                  : item.status === 'published'
+                    ? 'Опубликован'
+                    : item.status
+              }}
+            </td>
           </tr>
         </tbody>
       </table>
@@ -442,6 +451,16 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
           </template>
         </template>
       </section>
+      <ScenarioPublication
+        v-if="current"
+        :org="id"
+        :scenario="current"
+        :editable="editable"
+        :disabled="checkingStale || conflict !== undefined"
+        :describe="diagnostic"
+        @reload="reload"
+        @published="last = $event"
+      />
       <ScenarioPreview
         :custom="!formAvailable"
         :organization="id"

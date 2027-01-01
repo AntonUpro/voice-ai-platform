@@ -94,6 +94,15 @@ export interface ScenarioServicePreviewScenarioBody {
   agentId?: string;
 }
 
+export interface ScenarioServicePublishScenarioBody {
+  /**
+   * The revision that was reviewed. A newer one must be reviewed again.
+   * @format int32
+   */
+  expectedRevision?: number;
+  comment?: string;
+}
+
 export interface ScenarioServiceSaveScenarioSourceBody {
   /** @format int32 */
   expectedRevision?: number;
@@ -414,6 +423,10 @@ export interface V1PublishAgentResponse {
   agent?: V1Agent;
 }
 
+export interface V1PublishScenarioResponse {
+  scenario?: V1Scenario;
+}
+
 export interface V1RegisterRequest {
   name?: string;
   email?: string;
@@ -496,6 +509,10 @@ export interface V1Scenario {
   updatedAt?: string;
   /** Display name, empty if the member is not visible. */
   updatedBy?: string;
+  /** Current publication. Version is its number, zero before the first release. */
+  published?: V1ScenarioVersion;
+  /** Set once the scenario has a publication. Omitted in list summaries. */
+  hasUnpublishedChanges?: boolean;
 }
 
 export interface V1ScenarioDiagnostic {
@@ -553,6 +570,25 @@ export interface V1ScenarioVariable {
 
 export interface V1ScenarioVariables {
   items?: V1ScenarioVariable[];
+}
+
+/** Immutable configuration fixed by one release. */
+export interface V1ScenarioVersion {
+  /** @format int32 */
+  number?: number;
+  mode?: string;
+  language?: string;
+  /** Key of the graph in the voice path. Unique in the organization. */
+  graphId?: string;
+  /** Graph JSON exactly as released, without editor metadata. */
+  source?: string;
+  variables?: V1ScenarioVariables;
+  results?: Record<string, V1ScenarioResult>;
+  /** Display name, empty if the author is no longer a member. */
+  author?: string;
+  /** @format date-time */
+  publishedAt?: string;
+  comment?: string;
 }
 
 export interface V1UpdateAgentResponse {
@@ -1788,6 +1824,28 @@ export class Api<
     ) =>
       this.request<V1PreviewScenarioResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}/preview`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServicePublishScenario
+     * @request POST:/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/publish
+     */
+    scenarioServicePublishScenario: (
+      organizationId: string,
+      scenarioId: string,
+      body: ScenarioServicePublishScenarioBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1PublishScenarioResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}/publish`,
         method: "POST",
         body: body,
         type: ContentType.Json,

@@ -47,6 +47,19 @@ type Template struct {
 	texts map[string][]textPart
 }
 
+func (t *Template) Mode() string { return t.g.Mode }
+
+// Results maps each finish step that has a business result to an independent copy of it.
+func (t *Template) Results() map[string]Result {
+	out := map[string]Result{}
+	for id, n := range t.g.Nodes {
+		if n.Result != nil {
+			out[id] = *n.Result
+		}
+	}
+	return out
+}
+
 // Scenario contains a validated graph with variables bound for one call.
 type Scenario struct{ g graph }
 

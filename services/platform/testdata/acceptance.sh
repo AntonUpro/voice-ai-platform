@@ -31,11 +31,14 @@ sql "$admin" -c "INSERT INTO testing_limits VALUES ('11111111-1111-4111-8111-111
 sql "postgresql://voice_app@/postgres?host=$tmp&port=5432" -f services/platform/testdata/agents.sql
 echo "PostgreSQL / Scenarios / RLS"
 sql "postgresql://voice_app@/postgres?host=$tmp&port=5432" -f services/platform/testdata/scenarios.sql
+echo "PostgreSQL / Scenarios / Publication"
+PLATFORM_BENCH_DATABASE_URL="postgresql://voice_app@/postgres?host=$tmp&port=5432" \
+    go test -count=1 -v -run '^TestPostgresScenarioPublication$' ./services/platform
 echo 'PostgreSQL / Identity'
 IDENTITY_TEST_DATABASE_URL="$admin" go test -count=1 -v -run '^TestPostgres' ./services/platform/internal/identity
 
 PLATFORM_BENCH_DATABASE_URL="postgresql://voice_app@/postgres?host=$tmp&port=5432" \
-    go test -run '^$' -bench '^BenchmarkPostgres$/^Organizations$/^(ListAgents|GetAgent|CreateAgent|UpdateAgent|PublishAgent|ListScenarios|GetScenario|CreateScenario|UpdateScenario|PreviewScenario|DuplicateScenario|SaveScenarioSource)$' -benchmem -benchtime=50x -cpu=2 ./services/platform
+    go test -run '^$' -bench '^BenchmarkPostgres$/^Organizations$/^(ListAgents|GetAgent|CreateAgent|UpdateAgent|PublishAgent|ListScenarios|GetScenario|CreateScenario|UpdateScenario|PreviewScenario|DuplicateScenario|SaveScenarioSource|PublishScenario)$' -benchmem -benchtime=50x -cpu=2 ./services/platform
 
 echo 'Mailpit'
 mailpit=$(docker run -d --rm -p 127.0.0.1::1025 -p 127.0.0.1::8025 axllent/mailpit:latest)

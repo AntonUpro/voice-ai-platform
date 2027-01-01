@@ -110,21 +110,10 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "PublishAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "PublishScenario", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "PublishAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
-					email, token := rand.Text()+"@example.invalid", rand.Text()
-					digest := sha256.Sum256([]byte(token))
-					if _, err := db.Exec(ctx, "SELECT issue_verification($1,'Test','fixture',$2,now()+interval '1 hour')", email, digest[:]); err != nil {
-						b.Fatal(err)
-					}
-					if _, err := db.Exec(ctx, "SELECT verify_email($1,now())", digest[:]); err != nil {
-						b.Fatal(err)
-					}
-					login := identity.Login{Email: email, Digest: digest, Limit: 10, Window: time.Minute}
-					if err := repo.Login(ctx, login, time.Now, func(hash string) bool { return hash == "fixture" }); err != nil {
-						b.Fatal(err)
-					}
+					token := signedInUser(b, ctx, db, repo)
 					o, err := sessions.CreateOrganization(ctx, token, "Shop", "")
 					if err != nil {
 						b.Fatal(err)
@@ -141,7 +130,7 @@ func BenchmarkPostgres(b *testing.B) {
 						}
 					}
 					switch op {
-					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource":
+					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "PublishScenario":
 						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
 						return scenarioOperation(b, svc, token, o.ID, op)
 					}
@@ -262,6 +251,24 @@ func BenchmarkPostgres(b *testing.B) {
 	})
 }
 
+// signedInUser registers a verified user and returns a live session token.
+func signedInUser(tb testing.TB, ctx context.Context, db *pgxpool.Pool, repo postgres.Sessions) string {
+	tb.Helper()
+	email, token := rand.Text()+"@example.invalid", rand.Text()
+	digest := sha256.Sum256([]byte(token))
+	if _, err := db.Exec(ctx, "SELECT issue_verification($1,'Test','fixture',$2,now()+interval '1 hour')", email, digest[:]); err != nil {
+		tb.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, "SELECT verify_email($1,now())", digest[:]); err != nil {
+		tb.Fatal(err)
+	}
+	login := identity.Login{Email: email, Digest: digest, Limit: 10, Window: time.Minute}
+	if err := repo.Login(ctx, login, time.Now, func(hash string) bool { return hash == "fixture" }); err != nil {
+		tb.Fatal(err)
+	}
+	return token
+}
+
 func measure(b *testing.B, queries *queryCounter, setup func() operation) {
 	ops := make([]operation, runtime.GOMAXPROCS(0))
 	for i := range ops {
@@ -318,6 +325,21 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 		}
 	}
 	switch op {
+	case "PublishScenario":
+		// Include a warmup and allow any worker to take all iterations.
+		ids := make([]string, b.N+1)
+		for i := range ids {
+			d, err := create()
+			if err != nil {
+				b.Fatal(err)
+			}
+			ids[i] = d.ID
+		}
+		return func() error {
+			_, err := svc.Publish(ctx, token, org, ids[0], 1, "")
+			ids = ids[1:]
+			return err
+		}
 	case "ListScenarios":
 		return func() error {
 			list, err := svc.List(ctx, token, org)

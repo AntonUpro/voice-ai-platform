@@ -38,6 +38,12 @@ service ScenarioService {
       body: "*"
     };
   }
+  rpc PublishScenario(PublishScenarioRequest) returns (PublishScenarioResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/publish"
+      body: "*"
+    };
+  }
   rpc PreviewScenario(PreviewScenarioRequest) returns (PreviewScenarioResponse) {
     option (google.api.http) = {
       post: "/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/preview"
@@ -129,6 +135,39 @@ message Scenario {
   google.protobuf.Timestamp updated_at = 16;
   // Display name, empty if the member is not visible.
   string updated_by = 17;
+  // Current publication. Version is its number, zero before the first release.
+  ScenarioVersion published = 18;
+  // Set once the scenario has a publication. Omitted in list summaries.
+  optional bool has_unpublished_changes = 19;
+}
+
+// Immutable configuration fixed by one release.
+message ScenarioVersion {
+  int32 number = 1;
+  string mode = 2;
+  string language = 3;
+  // Key of the graph in the voice path. Unique in the organization.
+  string graph_id = 4;
+  // Graph JSON exactly as released, without editor metadata.
+  string source = 5;
+  ScenarioVariables variables = 6;
+  map<string, ScenarioResult> results = 7;
+  // Display name, empty if the author is no longer a member.
+  string author = 8;
+  google.protobuf.Timestamp published_at = 9;
+  string comment = 10;
+}
+
+message PublishScenarioRequest {
+  string organization_id = 1;
+  string scenario_id = 2;
+  // The revision that was reviewed. A newer one must be reviewed again.
+  int32 expected_revision = 3;
+  string comment = 4;
+}
+
+message PublishScenarioResponse {
+  Scenario scenario = 1;
 }
 
 message ScenarioTemplate {

@@ -25,6 +25,8 @@ var (
 type Summary struct {
 	ID, Title, TemplateID, Mode string
 	Revision                    int32
+	// Version is the published number, zero before the first publication.
+	Version int32
 }
 
 // Draft keeps the graph as stored. Source is set while the editor text is not a
@@ -37,6 +39,7 @@ type Draft struct {
 	OrganizationName string
 	UpdatedAt        time.Time
 	UpdatedBy        string
+	Published        *Version
 }
 
 // Form returns the graph for the order form while it still fits the template.
@@ -78,6 +81,7 @@ type Drafts interface {
 	Get(context.Context, string) (Draft, error)
 	Update(context.Context, Draft) (Draft, error)
 	CreateWithAudit(context.Context, Draft) (Draft, error)
+	PublishWithAudit(context.Context, Draft, Configuration, string) (Draft, error)
 }
 
 type Service struct{ Repository Repository }

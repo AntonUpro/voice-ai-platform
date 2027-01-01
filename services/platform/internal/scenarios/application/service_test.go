@@ -2,11 +2,14 @@ package application_test
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
+	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	roles "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/domain"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/application"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/domain"
@@ -15,6 +18,9 @@ import (
 // store keeps drafts per organization, so another organization sees none of them.
 type store struct {
 	drafts map[string]map[string]application.Draft
+	// versions are keyed by scenario, which is unique across organizations here.
+	versions    map[string][]application.Version
+	publishFail error
 }
 
 type view struct {
@@ -26,6 +32,9 @@ func (s *store) WithOrganization(_ context.Context, _, org string, _ bool, fn fu
 	role := roles.Admin
 	if strings.HasPrefix(org, "viewer") {
 		role = roles.Viewer
+	}
+	if strings.HasPrefix(org, "operator") {
+		role = roles.Operator
 	}
 	return fn(role, view{s, org})
 }
@@ -61,9 +70,23 @@ func (v view) save(d application.Draft) application.Draft {
 	return d
 }
 
+// PublishWithAudit stores nothing when it fails, like a rolled back transaction.
+func (v view) PublishWithAudit(_ context.Context, d application.Draft, c application.Configuration, comment string) (application.Draft, error) {
+	if v.store.publishFail != nil {
+		return d, v.store.publishFail
+	}
+	n := int32(len(v.store.versions[d.ID])) + 1
+	version := application.Version{Configuration: c, Number: n, GraphID: fmt.Sprintf("scenario-%s-v%d", d.ID, n), Comment: comment}
+	v.store.versions[d.ID] = append(v.store.versions[d.ID], version)
+	d.Published, d.Version = &version, n
+	return v.save(d), nil
+}
+
 func (s *store) Service() application.Service { return application.Service{Repository: s} }
 
-func newStore() *store { return &store{map[string]map[string]application.Draft{}} }
+func newStore() *store {
+	return &store{drafts: map[string]map[string]application.Draft{}, versions: map[string][]application.Version{}}
+}
 
 func TestCreateFromScratchImportAndBrokenText(t *testing.T) {
 	ctx, s := context.Background(), newStore().Service()
@@ -348,5 +371,169 @@ func TestRejectModeWithNullBeforeSaving(t *testing.T) {
 	_, err = s.Update(ctx, "", "org", application.Edit{ID: d.ID, Title: d.Title, ExpectedRevision: d.Revision, Mode: "hybrid\x00", Texts: &texts})
 	if err != application.ErrInvalid {
 		t.Fatal(err)
+	}
+}
+
+func TestPublishFixesTheConfigurationAndKeepsOlderVersions(t *testing.T) {
+	ctx, st := t.Context(), newStore()
+	s := st.Service()
+	d, err := s.Create(ctx, "", "org", domain.OrderTemplate, "Заказы", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.HasUnpublishedChanges() || d.Published != nil {
+		t.Fatal("a new draft has nothing published")
+	}
+	first, err := s.Publish(ctx, "", "org", d.ID, 1, "  Первый выпуск ")
+	if err != nil || first.Published == nil || first.Published.Number != 1 || first.Published.Comment != "Первый выпуск" || first.HasUnpublishedChanges() {
+		t.Fatal(first.Published, err)
+	}
+	v1 := st.versions[d.ID][0]
+	if v1.Mode != "scripted" || v1.Language != "ru" || !strings.Contains(v1.GraphID, d.ID) || string(v1.Graph) != string(d.Graph) ||
+		v1.Results["refusal"].Code == "" || len(v1.Results) != 3 || v1.Variables == nil {
+		t.Fatalf("configuration is incomplete: %+v", v1)
+	}
+
+	// A repeated confirmation finds nothing new.
+	again, err := s.Publish(ctx, "", "org", d.ID, 1, "Ещё раз")
+	if err != nil || again.Published.Number != 1 || len(st.versions[d.ID]) != 1 {
+		t.Fatal("repeat created a version:", err)
+	}
+	// Renaming needs no release.
+	texts := domain.Order().Texts()
+	renamed, err := s.Update(ctx, "", "org", application.Edit{ID: d.ID, Title: "Другое имя", ExpectedRevision: 1, Texts: &texts})
+	if err != nil || renamed.HasUnpublishedChanges() {
+		t.Fatal("title must not count as a change:", err)
+	}
+}
+
+func TestPublishNeedsTheReviewedRevisionAndKeepsV1(t *testing.T) {
+	ctx, st := t.Context(), newStore()
+	s := st.Service()
+	d, _ := s.Create(ctx, "", "org", domain.OrderTemplate, "Заказы", "")
+	if _, err := s.Publish(ctx, "", "org", d.ID, 1, ""); err != nil {
+		t.Fatal(err)
+	}
+	before := st.versions[d.ID][0]
+	texts := domain.Order().Texts()
+	texts.Greeting = "Новое приветствие"
+	edited, err := s.Update(ctx, "", "org", application.Edit{ID: d.ID, Title: d.Title, ExpectedRevision: 1, Mode: "hybrid", Texts: &texts, Variables: []dialogue.Variable{{Name: "order_id", Type: "text"}}})
+	if err != nil || !edited.HasUnpublishedChanges() {
+		t.Fatal(edited.HasUnpublishedChanges(), err)
+	}
+	if _, err := s.Publish(ctx, "", "org", d.ID, 1, ""); err != application.ErrConflict {
+		t.Fatal("publication of an unreviewed revision:", err)
+	}
+	if len(st.versions[d.ID]) != 1 {
+		t.Fatal("conflict created a version")
+	}
+	second, err := s.Publish(ctx, "", "org", d.ID, 2, "")
+	if err != nil || second.Published.Number != 2 || second.Published.Mode != "hybrid" || len(second.Published.Variables) != 1 {
+		t.Fatal(second.Published, err)
+	}
+	after := st.versions[d.ID]
+	if len(after) != 2 || after[0].GraphID == after[1].GraphID || after[0].Mode != before.Mode ||
+		string(after[0].Graph) != string(before.Graph) || len(after[0].Variables) != len(before.Variables) {
+		t.Fatal("v1 changed or shares a graph with v2")
+	}
+}
+
+func TestPublishIsBlockedByErrorsButNotWarnings(t *testing.T) {
+	ctx, st := t.Context(), newStore()
+	s := st.Service()
+	for name, source := range map[string]string{
+		"unfinished text":        `{"start_node": "a", "nodes": {`,
+		"unknown step":           `{"start_node":"x","nodes":{"x":{"type":"message","text":"a","next":"none"}}}`,
+		"finish without result":  `{"start_node":"x","nodes":{"x":{"type":"finish","text":"a"}}}`,
+		"undeclared placeholder": `{"start_node":"x","nodes":{"x":{"type":"finish","text":"{{id}}","result":{"code":"c","name":"n"}}}}`,
+	} {
+		d, err := s.Create(ctx, "", "org", application.CustomTemplate, name, source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Publish(ctx, "", "org", d.ID, 1, ""); err != application.ErrInvalid {
+			t.Errorf("%s: %v", name, err)
+		}
+		if len(st.versions[d.ID]) != 0 || st.drafts["org"][d.ID].Published != nil {
+			t.Errorf("%s: a blocked draft was published", name)
+		}
+	}
+	// The minimal example has no silence branch: a warning, not an error.
+	d, _ := s.Create(ctx, "", "org", application.CustomTemplate, "Предупреждения", "")
+	if _, warnings, p := d.Validate(); p != nil || len(warnings) == 0 {
+		t.Fatal(warnings, p)
+	}
+	if out, err := s.Publish(ctx, "", "org", d.ID, 1, ""); err != nil || out.Published == nil {
+		t.Fatal("warnings blocked publication:", err)
+	}
+	for _, comment := range []string{"a\x00b", strings.Repeat("я", domain.MaxPublicationComment+1)} {
+		d, _ := s.Create(ctx, "", "org", application.CustomTemplate, "Комментарий", "")
+		if _, err := s.Publish(ctx, "", "org", d.ID, 1, comment); err != application.ErrInvalid {
+			t.Errorf("comment accepted: %v", err)
+		}
+	}
+	long := strings.Repeat("я", domain.MaxPublicationComment)
+	d, _ = s.Create(ctx, "", "org", application.CustomTemplate, "Граница", "")
+	if _, err := s.Publish(ctx, "", "org", d.ID, 1, long); err != nil {
+		t.Fatal("comment at the limit rejected:", err)
+	}
+}
+
+func TestPublishPermissionsAndIsolation(t *testing.T) {
+	ctx, st := t.Context(), newStore()
+	s := st.Service()
+	d, _ := s.Create(ctx, "", "org", domain.OrderTemplate, "Заказы", "")
+	for _, org := range []string{"viewer", "operator"} {
+		st.drafts[org] = map[string]application.Draft{d.ID: d}
+		if _, err := s.Publish(ctx, "", org, d.ID, 1, ""); !errors.Is(err, identity.ErrForbidden) {
+			t.Errorf("%s published: %v", org, err)
+		}
+	}
+	if _, err := s.Publish(ctx, "", "other", d.ID, 1, ""); err != application.ErrNotFound {
+		t.Fatal("another organization published:", err)
+	}
+	if _, err := s.Publish(ctx, "", "org", "not-an-id", 1, ""); err != application.ErrNotFound {
+		t.Fatal(err)
+	}
+	if len(st.versions[d.ID]) != 0 {
+		t.Fatal("a denied request created a version")
+	}
+}
+
+func TestFailedPublicationLeavesNoVersion(t *testing.T) {
+	ctx, st := t.Context(), newStore()
+	s := st.Service()
+	d, _ := s.Create(ctx, "", "org", domain.OrderTemplate, "Заказы", "")
+	st.publishFail = errors.New("storage failed")
+	if _, err := s.Publish(ctx, "", "org", d.ID, 1, ""); err != st.publishFail {
+		t.Fatal(err)
+	}
+	if got := st.drafts["org"][d.ID]; got.Published != nil || got.Version != 0 || len(st.versions[d.ID]) != 0 {
+		t.Fatal("failed publication left state behind")
+	}
+}
+
+func TestUnpublishedChangesIgnoreKeyOrderAndSpacing(t *testing.T) {
+	ctx, st := t.Context(), newStore()
+	s := st.Service()
+	d, _ := s.Create(ctx, "", "org", domain.OrderTemplate, "Заказы", "")
+	published, err := s.Publish(ctx, "", "org", d.ID, 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// PostgreSQL returns a stored graph with its own key order and spacing.
+	var graph map[string]any
+	if err := json.Unmarshal(published.Published.Graph, &graph); err != nil {
+		t.Fatal(err)
+	}
+	spaced, _ := json.MarshalIndent(graph, "", "   ")
+	published.Published.Graph = spaced
+	if published.HasUnpublishedChanges() {
+		t.Fatal("formatting of the stored graph counts as a change")
+	}
+	graph["mode"] = "hybrid"
+	published.Graph, _ = json.Marshal(graph)
+	if !published.HasUnpublishedChanges() {
+		t.Fatal("a changed mode was not noticed")
 	}
 }

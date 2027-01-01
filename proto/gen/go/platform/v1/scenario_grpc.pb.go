@@ -25,6 +25,7 @@ const (
 	ScenarioService_UpdateScenario_FullMethodName     = "/platform.v1.ScenarioService/UpdateScenario"
 	ScenarioService_DuplicateScenario_FullMethodName  = "/platform.v1.ScenarioService/DuplicateScenario"
 	ScenarioService_SaveScenarioSource_FullMethodName = "/platform.v1.ScenarioService/SaveScenarioSource"
+	ScenarioService_PublishScenario_FullMethodName    = "/platform.v1.ScenarioService/PublishScenario"
 	ScenarioService_PreviewScenario_FullMethodName    = "/platform.v1.ScenarioService/PreviewScenario"
 )
 
@@ -38,6 +39,7 @@ type ScenarioServiceClient interface {
 	UpdateScenario(ctx context.Context, in *UpdateScenarioRequest, opts ...grpc.CallOption) (*UpdateScenarioResponse, error)
 	DuplicateScenario(ctx context.Context, in *DuplicateScenarioRequest, opts ...grpc.CallOption) (*DuplicateScenarioResponse, error)
 	SaveScenarioSource(ctx context.Context, in *SaveScenarioSourceRequest, opts ...grpc.CallOption) (*SaveScenarioSourceResponse, error)
+	PublishScenario(ctx context.Context, in *PublishScenarioRequest, opts ...grpc.CallOption) (*PublishScenarioResponse, error)
 	PreviewScenario(ctx context.Context, in *PreviewScenarioRequest, opts ...grpc.CallOption) (*PreviewScenarioResponse, error)
 }
 
@@ -109,6 +111,16 @@ func (c *scenarioServiceClient) SaveScenarioSource(ctx context.Context, in *Save
 	return out, nil
 }
 
+func (c *scenarioServiceClient) PublishScenario(ctx context.Context, in *PublishScenarioRequest, opts ...grpc.CallOption) (*PublishScenarioResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublishScenarioResponse)
+	err := c.cc.Invoke(ctx, ScenarioService_PublishScenario_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *scenarioServiceClient) PreviewScenario(ctx context.Context, in *PreviewScenarioRequest, opts ...grpc.CallOption) (*PreviewScenarioResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PreviewScenarioResponse)
@@ -129,6 +141,7 @@ type ScenarioServiceServer interface {
 	UpdateScenario(context.Context, *UpdateScenarioRequest) (*UpdateScenarioResponse, error)
 	DuplicateScenario(context.Context, *DuplicateScenarioRequest) (*DuplicateScenarioResponse, error)
 	SaveScenarioSource(context.Context, *SaveScenarioSourceRequest) (*SaveScenarioSourceResponse, error)
+	PublishScenario(context.Context, *PublishScenarioRequest) (*PublishScenarioResponse, error)
 	PreviewScenario(context.Context, *PreviewScenarioRequest) (*PreviewScenarioResponse, error)
 	mustEmbedUnimplementedScenarioServiceServer()
 }
@@ -157,6 +170,9 @@ func (UnimplementedScenarioServiceServer) DuplicateScenario(context.Context, *Du
 }
 func (UnimplementedScenarioServiceServer) SaveScenarioSource(context.Context, *SaveScenarioSourceRequest) (*SaveScenarioSourceResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SaveScenarioSource not implemented")
+}
+func (UnimplementedScenarioServiceServer) PublishScenario(context.Context, *PublishScenarioRequest) (*PublishScenarioResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PublishScenario not implemented")
 }
 func (UnimplementedScenarioServiceServer) PreviewScenario(context.Context, *PreviewScenarioRequest) (*PreviewScenarioResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PreviewScenario not implemented")
@@ -290,6 +306,24 @@ func _ScenarioService_SaveScenarioSource_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ScenarioService_PublishScenario_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublishScenarioRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ScenarioServiceServer).PublishScenario(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ScenarioService_PublishScenario_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ScenarioServiceServer).PublishScenario(ctx, req.(*PublishScenarioRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ScenarioService_PreviewScenario_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(PreviewScenarioRequest)
 	if err := dec(in); err != nil {
@@ -338,6 +372,10 @@ var ScenarioService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SaveScenarioSource",
 			Handler:    _ScenarioService_SaveScenarioSource_Handler,
+		},
+		{
+			MethodName: "PublishScenario",
+			Handler:    _ScenarioService_PublishScenario_Handler,
 		},
 		{
 			MethodName: "PreviewScenario",

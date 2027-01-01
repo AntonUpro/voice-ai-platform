@@ -46,7 +46,28 @@ func rpcError(err error) error {
 }
 
 func summary(a app.Summary) *pb.Scenario {
-	return &pb.Scenario{Id: a.ID, Title: a.Title, TemplateId: a.TemplateID, Mode: a.Mode, Revision: a.Revision, Status: "draft"}
+	status := "draft"
+	if a.Version > 0 {
+		status = "published"
+	}
+	return &pb.Scenario{Id: a.ID, Title: a.Title, TemplateId: a.TemplateID, Mode: a.Mode, Revision: a.Revision, Version: a.Version, Status: status}
+}
+
+func variableMessages(variables []dialogue.Variable) *pb.ScenarioVariables {
+	out := &pb.ScenarioVariables{}
+	for _, v := range variables {
+		out.Items = append(out.Items, &pb.ScenarioVariable{Name: v.Name, Description: v.Description, Type: v.Type, Required: v.Required, Example: v.Example, DefaultValue: v.DefaultValue})
+	}
+	return out
+}
+
+func version(v *app.Version) *pb.ScenarioVersion {
+	out := &pb.ScenarioVersion{Number: v.Number, Mode: v.Mode, Language: v.Language, GraphId: v.GraphID, Source: string(v.Graph),
+		Variables: variableMessages(v.Variables), Results: map[string]*pb.ScenarioResult{}, Author: v.Author, PublishedAt: timestamppb.New(v.PublishedAt), Comment: v.Comment}
+	for id, r := range v.Results {
+		out.Results[id] = &pb.ScenarioResult{Code: r.Code, Name: r.Name}
+	}
+	return out
 }
 
 func diagnostic(p dialogue.Problem) *pb.ScenarioDiagnostic {
@@ -69,9 +90,11 @@ func scenario(a app.Draft) (*pb.Scenario, error) {
 	if problem != nil {
 		out.Validation.Error = diagnostic(*problem)
 	}
-	out.Variables = &pb.ScenarioVariables{}
-	for _, v := range a.Variables {
-		out.Variables.Items = append(out.Variables.Items, &pb.ScenarioVariable{Name: v.Name, Description: v.Description, Type: v.Type, Required: v.Required, Example: v.Example, DefaultValue: v.DefaultValue})
+	out.Variables = variableMessages(a.Variables)
+	if a.Published != nil {
+		out.Published = version(a.Published)
+		changed := a.HasUnpublishedChanges()
+		out.HasUnpublishedChanges = &changed
 	}
 	out.Results = make(map[string]*pb.ScenarioResult)
 	text, err := a.Text()
@@ -127,6 +150,11 @@ func (s *Server) SaveScenarioSource(ctx context.Context, r *pb.SaveScenarioSourc
 	}
 	a, err := one(draft, err)
 	return &pb.SaveScenarioSourceResponse{Scenario: a}, err
+}
+
+func (s *Server) PublishScenario(ctx context.Context, r *pb.PublishScenarioRequest) (*pb.PublishScenarioResponse, error) {
+	a, err := one(s.Service.Publish(ctx, token(ctx), r.OrganizationId, r.ScenarioId, r.ExpectedRevision, r.Comment))
+	return &pb.PublishScenarioResponse{Scenario: a}, err
 }
 
 func (s *Server) ListScenarios(ctx context.Context, r *pb.ListScenariosRequest) (*pb.ListScenariosResponse, error) {

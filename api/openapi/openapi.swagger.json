@@ -1665,6 +1665,50 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/publish": {
+      "post": {
+        "operationId": "ScenarioService_PublishScenario",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PublishScenarioResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "scenarioId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScenarioServicePublishScenarioBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/source": {
       "put": {
         "operationId": "ScenarioService_SaveScenarioSource",
@@ -1943,6 +1987,19 @@
         "agentId": {
           "type": "string",
           "description": "Optional agent draft in the same organization."
+        }
+      }
+    },
+    "ScenarioServicePublishScenarioBody": {
+      "type": "object",
+      "properties": {
+        "expectedRevision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The revision that was reviewed. A newer one must be reviewed again."
+        },
+        "comment": {
+          "type": "string"
         }
       }
     },
@@ -2672,6 +2729,14 @@
         }
       }
     },
+    "v1PublishScenarioResponse": {
+      "type": "object",
+      "properties": {
+        "scenario": {
+          "$ref": "#/definitions/v1Scenario"
+        }
+      }
+    },
     "v1RegisterRequest": {
       "type": "object",
       "properties": {
@@ -2828,6 +2893,14 @@
         "updatedBy": {
           "type": "string",
           "description": "Display name, empty if the member is not visible."
+        },
+        "published": {
+          "$ref": "#/definitions/v1ScenarioVersion",
+          "description": "Current publication. Version is its number, zero before the first release."
+        },
+        "hasUnpublishedChanges": {
+          "type": "boolean",
+          "description": "Set once the scenario has a publication. Omitted in list summaries."
         }
       }
     },
@@ -2970,6 +3043,50 @@
           }
         }
       }
+    },
+    "v1ScenarioVersion": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "graphId": {
+          "type": "string",
+          "description": "Key of the graph in the voice path. Unique in the organization."
+        },
+        "source": {
+          "type": "string",
+          "description": "Graph JSON exactly as released, without editor metadata."
+        },
+        "variables": {
+          "$ref": "#/definitions/v1ScenarioVariables"
+        },
+        "results": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/v1ScenarioResult"
+          }
+        },
+        "author": {
+          "type": "string",
+          "description": "Display name, empty if the author is no longer a member."
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "comment": {
+          "type": "string"
+        }
+      },
+      "description": "Immutable configuration fixed by one release."
     },
     "v1UpdateAgentResponse": {
       "type": "object",
