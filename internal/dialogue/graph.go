@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json/v2"
 	"fmt"
+	"iter"
 	"maps"
 	"regexp"
 	"slices"
@@ -152,8 +153,6 @@ func (t *Template) bind(variables map[string]string, optional bool) (*Scenario, 
 	return &Scenario{g}, nil
 }
 
-// A message has exactly one successor. validatePaths has already ruled out
-// message-only cycles, so every chain ends at a question or finish.
 func (g graph) replyStarts() []string {
 	starts := map[string]bool{g.Start: true}
 	for _, n := range g.Nodes {
@@ -163,22 +162,34 @@ func (g graph) replyStarts() []string {
 	}
 	return slices.Sorted(maps.Keys(starts))
 }
+
+// A message has exactly one successor. validatePaths has already ruled out
+// message-only cycles, so every chain ends at a question or finish.
+func (g graph) replyParts(id string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for n := g.Nodes[id]; ; n = g.Nodes[n.Next] {
+			if n.Text != "" && !yield(n.Text) {
+				return
+			}
+			if n.Type != "message" {
+				return
+			}
+		}
+	}
+}
+
 func (g graph) replySize(id string) int {
 	size := 0
-	for n := g.Nodes[id]; ; n = g.Nodes[n.Next] {
-		if n.Text != "" {
-			// Step.enter joins nonempty parts with one space.
-			if size > 0 {
-				size++
-			}
-			size += len(n.Text)
+	for part := range g.replyParts(id) {
+		// Step.enter joins nonempty parts with one space.
+		if size > 0 {
+			size++
 		}
-		if n.Type != "message" {
-			break
-		}
+		size += len(part)
 	}
 	return size
 }
+
 func (g graph) validateReplies() *Problem {
 	for _, id := range g.replyStarts() {
 		size := g.replySize(id)

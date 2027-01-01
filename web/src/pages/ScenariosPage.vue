@@ -457,7 +457,7 @@ function copy(source?: string) {
         <small v-else role="status">{{ saving ? 'Сохраняем изменения…' : status }}</small>
       </UiForm>
       <section v-else-if="!formAvailable" class="panel">
-        <p>Структура сценария отличается от шаблона. Её видят администраторы.</p>
+        <p>Сценарий создан в JSON-редакторе. Ниже можно проверить реплики.</p>
       </section>
       <section v-else class="panel">
         <div v-for="(label, key) in labels" :key="key">
@@ -504,7 +504,7 @@ function copy(source?: string) {
         </p>
         <UiButton @click="copy(sourceText)">Создать копию с этим JSON</UiButton>
       </UiConfirm>
-      <section v-if="editable && validation" class="panel" aria-live="polite">
+      <section v-if="validation" class="panel" aria-live="polite">
         <h2>Проверка сценария</h2>
         <small v-if="checkingStale">Сохраните изменения для проверки.</small>
         <template v-else>
@@ -524,7 +524,6 @@ function copy(source?: string) {
         </template>
       </section>
       <ScenarioPreview
-        v-if="formAvailable || editable"
         :custom="!formAvailable"
         :organization="id"
         :scenario="page"

@@ -212,7 +212,7 @@ func (s Service) Update(ctx context.Context, token, org string, e Edit) (Draft, 
 			return ErrNotFound
 		}
 		title := strings.TrimSpace(e.Title)
-		if !validTitle(title) || e.ExpectedRevision < 1 || (e.Texts != nil && e.Texts.ContainsNull()) {
+		if !validTitle(title) || e.ExpectedRevision < 1 || strings.ContainsRune(e.Mode, 0) || (e.Texts != nil && e.Texts.ContainsNull()) {
 			return ErrInvalid
 		}
 		current, err := d.Get(ctx, e.ID)
@@ -331,9 +331,7 @@ func (s Service) Preview(ctx context.Context, token, org string, input PreviewIn
 	}
 	replies, warnings := scenario.Replies()
 	if _, ok := draft.Form(); ok {
-		// The order form has always shown this chain under its question.
-		replies["question"] = replies["greeting"]
-		delete(replies, "greeting")
+		domain.FormatOrderReplies(replies)
 	}
 	return Preview{Replies: replies, Warnings: warnings}, nil
 }

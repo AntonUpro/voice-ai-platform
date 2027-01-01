@@ -52,15 +52,20 @@ func diagnostic(p dialogue.Problem) *pb.ScenarioDiagnostic {
 	return &pb.ScenarioDiagnostic{Step: p.Step, Field: p.Field, Message: p.Message}
 }
 
+func diagnostics(problems []dialogue.Problem) []*pb.ScenarioDiagnostic {
+	out := make([]*pb.ScenarioDiagnostic, len(problems))
+	for i, p := range problems {
+		out[i] = diagnostic(p)
+	}
+	return out
+}
+
 func scenario(a app.Draft) (*pb.Scenario, error) {
 	out := summary(a.Summary)
 	_, warnings, problem := a.Validate()
-	out.Validation = &pb.ScenarioValidation{CanPublish: problem == nil}
+	out.Validation = &pb.ScenarioValidation{CanPublish: problem == nil, Warnings: diagnostics(warnings)}
 	if problem != nil {
 		out.Validation.Error = diagnostic(*problem)
-	}
-	for _, w := range warnings {
-		out.Validation.Warnings = append(out.Validation.Warnings, diagnostic(w))
 	}
 	out.Variables = &pb.ScenarioVariables{}
 	for _, v := range a.Variables {
@@ -167,9 +172,5 @@ func (s *Server) PreviewScenario(ctx context.Context, r *pb.PreviewScenarioReque
 	if p := preview.Problem; p != nil {
 		return &pb.PreviewScenarioResponse{Step: p.Step, Field: p.Field, Problem: p.Message}, nil
 	}
-	out := &pb.PreviewScenarioResponse{Replies: preview.Replies}
-	for _, w := range preview.Warnings {
-		out.Warnings = append(out.Warnings, diagnostic(w))
-	}
-	return out, nil
+	return &pb.PreviewScenarioResponse{Replies: preview.Replies, Warnings: diagnostics(preview.Warnings)}, nil
 }

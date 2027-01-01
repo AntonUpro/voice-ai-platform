@@ -90,16 +90,7 @@ func (s *Scenario) Replies() (map[string]string, []Problem) {
 	var warnings []Problem
 	replies := map[string]string{}
 	for _, id := range s.g.replyStarts() {
-		var parts []string
-		for n := s.g.Nodes[id]; ; n = s.g.Nodes[n.Next] {
-			if n.Text != "" {
-				parts = append(parts, n.Text)
-			}
-			if n.Type != "message" {
-				break
-			}
-		}
-		replies[id] = strings.Join(parts, " ")
+		replies[id] = strings.Join(slices.Collect(s.g.replyParts(id)), " ")
 		warnings = checkLength(warnings, id, len(replies[id]))
 	}
 	return replies, warnings

@@ -234,6 +234,18 @@ async function checkScenarios(anna, boris, admin, viewer) {
     assert.equal(await field(tab, 'test-0').inputValue(), '21.02')
     await tab.close()
     assert.equal((await (await viewer.request.get(other)).json()).scenarios[0].id, copy.id)
+    const custom = await boris.page.request.post(other, {
+      headers,
+      data: { templateId: 'custom', title: 'Проверка оператором' },
+    })
+    const operatorTab = await viewer.context().newPage()
+    const customId = (await custom.json()).scenario.id
+    await operatorTab.goto('/app/organizations/' + boris.id + '/scenarios/' + customId)
+    await see(operatorTab, 'question · transitions.silence · Не задана обработка молчания')
+    assert.equal(await button(operatorTab, 'Сохранить черновик').count(), 0)
+    await button(operatorTab, 'Проверить подстановку').click()
+    await see(operatorTab, 'Здравствуйте! Вам удобно говорить?')
+    await operatorTab.close()
   }
 }
 

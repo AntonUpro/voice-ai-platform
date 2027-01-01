@@ -337,3 +337,16 @@ func TestPreparedDraftWarningsAndSafeErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectModeWithNullBeforeSaving(t *testing.T) {
+	ctx, s := t.Context(), newStore().Service()
+	d, err := s.Create(ctx, "", "org", domain.OrderTemplate, "Тест", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	texts := domain.Order().Texts()
+	_, err = s.Update(ctx, "", "org", application.Edit{ID: d.ID, Title: d.Title, ExpectedRevision: d.Revision, Mode: "hybrid\x00", Texts: &texts})
+	if err != application.ErrInvalid {
+		t.Fatal(err)
+	}
+}

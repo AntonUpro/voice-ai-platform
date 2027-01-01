@@ -78,3 +78,10 @@ func (t Texts) ContainsNull() bool {
 	}
 	return false
 }
+
+// FormatOrderReplies keeps the combined greeting and question under the
+// question field expected by the order form.
+func FormatOrderReplies(replies map[string]string) {
+	replies["question"] = replies["greeting"]
+	delete(replies, "greeting")
+}
