@@ -25,6 +25,18 @@ service ScenarioService {
       body: "*"
     };
   }
+  rpc DuplicateScenario(DuplicateScenarioRequest) returns (DuplicateScenarioResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/duplicate"
+      body: "*"
+    };
+  }
+  rpc SaveScenarioSource(SaveScenarioSourceRequest) returns (SaveScenarioSourceResponse) {
+    option (google.api.http) = {
+      put: "/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/source"
+      body: "*"
+    };
+  }
   rpc PreviewScenario(PreviewScenarioRequest) returns (PreviewScenarioResponse) {
     option (google.api.http) = {
       post: "/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/preview"
@@ -89,6 +101,14 @@ message Scenario {
   ScenarioTexts texts = 9;
   ScenarioVariables variables = 10;
   map<string, ScenarioResult> results = 11;
+  // JSON shown in the editor: the graph plus editor metadata under "editor".
+  // Text that is not a usable graph is returned exactly as it was saved.
+  string source = 12;
+  // False when the structure differs from the template or source is invalid.
+  // The form fields are then empty and UpdateScenario accepts no texts.
+  bool form_available = 13;
+  // True when source could not be parsed. Execution stays blocked.
+  bool source_invalid = 14;
 }
 
 message ScenarioTemplate {
@@ -109,6 +129,9 @@ message CreateScenarioRequest {
   string organization_id = 1;
   string template_id = 2;
   string title = 3;
+  // Import. Use with template_id "custom". Empty source starts from a minimal
+  // working example. Text that is not valid JSON is saved as a draft.
+  string source = 4;
 }
 
 message CreateScenarioResponse {
@@ -138,4 +161,29 @@ message UpdateScenarioRequest {
 
 message UpdateScenarioResponse {
   Scenario scenario = 1;
+}
+
+message DuplicateScenarioRequest {
+  string organization_id = 1;
+  string scenario_id = 2;
+  string title = 3;
+}
+
+message DuplicateScenarioResponse {
+  Scenario scenario = 1;
+}
+
+message SaveScenarioSourceRequest {
+  string organization_id = 1;
+  string scenario_id = 2;
+  int32 expected_revision = 3;
+  string source = 4;
+  // Accept a change that makes the form unavailable.
+  bool confirm_custom = 5;
+}
+
+message SaveScenarioSourceResponse {
+  Scenario scenario = 1;
+  // Nothing was saved. Repeat with confirm_custom or create a copy.
+  bool requires_confirmation = 2;
 }

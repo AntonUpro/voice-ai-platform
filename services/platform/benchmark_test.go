@@ -110,7 +110,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					email, token := rand.Text()+"@example.invalid", rand.Text()
@@ -141,7 +141,7 @@ func BenchmarkPostgres(b *testing.B) {
 						}
 					}
 					switch op {
-					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario":
+					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource":
 						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
 						return scenarioOperation(b, svc, token, o.ID, op)
 					}
@@ -283,7 +283,7 @@ func measure(b *testing.B, queries *queryCounter, setup func() operation) {
 
 func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op string) operation {
 	ctx := b.Context()
-	create := func() (scenarios.Draft, error) { return svc.Create(ctx, token, org, "order-confirmation", "Shop") }
+	create := func() (scenarios.Draft, error) { return svc.Create(ctx, token, org, "order-confirmation", "Shop", "") }
 	if op == "CreateScenario" {
 		return func() error { _, err := create(); return err }
 	}
@@ -309,7 +309,8 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 			return err
 		}
 	case "PreviewScenario":
-		texts := draft.Graph.Texts()
+		form, _ := draft.Form()
+		texts := form.Texts()
 		texts.Question = "Заказ {{order_id}}?"
 		draft, err := svc.Update(ctx, token, org, scenarios.Edit{
 			ID: draft.ID, Title: draft.Title, ExpectedRevision: draft.Revision, Texts: &texts,
@@ -328,8 +329,21 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 		}
 	case "GetScenario":
 		return func() error { _, err := svc.Get(ctx, token, org, draft.ID); return err }
+	case "DuplicateScenario":
+		return func() error { _, err := svc.Duplicate(ctx, token, org, draft.ID, "Copy"); return err }
+	case "SaveScenarioSource":
+		source, err := draft.Text()
+		if err != nil {
+			b.Fatal(err)
+		}
+		return func() error {
+			var err error
+			draft, _, err = svc.SaveSource(ctx, token, org, scenarios.SourceEdit{ID: draft.ID, ExpectedRevision: draft.Revision, Source: source})
+			return err
+		}
 	default:
-		texts := draft.Graph.Texts()
+		form, _ := draft.Form()
+		texts := form.Texts()
 		return func() error {
 			var err error
 			draft, err = svc.Update(ctx, token, org, scenarios.Edit{ID: draft.ID, Title: draft.Title, ExpectedRevision: draft.Revision, Texts: &texts})

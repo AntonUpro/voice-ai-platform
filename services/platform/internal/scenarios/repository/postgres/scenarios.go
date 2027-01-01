@@ -19,9 +19,9 @@ type Repository struct {
 
 func (r Repository) Check(ctx context.Context) error {
 	var ready bool
-	err := r.Sessions.DB.QueryRow(ctx, `SELECT row_security_active('scenarios') AND row_security_active('scenario_drafts') AND EXISTS (SELECT FROM pg_attribute WHERE attrelid='scenario_drafts'::regclass AND attname='variables')`).Scan(&ready)
+	err := r.Sessions.DB.QueryRow(ctx, `SELECT row_security_active('scenarios') AND row_security_active('scenario_drafts') AND (SELECT count(*) FROM pg_attribute WHERE attrelid='scenario_drafts'::regclass AND attname IN ('variables','source','editor'))=3`).Scan(&ready)
 	if err != nil || !ready {
-		return errors.New("scenarios require migration 020 and active row security")
+		return errors.New("scenarios require migration 022 and active row security")
 	}
 	return nil
 }
@@ -44,17 +44,20 @@ func (d drafts) CreateWithAudit(ctx context.Context, a app.Draft) (app.Draft, er
  INSERT INTO organization_events(organization_id,actor_id,action,object_type,object_id,occurred_at,success)
  SELECT organization_id,$4,'create_scenario','scenario',id,now(),true FROM created
  )
- INSERT INTO scenario_drafts(organization_id,scenario_id,updated_by,graph)
- SELECT organization_id,id,$4,$5 FROM created RETURNING scenario_id::text,revision`, d.org, a.Title, a.TemplateID, d.user, a.Graph).Scan(&a.ID, &a.Revision)
+ INSERT INTO scenario_drafts(organization_id,scenario_id,updated_by,graph,editor,source,variables)
+ SELECT organization_id,id,$4,$5,$6,$7,$8 FROM created RETURNING scenario_id::text,revision,`+mode,
+		d.org, a.Title, a.TemplateID, d.user, a.Graph, a.Editor, a.Source, a.Variables).Scan(&a.ID, &a.Revision, &a.Mode)
 	return a, err
 }
+
+const mode = `coalesce(graph->>'mode','scripted')`
 
 const selectScenarios = ` FROM scenarios s JOIN scenario_drafts d
  ON (s.organization_id,s.id)=(d.organization_id,d.scenario_id)
  WHERE s.organization_id=$1`
 
 func (d drafts) List(ctx context.Context) ([]app.Summary, error) {
-	rows, err := d.tx.Query(ctx, `SELECT s.id::text,s.title,s.template_id,d.graph->>'mode',d.revision`+selectScenarios+" ORDER BY s.title,s.id", d.org)
+	rows, err := d.tx.Query(ctx, `SELECT s.id::text,s.title,s.template_id,coalesce(d.graph->>'mode','scripted'),d.revision`+selectScenarios+" ORDER BY s.title,s.id", d.org)
 	if err != nil {
 		return nil, err
 	}
@@ -63,25 +66,22 @@ func (d drafts) List(ctx context.Context) ([]app.Summary, error) {
 
 func (d drafts) Get(ctx context.Context, id string) (app.Draft, error) {
 	var a app.Draft
-	err := d.tx.QueryRow(ctx, `SELECT s.id::text,s.title,s.template_id,d.revision,d.graph,d.variables`+selectScenarios+" AND s.id=$2", d.org, id).Scan(&a.ID, &a.Title, &a.TemplateID, &a.Revision, &a.Graph, &a.Variables)
+	err := d.tx.QueryRow(ctx, `SELECT s.id::text,s.title,s.template_id,d.revision,d.graph,d.editor,d.source,d.variables,coalesce(d.graph->>'mode','scripted')`+selectScenarios+" AND s.id=$2", d.org, id).
+		Scan(&a.ID, &a.Title, &a.TemplateID, &a.Revision, &a.Graph, &a.Editor, &a.Source, &a.Variables, &a.Mode)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, app.ErrNotFound
 	}
-	if err == nil && !a.Graph.HasOrderFields() {
-		return a, errors.New("missing order template fields")
-	}
 	a.OrganizationName = d.orgName
-	a.Mode = a.Graph.Mode
 	return a, err
 }
 
 func (d drafts) Update(ctx context.Context, a app.Draft) (app.Draft, error) {
 	err := d.tx.QueryRow(ctx, `WITH saved AS (
- UPDATE scenario_drafts SET graph=$3,variables=$7,revision=revision+1,updated_at=clock_timestamp(),updated_by=$4
- WHERE organization_id=$1 AND scenario_id=$2 AND revision=$5 RETURNING revision
+ UPDATE scenario_drafts SET graph=$3,variables=$7,editor=$8,source=$9,revision=revision+1,updated_at=clock_timestamp(),updated_by=$4
+ WHERE organization_id=$1 AND scenario_id=$2 AND revision=$5 RETURNING revision,graph
  )
- UPDATE scenarios SET title=$6 FROM saved WHERE organization_id=$1 AND id=$2 RETURNING saved.revision`,
-		d.org, a.ID, a.Graph, d.user, a.Revision, a.Title, a.Variables).Scan(&a.Revision)
+ UPDATE scenarios SET title=$6 FROM saved WHERE organization_id=$1 AND id=$2 RETURNING saved.revision,coalesce(saved.graph->>'mode','scripted')`,
+		d.org, a.ID, a.Graph, d.user, a.Revision, a.Title, a.Variables, a.Editor, a.Source).Scan(&a.Revision, &a.Mode)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, app.ErrConflict
 	}

@@ -67,6 +67,15 @@ export interface IdentityServiceUpdateOrganizationBody {
 export interface ScenarioServiceCreateScenarioBody {
   templateId?: string;
   title?: string;
+  /**
+   * Import. Use with template_id "custom". Empty source starts from a minimal
+   * working example. Text that is not valid JSON is saved as a draft.
+   */
+  source?: string;
+}
+
+export interface ScenarioServiceDuplicateScenarioBody {
+  title?: string;
 }
 
 export interface ScenarioServicePreviewScenarioBody {
@@ -75,6 +84,14 @@ export interface ScenarioServicePreviewScenarioBody {
   values?: Record<string, string>;
   /** Optional agent draft in the same organization. */
   agentId?: string;
+}
+
+export interface ScenarioServiceSaveScenarioSourceBody {
+  /** @format int32 */
+  expectedRevision?: number;
+  source?: string;
+  /** Accept a change that makes the form unavailable. */
+  confirmCustom?: boolean;
 }
 
 export interface ScenarioServiceUpdateScenarioBody {
@@ -208,6 +225,10 @@ export interface V1DeleteAccountRequest {
 }
 
 export type V1DeleteAccountResponse = object;
+
+export interface V1DuplicateScenarioResponse {
+  scenario?: V1Scenario;
+}
 
 export interface V1GetAgentResponse {
   agent?: V1Agent;
@@ -395,6 +416,12 @@ export type V1RevokeOwnershipTransferResponse = object;
 
 export type V1RevokeSessionResponse = object;
 
+export interface V1SaveScenarioSourceResponse {
+  scenario?: V1Scenario;
+  /** Nothing was saved. Repeat with confirm_custom or create a copy. */
+  requiresConfirmation?: boolean;
+}
+
 export interface V1Scenario {
   id?: string;
   title?: string;
@@ -410,6 +437,18 @@ export interface V1Scenario {
   texts?: V1ScenarioTexts;
   variables?: V1ScenarioVariables;
   results?: Record<string, V1ScenarioResult>;
+  /**
+   * JSON shown in the editor: the graph plus editor metadata under "editor".
+   * Text that is not a usable graph is returned exactly as it was saved.
+   */
+  source?: string;
+  /**
+   * False when the structure differs from the template or source is invalid.
+   * The form fields are then empty and UpdateScenario accepts no texts.
+   */
+  formAvailable?: boolean;
+  /** True when source could not be parsed. Execution stays blocked. */
+  sourceInvalid?: boolean;
 }
 
 export interface V1ScenarioResult {
@@ -1623,6 +1662,28 @@ export class Api<
      * No description
      *
      * @tags ScenarioService
+     * @name ScenarioServiceDuplicateScenario
+     * @request POST:/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/duplicate
+     */
+    scenarioServiceDuplicateScenario: (
+      organizationId: string,
+      scenarioId: string,
+      body: ScenarioServiceDuplicateScenarioBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1DuplicateScenarioResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}/duplicate`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
      * @name ScenarioServicePreviewScenario
      * @request POST:/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/preview
      */
@@ -1635,6 +1696,28 @@ export class Api<
       this.request<V1PreviewScenarioResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}/preview`,
         method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceSaveScenarioSource
+     * @request PUT:/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/source
+     */
+    scenarioServiceSaveScenarioSource: (
+      organizationId: string,
+      scenarioId: string,
+      body: ScenarioServiceSaveScenarioSourceBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1SaveScenarioSourceResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}/source`,
+        method: "PUT",
         body: body,
         type: ContentType.Json,
         format: "json",

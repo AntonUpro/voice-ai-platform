@@ -1533,6 +1533,50 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/duplicate": {
+      "post": {
+        "operationId": "ScenarioService_DuplicateScenario",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DuplicateScenarioResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "scenarioId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScenarioServiceDuplicateScenarioBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/preview": {
       "post": {
         "operationId": "ScenarioService_PreviewScenario",
@@ -1569,6 +1613,50 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/ScenarioServicePreviewScenarioBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/source": {
+      "put": {
+        "operationId": "ScenarioService_SaveScenarioSource",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SaveScenarioSourceResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "scenarioId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScenarioServiceSaveScenarioSourceBody"
             }
           }
         ],
@@ -1765,6 +1853,18 @@
         },
         "title": {
           "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "description": "Import. Use with template_id \"custom\". Empty source starts from a minimal\nworking example. Text that is not valid JSON is saved as a draft."
+        }
+      }
+    },
+    "ScenarioServiceDuplicateScenarioBody": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
         }
       }
     },
@@ -1784,6 +1884,22 @@
         "agentId": {
           "type": "string",
           "description": "Optional agent draft in the same organization."
+        }
+      }
+    },
+    "ScenarioServiceSaveScenarioSourceBody": {
+      "type": "object",
+      "properties": {
+        "expectedRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "source": {
+          "type": "string"
+        },
+        "confirmCustom": {
+          "type": "boolean",
+          "description": "Accept a change that makes the form unavailable."
         }
       }
     },
@@ -2068,6 +2184,14 @@
     },
     "v1DeleteAccountResponse": {
       "type": "object"
+    },
+    "v1DuplicateScenarioResponse": {
+      "type": "object",
+      "properties": {
+        "scenario": {
+          "$ref": "#/definitions/v1Scenario"
+        }
+      }
     },
     "v1GetAgentResponse": {
       "type": "object",
@@ -2492,6 +2616,18 @@
     "v1RevokeSessionResponse": {
       "type": "object"
     },
+    "v1SaveScenarioSourceResponse": {
+      "type": "object",
+      "properties": {
+        "scenario": {
+          "$ref": "#/definitions/v1Scenario"
+        },
+        "requiresConfirmation": {
+          "type": "boolean",
+          "description": "Nothing was saved. Repeat with confirm_custom or create a copy."
+        }
+      }
+    },
     "v1Scenario": {
       "type": "object",
       "properties": {
@@ -2533,6 +2669,18 @@
           "additionalProperties": {
             "$ref": "#/definitions/v1ScenarioResult"
           }
+        },
+        "source": {
+          "type": "string",
+          "description": "JSON shown in the editor: the graph plus editor metadata under \"editor\".\nText that is not a usable graph is returned exactly as it was saved."
+        },
+        "formAvailable": {
+          "type": "boolean",
+          "description": "False when the structure differs from the template or source is invalid.\nThe form fields are then empty and UpdateScenario accepts no texts."
+        },
+        "sourceInvalid": {
+          "type": "boolean",
+          "description": "True when source could not be parsed. Execution stays blocked."
         }
       }
     },

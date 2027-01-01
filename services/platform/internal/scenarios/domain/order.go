@@ -12,10 +12,13 @@ type Texts struct {
 	Greeting, Question, Clarification, Agreement, Refusal, Undecided string
 }
 
+// Graph mirrors every member of the stored graph so an edit in the form loses
+// nothing. Absent optional members stay absent.
 type Graph struct {
-	Mode              string           `json:"mode"`
+	Mode              string           `json:"mode,omitempty"`
 	Start             string           `json:"start_node"`
-	MaxClarifications int              `json:"max_clarifications"`
+	MaxSteps          *int             `json:"max_steps,omitempty"`
+	MaxClarifications *int             `json:"max_clarifications,omitempty"`
 	Nodes             map[string]*Node `json:"nodes"`
 }
 
@@ -33,7 +36,8 @@ func Order() Graph {
 			"yes": "agreement", "no": "refusal", "unknown": fallback, "repeat": fallback, "silence": fallback,
 		}}
 	}
-	return Graph{Mode: "scripted", Start: "greeting", MaxClarifications: 1, Nodes: map[string]*Node{
+	one := 1
+	return Graph{Mode: "scripted", Start: "greeting", MaxClarifications: &one, Nodes: map[string]*Node{
 		"greeting":      {Type: "message", Text: "Здравствуйте!", Next: "question"},
 		"question":      question("Подтверждаете заказ?", "clarification"),
 		"clarification": question("Уточните, пожалуйста, да или нет?", "undecided"),
@@ -73,16 +77,6 @@ func (t Texts) ContainsNull() bool {
 		}
 	}
 	return false
-}
-
-func (g Graph) HasOrderFields() bool {
-	var t Texts
-	for id := range t.fields() {
-		if g.Nodes[id] == nil {
-			return false
-		}
-	}
-	return true
 }
 
 // Use the same joined replies and transitions as the running order scenario.

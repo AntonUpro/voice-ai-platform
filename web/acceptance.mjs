@@ -209,6 +209,7 @@ async function checkScenarios(anna, boris, admin, viewer) {
   assert.equal(ok.replies.refusal, '21 рубль 2 копейки 2028-02-29')
   console.log('Scenario permissions and concurrent saves passed')
   await checkScenarioEditor(admin, anna.id, original)
+  await checkJsonEditor(admin, viewer, anna.id, boris.id, item)
   return async () => {
     await denied()
     assert.deepEqual(await read(viewer, item), copy)
@@ -306,12 +307,16 @@ async function checkScenarioEditor(admin, org, original) {
   await see(tab, 'Приветствие и вопрос · Текст реплики · Реплика превышает 8192 байта')
   // Model a draft loaded before the results field was introduced.
   const endpoint = api(org) + '/scenarios/' + tab.url().split('/').pop()
-  await tab.route('**' + endpoint, async (route) => {
-    const response = await route.fetch()
-    const json = await response.json()
-    delete json.scenario.results
-    await route.fulfill({ response, json })
-  }, { times: 1 })
+  await tab.route(
+    '**' + endpoint,
+    async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      delete json.scenario.results
+      await route.fulfill({ response, json })
+    },
+    { times: 1 },
+  )
   await tab.reload()
   assert.equal(await field(tab, 'agreement-code').inputValue(), '')
   await field(tab, 'greeting').fill('Здравствуйте!')
@@ -321,6 +326,200 @@ async function checkScenarioEditor(admin, org, original) {
   await see(tab, 'Черновик сохранён')
   await tab.close()
   console.log('Scenario template and independent drafts passed')
+}
+
+async function checkJsonEditor(admin, viewer, org, foreignOrg, foreignItem) {
+  const headers = { Origin: origin }
+  const list = api(org) + '/scenarios'
+  const post = async (url, data, status = 200) => {
+    const response = await admin.request.post(url, { headers, data })
+    assert.equal(response.status(), status)
+    return status === 200 ? (await response.json()).scenario : undefined
+  }
+  const read = async (url) => (await (await admin.request.get(url)).json()).scenario
+  const putSource = (url, data) => admin.request.put(url + '/source', { headers, data })
+
+  const blank = await post(list, { templateId: 'custom', title: 'С нуля' })
+  assert.ok(!blank.formAvailable && !blank.sourceInvalid)
+  const example = JSON.parse(blank.source)
+  assert.equal(example.nodes[example.start_node].type, 'message')
+  const graph = {
+    start_node: 'hello',
+    max_clarifications: 2,
+    nodes: {
+      hello: { type: 'message', text: 'Добрый день', next: 'ask' },
+      ask: {
+        type: 'question',
+        text: 'Вам удобно?',
+        transitions: { yes: 'done', no: 'bye', unknown: 'again', repeat: 'ask', silence: 'again' },
+      },
+      again: {
+        type: 'question',
+        text: 'Повторите, да или нет?',
+        transitions: { yes: 'done', no: 'bye', unknown: 'bye', silence: 'bye' },
+      },
+      done: { type: 'finish', text: 'Спасибо', result: { code: 'agreed', name: 'Согласие' } },
+      bye: { type: 'finish', text: 'До свидания' },
+    },
+  }
+  const imported = await post(list, {
+    templateId: 'custom',
+    title: 'Импорт',
+    source: JSON.stringify({ ...graph, editor: { layout: { hello: [10, 20] } } }),
+  })
+  assert.deepEqual(JSON.parse(imported.source), {
+    ...graph,
+    editor: { layout: { hello: [10, 20] } },
+  })
+  await post(list, { templateId: 'order-confirmation', title: 'Два источника', source: '{}' }, 400)
+  await post(list, { templateId: 'custom', title: 'Ноль', source: 'a\u0000b' }, 400)
+
+  const unfinished = '{"start_node": "a", "nodes": {'
+  const broken = await post(list, { templateId: 'custom', title: 'Черновик', source: unfinished })
+  assert.ok(broken.sourceInvalid && !broken.formAvailable)
+  assert.equal((await read(list + '/' + broken.id)).source, unfinished)
+
+  const fresh = await post(list, { templateId: 'order-confirmation', title: 'Круг' })
+  assert.ok(fresh.formAvailable)
+  const url = list + '/' + fresh.id
+  const roundTrip = await (
+    await putSource(url, { expectedRevision: 1, source: fresh.source })
+  ).json()
+  assert.ok(!roundTrip.requiresConfirmation)
+  assert.deepEqual(roundTrip.scenario.texts, fresh.texts)
+  assert.deepEqual(roundTrip.scenario.results, fresh.results)
+  assert.equal(roundTrip.scenario.source, fresh.source)
+  assert.equal(roundTrip.scenario.formAvailable, true)
+
+  const base = JSON.parse(fresh.source)
+  const custom = JSON.stringify({
+    ...base,
+    nodes: { ...base.nodes, extra: { type: 'finish', text: 'x' } },
+  })
+  const asked = await (await putSource(url, { expectedRevision: 2, source: custom })).json()
+  assert.ok(asked.requiresConfirmation && !asked.scenario)
+  assert.equal((await read(url)).revision, 2)
+  assert.ok((await read(url)).formAvailable)
+  const half = await (await putSource(url, { expectedRevision: 2, source: unfinished })).json()
+  assert.ok(
+    !half.requiresConfirmation && half.scenario.sourceInvalid && !half.scenario.formAvailable,
+  )
+  const stale = await putSource(url, { expectedRevision: 2, source: custom, confirmCustom: true })
+  assert.equal(stale.status(), 409)
+  const saved = await (
+    await putSource(url, { expectedRevision: 3, source: custom, confirmCustom: true })
+  ).json()
+  assert.ok(!saved.scenario.sourceInvalid && !saved.scenario.formAvailable)
+  assert.ok(JSON.parse(saved.scenario.source).nodes.extra)
+  const form = await admin.request.put(url, {
+    headers,
+    data: { title: 'Круг', expectedRevision: 4, texts: fresh.texts },
+  })
+  assert.equal(form.status(), 400)
+
+  const second = await post(url + '/duplicate', { title: 'Копия круга' })
+  assert.notEqual(second.id, fresh.id)
+  assert.equal(second.revision, 1)
+  assert.equal(second.source, saved.scenario.source)
+  await post(list + '/' + second.id + '/duplicate', { title: '' }, 400)
+  const renamed = await admin.request.put(list + '/' + second.id, {
+    headers,
+    data: { title: 'Другое', expectedRevision: 1 },
+  })
+  assert.equal(renamed.status(), 200)
+  assert.equal((await read(url)).title, 'Круг')
+  assert.equal((await read(url)).revision, 4)
+  await post(list + '/' + foreignItem.split('/').at(-1) + '/duplicate', { title: 'Чужая' }, 404)
+  await post(api(foreignOrg) + '/scenarios/' + fresh.id + '/duplicate', { title: 'Чужая' }, 404)
+  assert.equal(
+    (
+      await viewer.request.post(foreignItem + '/duplicate', { headers, data: { title: 'Копия' } })
+    ).status(),
+    403,
+  )
+  assert.equal(
+    (
+      await viewer.request.put(foreignItem + '/source', {
+        headers,
+        data: { expectedRevision: 1, source: '{}' },
+      })
+    ).status(),
+    403,
+  )
+  console.log('JSON editor API, duplicates and isolation passed')
+
+  const tab = await admin.context().newPage()
+  const scenarios = '/app/organizations/' + org + '/scenarios'
+  await tab.goto(scenarios + '/templates')
+  await field(tab, 'custom-title').fill('Расширенный')
+  await button(tab, 'Создать в JSON-редакторе').click()
+  await tab.waitForURL(/scenarios\/[a-f0-9-]{36}$/)
+  await field(tab, 'source').waitFor()
+  assert.ok((await field(tab, 'source').inputValue()).includes('"start_node"'))
+  assert.equal(await button(tab, 'Форма').isDisabled(), true)
+  const typed = '{"start_node": "a",'
+  await field(tab, 'source').fill(typed)
+  await button(tab, 'Сохранить JSON').click()
+  await see(tab, 'JSON не разобран. Текст сохранён как черновик. Исправьте его и сохраните снова.')
+  await tab.reload()
+  assert.equal(await field(tab, 'source').inputValue(), typed)
+  await field(tab, 'source').fill(JSON.stringify(graph, null, 2))
+  await button(tab, 'Сохранить JSON').click()
+  await see(tab, 'JSON сохранён')
+
+  const viaForm = await post(list, { templateId: 'order-confirmation', title: 'Через форму' })
+  await tab.goto(scenarios + '/' + viaForm.id)
+  await field(tab, 'greeting').fill('Добрый вечер!')
+  await see(tab, 'Черновик сохранён')
+  await button(tab, 'JSON').click()
+  const text = await field(tab, 'source').inputValue()
+  assert.ok(text.includes('Добрый вечер!'))
+  await button(tab, 'Сохранить JSON').click()
+  await see(tab, 'JSON сохранён')
+  await button(tab, 'Форма').click()
+  assert.equal(await field(tab, 'greeting').inputValue(), 'Добрый вечер!')
+  await tab.reload()
+  assert.equal(await field(tab, 'greeting').inputValue(), 'Добрый вечер!')
+
+  const stored = JSON.parse(text)
+  const changed = {
+    ...stored,
+    nodes: { ...stored.nodes, extra: { type: 'finish', text: 'Новый конец' } },
+  }
+  await button(tab, 'JSON').click()
+  await field(tab, 'source').fill(JSON.stringify(changed))
+  await button(tab, 'Сохранить JSON').click()
+  await see(tab, 'Граф станет пользовательским')
+  await button(tab, 'Отмена').click()
+  await tab.reload()
+  assert.equal(await field(tab, 'greeting').inputValue(), 'Добрый вечер!')
+  await button(tab, 'JSON').click()
+  assert.ok(!(await field(tab, 'source').inputValue()).includes('Новый конец'))
+  await field(tab, 'source').fill(JSON.stringify(changed))
+  await button(tab, 'Сохранить JSON').click()
+  const before = tab.url()
+  await button(tab, 'Создать копию с этим JSON').click()
+  await tab.waitForURL((url) => url.href !== before)
+  await field(tab, 'source').waitFor()
+  assert.ok((await field(tab, 'source').inputValue()).includes('Новый конец'))
+  await tab.goto(scenarios + '/' + viaForm.id)
+  await field(tab, 'greeting').waitFor()
+  await button(tab, 'JSON').click()
+  assert.ok(!(await field(tab, 'source').inputValue()).includes('Новый конец'))
+  await field(tab, 'source').fill(JSON.stringify(changed))
+  await button(tab, 'Сохранить JSON').click()
+  await button(tab, 'Сохранить граф').click()
+  await see(tab, 'JSON сохранён')
+  assert.equal(await button(tab, 'Форма').isDisabled(), true)
+  await tab.reload()
+  assert.ok((await field(tab, 'source').inputValue()).includes('Новый конец'))
+  const previous = tab.url()
+  await button(tab, 'Дублировать').click()
+  await tab.waitForURL((url) => url.href !== previous)
+  await field(tab, 'title').waitFor()
+  assert.equal(await field(tab, 'title').inputValue(), 'Через форму (копия)')
+  await tab.close()
+  console.log('JSON editor in Chromium passed')
 }
 
 async function checkAgents(browser, anna, boris, admin, viewer) {

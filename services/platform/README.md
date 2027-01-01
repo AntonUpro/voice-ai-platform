@@ -28,6 +28,7 @@ psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/018_voice_previe
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/019_scenarios.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/020_scenario_variables.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/021_call_results.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/022_scenario_source.sql
 psql "$MIGRATION_DATABASE_URL" -c '\password voice_app'
 ```
 
@@ -200,6 +201,18 @@ Platform определяет участника по сессии при каж
 
 Для проверки сохранённого черновика отправьте POST на `/{scenario_id}/preview` относительно списка сценариев. Передайте `expectedRevision` и объект `values` со строковыми значениями. Platform берёт название организации из её настроек. Для подстановки имени из черновика агента этой организации передайте его `agentId`. Без агента используется имя «Алиса». Ответ содержит подготовленные реплики в `replies` либо описание ошибки `problem` с полями `step` и `field` для ошибок входных данных. Тестовые значения из запроса не сохраняются.
 
+### JSON-редактор
+
+После [миграции 022](../../migrations/022_scenario_source.sql) сценарий можно создать с нуля или импортировать. Отправьте POST на список сценариев с `templateId` равным `custom`. Без `source` Platform создаёт минимальный рабочий пример. С `source` она импортирует граф. Граф может содержать сообщения, вопросы, завершения, уточнения, повтор и молчание. Метаданные редактора передавайте в поле `editor` того же JSON. Platform хранит их отдельно, и строгий валидатор графа их не получает.
+
+В ответе `source` содержит текст для редактора, `formAvailable` показывает, открывается ли форма, а `sourceInvalid` — не разобран ли текст. Форма доступна, пока граф повторяет шаги и переходы шаблона заказа. Тексты и результаты при этом меняются и в форме, и в JSON. Данные при переходе туда и обратно не меняются.
+
+PUT на `/{scenario_id}/source` принимает `expectedRevision` и `source`. Если правка лишает граф совместимости с формой, Platform ничего не сохраняет и возвращает `requiresConfirmation`. Повторите запрос с `confirmCustom` равным `true` либо сохраните правку в копии: POST на список с `templateId` `custom` и тем же `source`. Текст, который нельзя разобрать, сохраняется как есть. Это синтаксическая ошибка, повторяющиеся ключи, не объект или нулевой символ. Последний разобранный граф остаётся в черновике, а проверка подстановки для такого черновика возвращает `problem`. Размер текста до 1 МиБ.
+
+Для пользовательского графа PUT на `/{scenario_id}` принимает название и переменные. Тексты и результаты он отклоняет с HTTP 400. Проверка подстановки пока работает только для графа по шаблону заказа.
+
+POST на `/{scenario_id}/duplicate` с `title` создаёт отдельный черновик с редакцией 1. В него копируются граф, метаданные редактора, переменные и происхождение из шаблона. Изменение копии не затрагивает оригинал. Сценарий другой организации возвращает HTTP 404, оператор и наблюдатель получают 403.
+
 ## Черновики агентов
 
 После [миграции 018](../../migrations/018_voice_preview.sql) клиент использует [AgentService](../../proto/platform/v1/agent.proto). Список и создание доступны по `/api/v1/organizations/{organization_id}/agents` через GET и POST. Для чтения и полного сохранения добавьте `/{agent_id}` и используйте GET и PUT. При сохранении передайте текущую редакцию в `expectedRevision`. При несовпадении сервер возвращает HTTP 409 и сохраняет прежние данные.
@@ -238,7 +251,7 @@ docker compose -f local-models/compose.yaml run --rm --no-deps -T -v "$PWD/local
 
 ## Системные письма
 
-Если база уже на версии 005, перед запуском обновлённой Platform выполните от владельца таблиц [миграцию 006](../../migrations/006_mail.sql), [007](../../migrations/007_registration.sql), [008](../../migrations/008_sessions.sql), [009](../../migrations/009_passwords.sql), [010](../../migrations/010_organizations.sql), [011](../../migrations/011_invitations.sql), [012](../../migrations/012_ownership.sql), [013](../../migrations/013_audit.sql), [014](../../migrations/014_restorable_organizations.sql), [015](../../migrations/015_agents.sql), [016](../../migrations/016_agent_speech.sql), [017](../../migrations/017_agent_behavior.sql), [018](../../migrations/018_voice_preview.sql), [019](../../migrations/019_scenarios.sql), [020](../../migrations/020_scenario_variables.sql) и [021](../../migrations/021_call_results.sql). Пропустите уже применённые миграции.
+Если база уже на версии 005, перед запуском обновлённой Platform выполните от владельца таблиц [миграцию 006](../../migrations/006_mail.sql), [007](../../migrations/007_registration.sql), [008](../../migrations/008_sessions.sql), [009](../../migrations/009_passwords.sql), [010](../../migrations/010_organizations.sql), [011](../../migrations/011_invitations.sql), [012](../../migrations/012_ownership.sql), [013](../../migrations/013_audit.sql), [014](../../migrations/014_restorable_organizations.sql), [015](../../migrations/015_agents.sql), [016](../../migrations/016_agent_speech.sql), [017](../../migrations/017_agent_behavior.sql), [018](../../migrations/018_voice_preview.sql), [019](../../migrations/019_scenarios.sql), [020](../../migrations/020_scenario_variables.sql), [021](../../migrations/021_call_results.sql) и [022](../../migrations/022_scenario_source.sql). Пропустите уже применённые миграции.
 
 ```sh
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/006_mail.sql
@@ -257,6 +270,7 @@ psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/018_voice_previe
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/019_scenarios.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/020_scenario_variables.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/021_call_results.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/022_scenario_source.sql
 ```
 
 [Queue.Enqueue](internal/mail/application/queue.go) принимает [postgres.InTx(tx)](internal/mail/repository/postgres/outbox.go), где `tx` — открытая транзакция прикладной операции. Репозиторий одной SQL-командой резервирует лимит и добавляет письмо. При любой ошибке вызывающий код откатывает изменение вместе с заданием и лимитом. Повторный запрос того же действия для того же email без учёта регистра возвращает `domain.ErrRateLimited` до истечения интервала. Подтверждение адреса, сброс пароля, приглашение и передача владения имеют отдельные лимиты.

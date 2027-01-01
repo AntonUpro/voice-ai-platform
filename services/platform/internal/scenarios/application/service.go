@@ -25,11 +25,43 @@ type Summary struct {
 	Revision                    int32
 }
 
+// Draft keeps the graph as stored. Source is set while the editor text is not a
+// usable graph, and Graph then holds the last usable one.
 type Draft struct {
 	Summary
-	Graph            domain.Graph
+	Graph, Editor    []byte
+	Source           *string
 	Variables        []dialogue.Variable
 	OrganizationName string
+}
+
+// Form returns the graph for the order form while it still fits the template.
+func (d Draft) Form() (domain.Graph, bool) {
+	if d.Source != nil {
+		return domain.Graph{}, false
+	}
+	return domain.Form(d.Graph)
+}
+
+// Text returns the text for the JSON editor.
+func (d Draft) Text() (string, error) {
+	if d.Source != nil {
+		return *d.Source, nil
+	}
+	return domain.Text(d.Graph, d.Editor)
+}
+
+// setSource stores text that parses, or keeps it verbatim for later repair.
+func (d *Draft) setSource(text string) {
+	graph, editor, err := domain.Split(text)
+	if err != nil {
+		d.Source = &text
+		return
+	}
+	if editor == nil {
+		editor = []byte("{}")
+	}
+	d.Graph, d.Editor, d.Source = graph, editor, nil
 }
 
 type Repository interface {
@@ -50,19 +82,66 @@ func validTitle(title string) bool {
 	return title != "" && !strings.ContainsRune(title, 0) && utf8.RuneCountInString(title) <= 256
 }
 
-func (s Service) Create(ctx context.Context, token, org, template, title string) (Draft, error) {
+const CustomTemplate = "custom"
+
+func validSource(text string) bool {
+	return len(text) <= domain.MaxSource && !strings.ContainsRune(text, 0)
+}
+
+func (s Service) Create(ctx context.Context, token, org, template, title, source string) (Draft, error) {
 	var out Draft
 	err := s.Repository.WithOrganization(ctx, token, org, true, func(role roles.Role, d Drafts) error {
 		if !role.Allows(roles.EditAgentsAndScenarios) {
 			return identity.ErrForbidden
 		}
 		title = strings.TrimSpace(title)
-		if template != domain.OrderTemplate || !validTitle(title) {
+		if !validTitle(title) || !validSource(source) {
 			return ErrInvalid
 		}
-		graph := domain.Order()
+		draft := Draft{Summary: Summary{Title: title, TemplateID: template}, Editor: []byte("{}"), Variables: []dialogue.Variable{}}
+		switch {
+		case template == domain.OrderTemplate && source == "":
+			graph, err := json.Marshal(domain.Order())
+			if err != nil {
+				return err
+			}
+			draft.Graph = graph
+		case template == CustomTemplate && source == "":
+			draft.Graph = domain.Minimal()
+		case template == CustomTemplate:
+			draft.Graph = []byte("{}")
+			draft.setSource(source)
+		default:
+			return ErrInvalid
+		}
 		var err error
-		out, err = d.CreateWithAudit(ctx, Draft{Summary: Summary{Title: title, TemplateID: template, Mode: graph.Mode}, Graph: graph})
+		out, err = d.CreateWithAudit(ctx, draft)
+		return err
+	})
+	return out, err
+}
+
+// Duplicate starts an independent draft from the current one. Only a draft of
+// the same organization is visible, so another organization's ID is not found.
+func (s Service) Duplicate(ctx context.Context, token, org, id, title string) (Draft, error) {
+	var out Draft
+	err := s.Repository.WithOrganization(ctx, token, org, true, func(role roles.Role, d Drafts) error {
+		if !role.Allows(roles.EditAgentsAndScenarios) {
+			return identity.ErrForbidden
+		}
+		title = strings.TrimSpace(title)
+		if !organization.ValidID(id) {
+			return ErrNotFound
+		}
+		if !validTitle(title) {
+			return ErrInvalid
+		}
+		copy, err := d.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		copy.ID, copy.Title = "", title
+		out, err = d.CreateWithAudit(ctx, copy)
 		return err
 	})
 	return out, err
@@ -131,7 +210,7 @@ func (s Service) Update(ctx context.Context, token, org string, e Edit) (Draft, 
 			return ErrNotFound
 		}
 		title := strings.TrimSpace(e.Title)
-		if !validTitle(title) || e.ExpectedRevision < 1 || e.Texts == nil || e.Texts.ContainsNull() {
+		if !validTitle(title) || e.ExpectedRevision < 1 || (e.Texts != nil && e.Texts.ContainsNull()) {
 			return ErrInvalid
 		}
 		current, err := d.Get(ctx, e.ID)
@@ -147,19 +226,71 @@ func (s Service) Update(ctx context.Context, token, org string, e Edit) (Draft, 
 			}
 			current.Variables = e.Variables
 		}
-		for id, result := range e.Results {
-			node := current.Graph.Nodes[id]
-			if node == nil || node.Type != "finish" || strings.ContainsRune(result.Code, 0) || strings.ContainsRune(result.Name, 0) {
+		if form, ok := current.Form(); ok {
+			if e.Texts == nil {
 				return ErrInvalid
 			}
-			node.Result = &result
+			for id, result := range e.Results {
+				node := form.Nodes[id]
+				if node == nil || node.Type != "finish" || strings.ContainsRune(result.Code, 0) || strings.ContainsRune(result.Name, 0) {
+					return ErrInvalid
+				}
+				node.Result = &result
+			}
+			form.SetTexts(*e.Texts)
+			if current.Graph, err = json.Marshal(form); err != nil {
+				return err
+			}
+		} else if e.Texts != nil || len(e.Results) > 0 {
+			// The form cannot describe this graph. Only JSON edits it.
+			return ErrInvalid
 		}
 		current.Title = title
-		current.Graph.SetTexts(*e.Texts)
 		out, err = d.Update(ctx, current)
 		return err
 	})
 	return out, err
+}
+
+type SourceEdit struct {
+	ID               string
+	ExpectedRevision int32
+	Source           string
+	Confirm          bool
+}
+
+// SaveSource stores the editor text. A text that is not a usable graph is kept
+// as it is. A structure change that ends form editing needs confirmation first.
+func (s Service) SaveSource(ctx context.Context, token, org string, e SourceEdit) (Draft, bool, error) {
+	var out Draft
+	var confirm bool
+	err := s.Repository.WithOrganization(ctx, token, org, true, func(role roles.Role, d Drafts) error {
+		if !role.Allows(roles.EditAgentsAndScenarios) {
+			return identity.ErrForbidden
+		}
+		if !organization.ValidID(e.ID) {
+			return ErrNotFound
+		}
+		if e.ExpectedRevision < 1 || !validSource(e.Source) {
+			return ErrInvalid
+		}
+		current, err := d.Get(ctx, e.ID)
+		if err != nil {
+			return err
+		}
+		if current.Revision != e.ExpectedRevision {
+			return ErrConflict
+		}
+		_, wasForm := domain.Form(current.Graph)
+		current.setSource(e.Source)
+		if _, nowForm := current.Form(); wasForm && !nowForm && current.Source == nil && !e.Confirm {
+			confirm = true
+			return nil
+		}
+		out, err = d.Update(ctx, current)
+		return err
+	})
+	return out, confirm, err
 }
 
 type Preview struct {
@@ -181,11 +312,13 @@ func (s Service) Preview(ctx context.Context, token, org string, input PreviewIn
 	if draft.Revision != input.ExpectedRevision {
 		return Preview{}, ErrConflict
 	}
-	raw, err := json.Marshal(draft.Graph)
-	if err != nil {
-		return Preview{}, err
+	if _, ok := draft.Form(); !ok {
+		if draft.Source != nil {
+			return Preview{Problem: &dialogue.Problem{Message: "Исправьте JSON: черновик сохранён как текст"}}, nil
+		}
+		return Preview{Problem: &dialogue.Problem{Message: "Проверка доступна для сценария по шаблону «Подтверждение заказа»"}}, nil
 	}
-	template, err := dialogue.Compile(raw)
+	template, err := dialogue.Compile(draft.Graph)
 	if err != nil {
 		if problem, ok := errors.AsType[*dialogue.Problem](err); ok {
 			return Preview{Problem: problem}, nil

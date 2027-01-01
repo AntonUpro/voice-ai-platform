@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 import { identity, requestError } from '../api/identity'
 import type {
@@ -14,6 +14,7 @@ import { variableTypes } from '../components/cabinet/scenarioVariables'
 import ScenarioPreview from '../components/cabinet/ScenarioPreview.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiField from '../components/ui/UiField.vue'
+import UiConfirm from '../components/ui/UiConfirm.vue'
 import UiForm from '../components/ui/UiForm.vue'
 
 const props = defineProps<{
@@ -36,7 +37,8 @@ const results = ref<Record<string, V1ScenarioResult>>(
 const assignedResults = computed(() =>
   Object.fromEntries(
     Object.entries(results.value).filter(
-      ([key, result]) => props.scenario?.results?.[key] || result.code != null || result.name != null,
+      ([key, result]) =>
+        props.scenario?.results?.[key] || result.code != null || result.name != null,
     ),
   ),
 )
@@ -61,18 +63,34 @@ const labels: Record<keyof V1ScenarioTexts, string> = {
   undecided: 'Нет решения',
 }
 
-function create(templateId?: string) {
+const customTitle = ref('')
+const importText = ref('')
+function create(templateId: string, name = title.value, source?: string) {
   return props.run(async () => {
     const { data } = await identity.scenarioServiceCreateScenario(id, {
-      title: title.value,
+      title: name,
       templateId,
+      source,
     })
     if (!data.scenario?.id) throw new Error()
     return base + '/' + data.scenario.id
   }, '')
 }
+const copyTitle = () => [...(title.value + ' (копия)')].slice(0, 256).join('')
 
 const revision = ref(props.scenario?.revision)
+// The form edits the template structure. Any other graph is edited as JSON.
+const formAvailable = ref(props.scenario?.formAvailable ?? false)
+const view = ref<'form' | 'json'>(formAvailable.value ? 'form' : 'json')
+const savedSource = ref(props.scenario?.source ?? '')
+const sourceText = ref(savedSource.value)
+const sourceInvalid = ref(props.scenario?.sourceInvalid ?? false)
+const sourceBusy = ref(false)
+const sourceStatus = ref('')
+const confirming = ref(false)
+let applying = false
+// The unsaved JSON went into a copy, so leaving must not warn about it.
+let copiedSource = false
 const saving = ref(false)
 const dirty = ref(false)
 const status = ref('')
@@ -83,14 +101,19 @@ let saved = 0
 let pending: Promise<void> | undefined
 
 function warnBeforeUnload(event: BeforeUnloadEvent) {
-  if (saved !== changes) event.preventDefault()
+  if (saved !== changes || sourceText.value !== savedSource.value) event.preventDefault()
+}
+
+async function flush() {
+  if (pending) await pending
+  if (saved !== changes && !error.value) await save()
 }
 
 async function leaveEditor() {
-  if (pending) await pending
-  if (saved !== changes && !error.value) await save()
+  await flush()
   return (
-    saved === changes || window.confirm('Изменения не сохранены. Уйти со страницы и потерять их?')
+    (saved === changes && (copiedSource || sourceText.value === savedSource.value)) ||
+    window.confirm('Изменения не сохранены. Уйти со страницы и потерять их?')
   )
 }
 
@@ -105,6 +128,7 @@ if (editable && props.scenario) {
   watch(
     [title, texts, results, variables],
     () => {
+      if (applying) return
       changes++
       dirty.value = true
       status.value = 'Есть несохранённые изменения'
@@ -138,12 +162,14 @@ async function persist() {
     const { data } = await identity.scenarioServiceUpdateScenario(id, page, {
       title: title.value,
       expectedRevision: revision.value,
-      texts: { ...texts.value },
-      results: assignedResults.value,
+      texts: formAvailable.value ? { ...texts.value } : undefined,
+      results: formAvailable.value ? assignedResults.value : undefined,
       variables: { items: variables.value.map((v) => ({ ...v })) },
     })
     if (!data.scenario?.revision) throw new Error()
     revision.value = data.scenario.revision
+    savedSource.value = data.scenario.source ?? ''
+    if (view.value === 'form') sourceText.value = savedSource.value
     saved = sent
     dirty.value = sent !== changes
     if (sent === changes) status.value = 'Черновик сохранён'
@@ -163,6 +189,75 @@ async function persist() {
   } finally {
     saving.value = false
   }
+}
+
+// Show what the server stored, without treating it as an edit to autosave.
+async function apply(scenario: V1Scenario) {
+  applying = true
+  revision.value = scenario.revision
+  formAvailable.value = scenario.formAvailable ?? false
+  sourceInvalid.value = scenario.sourceInvalid ?? false
+  savedSource.value = sourceText.value = scenario.source ?? ''
+  texts.value = { ...scenario.texts }
+  results.value = Object.fromEntries(endings.map((key) => [key, { ...scenario.results?.[key] }]))
+  await nextTick()
+  applying = false
+}
+
+async function showJson() {
+  if (view.value === 'json') return
+  await flush()
+  sourceText.value = savedSource.value
+  view.value = 'json'
+}
+
+async function saveSource(confirm = false) {
+  confirming.value = false
+  await flush()
+  if (disposed || sourceBusy.value) return
+  sourceBusy.value = true
+  error.value = ''
+  try {
+    const { data } = await identity.scenarioServiceSaveScenarioSource(id, page, {
+      expectedRevision: revision.value,
+      source: sourceText.value,
+      confirmCustom: confirm,
+    })
+    if (data.requiresConfirmation) {
+      confirming.value = true
+      return
+    }
+    if (!data.scenario?.revision) throw new Error()
+    await apply(data.scenario)
+    sourceStatus.value = data.scenario.sourceInvalid
+      ? 'Текст сохранён, но JSON не разобран'
+      : 'JSON сохранён'
+  } catch (reason) {
+    error.value =
+      reason instanceof Response && reason.status === 409
+        ? 'Черновик изменён другим сотрудником. Скопируйте свой JSON и обновите страницу.'
+        : requestError(reason)
+  } finally {
+    sourceBusy.value = false
+  }
+}
+
+function copy(source?: string) {
+  return props.run(async () => {
+    await flush()
+    const { data } = source
+      ? await identity.scenarioServiceCreateScenario(id, {
+          title: copyTitle(),
+          templateId: 'custom',
+          source,
+        })
+      : await identity.scenarioServiceDuplicateScenario(id, page, {
+          title: copyTitle(),
+        })
+    if (!data.scenario?.id) throw new Error()
+    copiedSource = !!source
+    return base + '/' + data.scenario.id
+  }, '')
 }
 </script>
 
@@ -207,7 +302,7 @@ async function persist() {
         :key="item.id"
         class="panel"
         submit-label="Создать черновик"
-        @submit="create(item.id)"
+        @submit="create(item.id ?? '')"
       >
         <h2>{{ item.title }}</h2>
         <small>Сценарий уточняет ответ и завершает разговор. Заказ в магазине не меняется.</small>
@@ -220,10 +315,47 @@ async function persist() {
           maxlength="256"
         />
       </UiForm>
+      <UiForm
+        class="panel"
+        submit-label="Создать в JSON-редакторе"
+        @submit="create('custom', customTitle, importText)"
+      >
+        <h2>Расширенный редактор</h2>
+        <small
+          >Оставьте JSON пустым, чтобы начать с минимального рабочего примера, или вставьте граф для
+          импорта. Незавершённый JSON тоже сохранится как черновик.</small
+        >
+        <UiField
+          v-model="customTitle"
+          name="custom-title"
+          label="Название в кабинете"
+          required
+          pattern=".*\S.*"
+          maxlength="256"
+        />
+        <label
+          >JSON графа
+          <textarea v-model="importText" name="import" rows="10" spellcheck="false"></textarea>
+        </label>
+      </UiForm>
     </template>
     <template v-else-if="scenario">
       <h1>{{ editable ? title : scenario.title }}</h1>
       <small>Черновик · Редакция {{ editable ? revision : scenario.revision }}</small>
+      <div v-if="editable" class="row" role="group" aria-label="Режим редактора">
+        <UiButton
+          :primary="view === 'form'"
+          :disabled="!formAvailable || sourceText !== savedSource"
+          @click="view = 'form'"
+          >Форма</UiButton
+        >
+        <UiButton :primary="view === 'json'" @click="showJson">JSON</UiButton>
+        <UiButton @click="copy()">Дублировать</UiButton>
+      </div>
+      <small v-if="editable && view === 'json' && !formAvailable"
+        >Структура графа отличается от шаблона, поэтому форма недоступна. Она вернётся, когда граф
+        снова совпадёт с шаблоном.</small
+      >
       <UiForm
         v-if="editable"
         class="panel"
@@ -239,23 +371,28 @@ async function persist() {
           pattern=".*\S.*"
           maxlength="256"
         />
-        <label v-for="(label, key) in labels" :key="key"
-          >{{ label }}
-          <textarea v-model="texts[key]" :name="key" rows="2"></textarea>
-        </label>
-        <h2>Результаты разговора</h2>
-        <small>Согласие абонента не означает, что магазин подтвердил заказ.</small>
-        <fieldset v-for="key in endings" :key="key">
-          <legend>{{ labels[key] }}</legend>
-          <label>Код результата<input v-model="results[key].code" :name="key + '-code'" /></label>
-          <label
-            >Название результата<input v-model="results[key].name" :name="key + '-name'"
-          /></label>
-          <small v-if="assignedResults[key] && (!results[key].code?.trim() || !results[key].name?.trim())"
-            role="alert"
-            >Заполните код и название для проверки сценария.</small
-          >
-        </fieldset>
+        <template v-if="view === 'form'">
+          <label v-for="(label, key) in labels" :key="key"
+            >{{ label }}
+            <textarea v-model="texts[key]" :name="key" rows="2"></textarea>
+          </label>
+          <h2>Результаты разговора</h2>
+          <small>Согласие абонента не означает, что магазин подтвердил заказ.</small>
+          <fieldset v-for="key in endings" :key="key">
+            <legend>{{ labels[key] }}</legend>
+            <label>Код результата<input v-model="results[key].code" :name="key + '-code'" /></label>
+            <label
+              >Название результата<input v-model="results[key].name" :name="key + '-name'"
+            /></label>
+            <small
+              v-if="
+                assignedResults[key] && (!results[key].code?.trim() || !results[key].name?.trim())
+              "
+              role="alert"
+              >Заполните код и название для проверки сценария.</small
+            >
+          </fieldset>
+        </template>
         <h2>Переменные</h2>
         <small>
           Для номера заказа добавьте текстовую переменную order_id и вставьте в реплику
@@ -291,6 +428,9 @@ async function persist() {
         <p v-if="error" role="alert">{{ error }}</p>
         <small v-else role="status">{{ saving ? 'Сохраняем изменения…' : status }}</small>
       </UiForm>
+      <section v-else-if="!formAvailable" class="panel">
+        <p>Структура сценария отличается от шаблона. Её видят администраторы.</p>
+      </section>
       <section v-else class="panel">
         <div v-for="(label, key) in labels" :key="key">
           <small>{{ label }}</small>
@@ -300,7 +440,43 @@ async function persist() {
           >
         </div>
       </section>
+      <UiForm
+        v-if="editable && view === 'json'"
+        class="panel"
+        submit-label="Сохранить JSON"
+        :busy="sourceBusy"
+        @submit="saveSource()"
+      >
+        <h2>JSON графа</h2>
+        <small
+          >Метаданные редактора храните в поле <code>editor</code>. Проверка графа их не
+          получает.</small
+        >
+        <label
+          >Граф
+          <textarea v-model="sourceText" name="source" rows="18" spellcheck="false"></textarea>
+        </label>
+        <p v-if="sourceInvalid" role="alert">
+          JSON не разобран. Текст сохранён как черновик. Исправьте его и сохраните снова.
+        </p>
+        <p v-if="error" role="alert">{{ error }}</p>
+        <small v-else role="status">{{ sourceStatus }}</small>
+      </UiForm>
+      <UiConfirm
+        v-if="confirming"
+        title="Граф станет пользовательским"
+        confirm-label="Сохранить граф"
+        @confirm="saveSource(true)"
+        @cancel="confirming = false"
+      >
+        <p>
+          Структура перестанет соответствовать шаблону «Подтверждение заказа», и форма станет
+          недоступна. Отмена оставит прежний вариант. Можно сохранить эти правки в копии.
+        </p>
+        <UiButton @click="copy(sourceText)">Создать копию с этим JSON</UiButton>
+      </UiConfirm>
       <ScenarioPreview
+        v-if="formAvailable"
         :organization="id"
         :scenario="page"
         :variables="variables"
