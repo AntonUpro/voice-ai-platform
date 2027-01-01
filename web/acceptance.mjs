@@ -271,6 +271,8 @@ async function checkScenarioEditor(admin, org, original) {
   await button(tab, 'Добавить переменную').click()
   await field(tab, 'variable-0').fill('order_id')
   await field(tab, 'example-0').fill('001452')
+  await button(tab, 'Добавить переменную').click()
+  await field(tab, 'variable-1').fill('text')
   await field(tab, 'question').fill('Заказ {{order_id}}?')
   await button(tab, 'Сохранить черновик').click()
   await see(tab, 'Черновик сохранён')

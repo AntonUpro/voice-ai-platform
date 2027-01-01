@@ -14,6 +14,9 @@ import (
 
 const MaxSteps = 64
 
+// A dot distinguishes the prepared reply from any valid variable name.
+const replyTextField = "reply.text"
+
 type node struct {
 	template    string
 	Type        string            `json:"type"`
@@ -139,14 +142,14 @@ func (g graph) validateReplies() *Problem {
 				size += len(n.Text)
 			}
 			if size > transcript.MaxTextBytes {
-				return &Problem{Step: id, Field: "text", Message: replyTooLong()}
+				return &Problem{Step: id, Field: replyTextField, Message: replyTooLong()}
 			}
 			if n.Type != "message" {
 				break
 			}
 		}
 		if size == 0 {
-			return &Problem{Step: id, Field: "text", Message: "После подстановки реплика пуста"}
+			return &Problem{Step: id, Field: replyTextField, Message: "После подстановки реплика пуста"}
 		}
 	}
 	return nil
@@ -276,13 +279,13 @@ func render(parts []textPart, vars map[string]string, optional bool) (string, *P
 			}
 		}
 		if out.Len()+len(part.literal)+len(value) > transcript.MaxTextBytes {
-			return "", &Problem{Field: cmp.Or(part.variable, "text"), Message: replyTooLong()}
+			return "", &Problem{Field: cmp.Or(part.variable, replyTextField), Message: replyTooLong()}
 		}
 		out.WriteString(part.literal)
 		out.WriteString(value)
 	}
 	if !transcript.ValidText(out.String()) {
-		return "", &Problem{Field: "text", Message: "Недопустимая или пустая реплика"}
+		return "", &Problem{Field: replyTextField, Message: "Недопустимая или пустая реплика"}
 	}
 	if strings.TrimSpace(out.String()) == "" {
 		return "", nil

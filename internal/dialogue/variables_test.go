@@ -69,7 +69,7 @@ func TestPreparedReplyLimit(t *testing.T) {
 	if s, p := prepare(x); p != nil || s.Start().Text != x+" Я!" {
 		t.Fatal(p)
 	}
-	if _, p := prepare(x + "!"); p == nil || p.Step != "a" || p.Field != "text" {
+	if _, p := prepare(x + "!"); p == nil || p.Step != "a" || p.Field != "reply.text" {
 		t.Fatal(p)
 	}
 	if s, p := prepare(""); p != nil || s.Start().Text != "Я!" {
@@ -79,7 +79,7 @@ func TestPreparedReplyLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, p := empty.Prepare([]dialogue.Variable{{Name: "x", Type: "text"}}, nil, dialogue.SystemValues{}); p == nil || p.Step != "a" || p.Field != "text" {
+	if _, p := empty.Prepare([]dialogue.Variable{{Name: "x", Type: "text"}}, nil, dialogue.SystemValues{}); p == nil || p.Step != "a" || p.Field != "reply.text" {
 		t.Fatal(p)
 	}
 }
@@ -114,7 +114,7 @@ func TestPrepareReportsSameBranchFirst(t *testing.T) {
 	}
 	for range 50 {
 		_, p := template.Prepare([]dialogue.Variable{{Name: "note", Type: "text"}}, nil, dialogue.SystemValues{})
-		if p == nil || p.Step != "agreement" || p.Field != "text" {
+		if p == nil || p.Step != "agreement" || p.Field != "reply.text" {
 			t.Fatal(p)
 		}
 	}
