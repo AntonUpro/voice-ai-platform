@@ -13,6 +13,27 @@ run = "docker compose up --build"
 description = "Остановить сервисы Docker Compose"
 run = "docker compose down"
 
+[tasks.migrate]
+description = "Применить миграции с указанного номера до последней в PostgreSQL Compose"
+usage = 'arg "<first>" help="Номер первой недостающей миграции, например 021"'
+run = '''
+set -eu
+case "$usage_first" in
+  [0-9][0-9][0-9]) ;;
+  *) echo "Укажите трёхзначный номер миграции, например 021" >&2; exit 1 ;;
+esac
+if ! test -f migrations/"$usage_first"_*.sql; then
+  echo "Миграция $usage_first не найдена" >&2
+  exit 1
+fi
+for file in migrations/[0-9][0-9][0-9]_*.sql; do
+  name=${file##*/}
+  [ "${name%%_*}" -ge "$usage_first" ] || continue
+  echo "Применяю $name"
+  docker compose exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$file"
+done
+'''
+
 # Устанавливает npm-пакеты строго по package-lock.json.
 [tasks.install]
 description = "Установить frontend-зависимости из lockfile"
