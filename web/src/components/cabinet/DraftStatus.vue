@@ -1,18 +1,24 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import UiButton from '../ui/UiButton.vue'
-import type { DraftInfo } from './useDraft'
+import type { DraftInfo, SaveStatus } from './useDraft'
 
 const props = defineProps<{
   last?: DraftInfo
-  conflict?: DraftInfo
-  status: string
+  conflict?: DraftInfo | null
+  status: SaveStatus
   error: string
   saving: boolean
   local: Record<string, unknown>
   remote: Record<string, unknown>
 }>()
 defineEmits<{ copy: []; reload: [] }>()
+const messages = {
+  idle: '',
+  dirty: 'Есть несохранённые изменения',
+  saved: 'Черновик сохранён',
+  loaded: 'Загружена актуальная редакция',
+}
 const comparing = ref(false)
 const display = (value: unknown) =>
   typeof value === 'string' ? value : JSON.stringify(value, null, 2)
@@ -32,7 +38,12 @@ const date = (iso: string) => new Date(iso).toLocaleString('ru-RU')
     >
     <p v-if="error" role="alert">{{ error }}</p>
     <small v-if="saving" role="status">Сохраняем изменения…</small>
-    <small v-else-if="!error && !conflict" role="status">{{ status }}</small>
+    <small v-else-if="!error && !conflict" role="status">{{ messages[status] }}</small>
+    <template v-if="conflict === null && !saving">
+      <strong role="alert">Конфликт правок. Не удалось загрузить общий черновик.</strong>
+      <UiButton @click="$emit('reload')">Повторить загрузку</UiButton>
+      <UiButton @click="$emit('copy')">Сохранить копию</UiButton>
+    </template>
     <template v-if="conflict">
       <strong role="alert">Конфликт правок · Редакция {{ conflict.revision }}</strong>
       <span

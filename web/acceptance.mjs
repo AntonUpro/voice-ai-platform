@@ -970,8 +970,10 @@ async function checkDrafts(owner, admin) {
       await page.goto(url.replace('/api/v1/', '/app/'))
       await field(page, key).waitFor()
     }
+    await field(first, 'title').fill('Продажи ')
     await field(first, key).fill('Версия Анны')
     await see(first, 'Черновик сохранён')
+    assert.equal(await field(first, 'title').inputValue(), 'Продажи ')
     const winner = await read()
     assert.equal(winner.updatedBy, 'Anna')
     assert.equal(winner.revision, 2)
@@ -980,8 +982,15 @@ async function checkDrafts(owner, admin) {
     await first.reload()
     assert.equal(await field(first, key).inputValue(), 'Версия Анны')
     await first.locator('time[datetime="' + winner.updatedAt + '"]').waitFor()
+    const intercept = async (route) =>
+      route.request().method() === 'GET' ? route.abort() : route.continue()
+    await second.route('**' + url, intercept)
     await field(second, key).fill('Версия Бориса')
     await button(second, 'Сохранить черновик').click()
+    await button(second, 'Повторить загрузку').waitFor()
+    assert.ok(await button(second, 'Сохранить черновик').isDisabled())
+    await second.unroute('**' + url, intercept)
+    await button(second, 'Повторить загрузку').click()
     await second.getByText(/Изменил.*Anna/).waitFor()
     await button(second, 'Сравнить').click()
     await see(second, 'Версия Анны')
@@ -1038,6 +1047,20 @@ async function checkDrafts(owner, admin) {
     const latest = await read()
     assert.equal(latest.revision, 5)
     assert.equal((scenario ? latest.texts : latest)[key], 'Новее ответа')
+    if (scenario) {
+      const source = JSON.stringify({
+        ...JSON.parse(latest.source),
+        editor: { note: 'Другая схема' },
+      })
+      const changed = await admin.request.put(url + '/source', {
+        headers: { Origin: origin },
+        data: { source, expectedRevision: 5 },
+      })
+      assert.equal(changed.status(), 200)
+      await button(first, 'Сохранить черновик').click()
+      await button(first, 'Сравнить').click()
+      await first.getByText(/Другая схема/).waitFor()
+    }
     const { events } = await (await admin.request.get(api(owner.id) + '/audit')).json()
     assert.deepEqual(
       events.filter((e) => e.objectId === id).map((e) => e.action),

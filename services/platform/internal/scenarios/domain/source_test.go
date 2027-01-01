@@ -159,3 +159,15 @@ func TestTextIgnoresKeyOrder(t *testing.T) {
 		t.Fatalf("%v\n%s\n%s", err, a, b)
 	}
 }
+
+func TestEditorTextFitsBackIntoDraft(t *testing.T) {
+	graph := []byte(`{"steps":[` + strings.Repeat("0,", domain.MaxSource/5) + `1]}`)
+	text, err := domain.Text(graph, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(text) > domain.MaxSource {
+		t.Fatalf("editor text needs %d bytes to copy %d bytes", len(text), len(graph))
+	}
+	equalJSON(t, graph, []byte(text))
+}

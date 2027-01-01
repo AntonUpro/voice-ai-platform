@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import DraftStatus from '../components/cabinet/DraftStatus.vue'
 import { copyTitle, useDraft } from '../components/cabinet/useDraft'
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { identity } from '../api/identity'
 import AgentBehavior from '../components/cabinet/AgentBehavior.vue'
@@ -49,6 +49,11 @@ const behavior = ref<V1AgentBehavior>({
   classificationContext: '',
   ...props.agent?.behavior,
 })
+// AgentSpeech chooses catalog defaults on mount when the API has no speech settings.
+let defaultSpeech: V1AgentSpeech = {}
+onMounted(() => {
+  if (!props.agent?.speech) defaultSpeech = { ...speech.value }
+})
 const body = () => ({
   title: title.value.trim(),
   name: name.value.trim(),
@@ -95,11 +100,12 @@ const {
     if (!data.agent) throw new Error()
     return data.agent
   },
-  apply(agent) {
+  apply(agent, reloaded) {
+    if (!reloaded) return
     title.value = agent.title ?? ''
     name.value = agent.name ?? ''
     description.value = agent.description ?? ''
-    speech.value = { ...agent.speech }
+    speech.value = { ...(agent.speech ?? defaultSpeech) }
     behavior.value = { ...agent.behavior }
   },
   copy: () => create(copyTitle(title.value)),
@@ -162,7 +168,7 @@ function submit() {
         class="panel"
         submit-label="Сохранить черновик"
         :busy="saving"
-        :disabled="!!conflict"
+        :disabled="conflict !== undefined"
         @submit="submit"
       >
         <UiField
@@ -192,7 +198,7 @@ function submit() {
           :status="saveStatus"
           :conflict="conflict"
           :local="compare(body())"
-          :remote="compare(conflict)"
+          :remote="compare(conflict ?? undefined)"
           @reload="reload"
           @copy="copy"
         />

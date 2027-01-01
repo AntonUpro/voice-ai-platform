@@ -86,6 +86,12 @@ func Text(graph, editor []byte) (string, error) {
 	if err := value.Indent(jsontext.WithIndent("  ")); err != nil {
 		return "", err
 	}
+	// Do not let display indentation make a valid draft too large to copy.
+	if len(value) > MaxSource {
+		if err := value.Compact(); err != nil {
+			return "", err
+		}
+	}
 	return string(value), nil
 }
 

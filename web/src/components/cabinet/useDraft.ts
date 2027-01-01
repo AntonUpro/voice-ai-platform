@@ -3,6 +3,7 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { requestError } from '../../api/identity'
 import type { Run } from './cabinet'
 
+export type SaveStatus = 'idle' | 'dirty' | 'saved' | 'loaded'
 export type DraftInfo = { revision?: number; updatedAt?: string; updatedBy?: string }
 export const copyTitle = (title: string) => [...title.trim()].slice(0, 248).join('') + ' (копия)'
 
@@ -13,14 +14,15 @@ export function useDraft<T extends DraftInfo>(options: {
   valid: () => boolean
   read: () => Promise<T | undefined>
   write: (revision: number, confirm: boolean) => Promise<T | undefined>
-  apply: (value: T) => void
+  apply: (value: T, reloaded: boolean) => void
   copy: () => Promise<string>
 }) {
   const last = shallowRef(options.initial)
-  const conflict = shallowRef<T>()
+  // null means the server rejected the write but its current revision is still unknown.
+  const conflict = shallowRef<T | null>()
   const dirty = ref(false)
   const saving = ref(false)
-  const status = ref('')
+  const status = ref<SaveStatus>('idle')
   const error = ref('')
   const confirming = ref(false)
   let generation = 0
@@ -31,7 +33,7 @@ export function useDraft<T extends DraftInfo>(options: {
 
   function schedule() {
     window.clearTimeout(timer)
-    if (!conflict.value && !disposed) timer = window.setTimeout(() => save(), 1200)
+    if (conflict.value === undefined && !disposed) timer = window.setTimeout(() => save(), 1200)
   }
 
   function warn(event: BeforeUnloadEvent) {
@@ -39,7 +41,8 @@ export function useDraft<T extends DraftInfo>(options: {
   }
   async function flush() {
     if (pending) await pending
-    if (dirty.value && !error.value && !conflict.value && !confirming.value) await save()
+    if (dirty.value && !error.value && conflict.value === undefined && !confirming.value)
+      await save()
   }
   async function leave() {
     await flush()
@@ -58,7 +61,7 @@ export function useDraft<T extends DraftInfo>(options: {
           generation++
           dirty.value = true
           confirming.value = false
-          status.value = 'Есть несохранённые изменения'
+          status.value = 'dirty'
           schedule()
         },
         { deep: true, flush: 'sync' },
@@ -85,10 +88,10 @@ export function useDraft<T extends DraftInfo>(options: {
         : requestError(reason)
   }
 
-  function apply(value: T) {
+  function apply(value: T, reloaded: boolean) {
     applying = true
     try {
-      options.apply(value)
+      options.apply(value, reloaded)
       dirty.value = false
       conflict.value = undefined
     } finally {
@@ -109,13 +112,13 @@ export function useDraft<T extends DraftInfo>(options: {
     try {
       const value = await latest()
       if (disposed) return
-      if (sent !== generation) {
+      if (conflict.value === null || sent !== generation) {
         conflict.value = value
         return
       }
       last.value = value
-      apply(value)
-      status.value = 'Загружена актуальная редакция'
+      apply(value, true)
+      status.value = 'loaded'
     } catch (reason) {
       failed(reason)
     } finally {
@@ -126,7 +129,7 @@ export function useDraft<T extends DraftInfo>(options: {
   async function persist(confirm: boolean) {
     window.clearTimeout(timer)
     confirming.value = false
-    if (disposed || conflict.value || !last.value?.revision) return
+    if (disposed || conflict.value !== undefined || !last.value?.revision) return
     if (!options.valid()) {
       error.value = 'Проверьте заполнение полей.'
       return
@@ -145,12 +148,13 @@ export function useDraft<T extends DraftInfo>(options: {
       // A later edit needs the new revision but must keep its own fields.
       last.value = value
       if (sent === generation) {
-        apply(value)
-        status.value = 'Черновик сохранён'
+        apply(value, false)
+        status.value = 'saved'
       }
     } catch (reason) {
       if (disposed) return
       if (reason instanceof Response && reason.status === 409) {
+        conflict.value = null
         try {
           conflict.value = await latest()
         } catch (readError) {

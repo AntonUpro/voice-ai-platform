@@ -133,8 +133,8 @@ const { last, saving, dirty, status, error, conflict, confirming, save, flush, r
       if (!data.scenario) throw new Error()
       return data.scenario
     },
-    apply(scenario) {
-      title.value = scenario.title ?? ''
+    apply(scenario, reloaded) {
+      if (reloaded) title.value = scenario.title ?? ''
       mode.value = scenario.mode ?? 'scripted'
       sourceText.value = scenario.source ?? ''
       if (!scenario.formAvailable) view.value = 'json'
@@ -166,7 +166,7 @@ const checkingStale = computed(() => dirty.value || saving.value)
 async function showJson() {
   if (view.value === 'json') return
   await flush()
-  if (!dirty.value && !conflict.value) view.value = 'json'
+  if (!dirty.value && conflict.value === undefined) view.value = 'json'
 }
 
 function comparison(scenario?: V1Scenario): Record<string, unknown> {
@@ -182,9 +182,8 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
       fields[labels[key]] = scenario ? scenario.texts?.[key] : texts.value[key]
     }
     fields['Результаты'] = scenario ? scenario.results : assignedResults.value
-    if (conflict.value && !conflict.value.formAvailable) {
-      fields['JSON графа'] = scenario?.source
-    }
+    // Include changes outside the form, such as graph limits and editor metadata.
+    fields['JSON до правок в форме'] = scenario ? scenario.source : sourceText.value
   }
   return fields
 }
@@ -276,7 +275,7 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
       <div v-if="editable" class="row" role="group" aria-label="Режим редактора">
         <UiButton
           :primary="view === 'form'"
-          :disabled="!formAvailable || dirty || saving || !!conflict"
+          :disabled="!formAvailable || dirty || saving || conflict !== undefined"
           @click="view = 'form'"
           >Форма</UiButton
         >
@@ -292,7 +291,7 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
         class="panel"
         submit-label="Сохранить черновик"
         :busy="saving"
-        :disabled="!!conflict"
+        :disabled="conflict !== undefined"
         @submit="save()"
       >
         <UiField
@@ -371,7 +370,7 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
           :status="status"
           :conflict="conflict"
           :local="comparison()"
-          :remote="comparison(conflict)"
+          :remote="comparison(conflict ?? undefined)"
           @reload="reload"
           @copy="copy"
         />
@@ -393,7 +392,7 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
         class="panel"
         submit-label="Сохранить JSON"
         :busy="saving"
-        :disabled="!!conflict"
+        :disabled="conflict !== undefined"
         @submit="save()"
       >
         <h2>JSON графа</h2>
@@ -409,7 +408,7 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
         <p v-if="current?.sourceInvalid" role="alert">
           JSON не разобран. Текст сохранён как черновик. Исправьте его и сохраните снова.
         </p>
-        <small v-if="!dirty && status === 'Черновик сохранён'" role="status">JSON сохранён</small>
+        <small v-if="!dirty && status === 'saved'" role="status">JSON сохранён</small>
       </UiForm>
       <UiConfirm
         v-if="confirming"
