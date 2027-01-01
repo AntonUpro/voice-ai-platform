@@ -119,3 +119,37 @@ func TestCompileRejectsInvalidTemplate(t *testing.T) {
 		}
 	}
 }
+
+func TestFinishResult(t *testing.T) {
+	const annotated = `"type":"finish","result":{"code":"later","name":"Перенос"}`
+	load := func(source string) *dialogue.Scenario {
+		t.Helper()
+		scenario, err := dialogue.Load([]byte(source), map[string]string{"id": "1452"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return scenario
+	}
+	if load(script).Start().Next("нет").Result != nil || dialogue.Order().Start().Next("да").Result != nil {
+		t.Fatal("legacy scenario acquired a business result")
+	}
+	source := strings.Replace(script, `"type":"finish"`, annotated, 1)
+	start := load(source).Start()
+	end := start.Next("нет")
+	if end.Result == nil || end.Result.Code != "later" || end.Result.Name != "Перенос" {
+		t.Fatal(end)
+	}
+	end.Result.Name = "Изменено"
+	if start.Next("нет").Result.Name != "Перенос" {
+		t.Fatal("result leaked to another run")
+	}
+	for _, invalid := range []string{
+		strings.Replace(source, `"later"`, `""`, 1),
+		strings.Replace(source, `"Перенос"`, `" "`, 1),
+		strings.Replace(script, `"type":"question"`, `"type":"question","result":{"code":"x","name":"Y"}`, 1),
+	} {
+		if _, err := dialogue.Compile([]byte(invalid)); err == nil {
+			t.Fatal("accepted invalid result", invalid)
+		}
+	}
+}

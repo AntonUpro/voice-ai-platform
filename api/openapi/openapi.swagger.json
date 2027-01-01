@@ -1803,6 +1803,13 @@
         "variables": {
           "$ref": "#/definitions/v1ScenarioVariables",
           "description": "Omit to keep the existing definitions. An empty list clears them."
+        },
+        "results": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/v1ScenarioResult"
+          },
+          "description": "Keyed by finish node ID. Omitted nodes keep their results."
         }
       }
     },
@@ -2520,6 +2527,23 @@
         },
         "variables": {
           "$ref": "#/definitions/v1ScenarioVariables"
+        },
+        "results": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/v1ScenarioResult"
+          }
+        }
+      }
+    },
+    "v1ScenarioResult": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
         }
       }
     },

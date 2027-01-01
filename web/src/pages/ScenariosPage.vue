@@ -6,6 +6,7 @@ import type {
   V1ListScenariosResponse,
   V1Scenario,
   V1ScenarioTexts,
+  V1ScenarioResult,
   V1ScenarioVariable,
 } from '../api/generated/Api'
 import { canManage, type Organization, type Run } from '../components/cabinet/cabinet'
@@ -27,6 +28,18 @@ const page = String(useRoute().params.scenarioId ?? '')
 const editable = canManage(role)
 const title = ref(props.scenario?.title ?? props.list.templates?.[0]?.title ?? '')
 const texts = ref<V1ScenarioTexts>({ ...props.scenario?.texts })
+const endings = ['agreement', 'refusal', 'undecided'] as const
+const results = ref<Record<string, V1ScenarioResult>>(
+  Object.fromEntries(endings.map((key) => [key, { ...props.scenario?.results?.[key] }])),
+)
+// Keep legacy finish nodes without results untouched when editing other fields.
+const assignedResults = computed(() =>
+  Object.fromEntries(
+    Object.entries(results.value).filter(
+      ([key, result]) => props.scenario?.results?.[key] || result.code != null || result.name != null,
+    ),
+  ),
+)
 const variables = ref<V1ScenarioVariable[]>(
   (props.scenario?.variables?.items ?? []).map((v) => ({ ...v })),
 )
@@ -90,7 +103,7 @@ if (editable && props.scenario) {
   onBeforeRouteUpdate(leaveEditor)
   window.addEventListener('beforeunload', warnBeforeUnload)
   watch(
-    [title, texts, variables],
+    [title, texts, results, variables],
     () => {
       changes++
       dirty.value = true
@@ -126,6 +139,7 @@ async function persist() {
       title: title.value,
       expectedRevision: revision.value,
       texts: { ...texts.value },
+      results: assignedResults.value,
       variables: { items: variables.value.map((v) => ({ ...v })) },
     })
     if (!data.scenario?.revision) throw new Error()
@@ -229,6 +243,19 @@ async function persist() {
           >{{ label }}
           <textarea v-model="texts[key]" :name="key" rows="2"></textarea>
         </label>
+        <h2>Результаты разговора</h2>
+        <small>Согласие абонента не означает, что магазин подтвердил заказ.</small>
+        <fieldset v-for="key in endings" :key="key">
+          <legend>{{ labels[key] }}</legend>
+          <label>Код результата<input v-model="results[key].code" :name="key + '-code'" /></label>
+          <label
+            >Название результата<input v-model="results[key].name" :name="key + '-name'"
+          /></label>
+          <small v-if="assignedResults[key] && (!results[key].code?.trim() || !results[key].name?.trim())"
+            role="alert"
+            >Заполните код и название для проверки сценария.</small
+          >
+        </fieldset>
         <h2>Переменные</h2>
         <small>
           Для номера заказа добавьте текстовую переменную order_id и вставьте в реплику
@@ -268,6 +295,9 @@ async function persist() {
         <div v-for="(label, key) in labels" :key="key">
           <small>{{ label }}</small>
           <p>{{ scenario.texts?.[key] || 'Не задано' }}</p>
+          <small v-if="scenario.results?.[key]"
+            >Результат · {{ scenario.results[key].name }} ({{ scenario.results[key].code }})</small
+          >
         </div>
       </section>
       <ScenarioPreview

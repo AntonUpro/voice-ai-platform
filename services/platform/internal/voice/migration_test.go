@@ -118,5 +118,6 @@ func testIdentityMigration(t *testing.T, db *pgxpool.Pool) {
 			}
 		}
 	}
+	exec(readSQL(t, dir+"021_call_results.sql"))
 	exec(readSQL(t, "../../testdata/admissions.sql"))
 }

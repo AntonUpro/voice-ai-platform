@@ -40,6 +40,7 @@ type Call struct {
 	Sequence uint32
 	Turn     Turn
 	Outcome  Outcome
+	Result   *dialogue.Result
 }
 
 func (c *Call) Open(owner string, now time.Time, newID func() string) error {
@@ -100,9 +101,11 @@ func (c *Call) Finish(next Outcome) error {
 			return ErrInvalid
 		}
 	case dialogue.Finished:
-		if next.Intent == "" || !c.isTerminal(next.TerminalNode) {
+		scenario := c.pinnedScenario()
+		if next.Intent == "" || scenario == nil || !scenario.IsTerminal(next.TerminalNode) {
 			return ErrInvalid
 		}
+		c.Result = scenario.Result(next.TerminalNode)
 	case dialogue.MaxStepsReached, dialogue.MaxClarificationsReached:
 		if next.TerminalNode != "" || next.Intent != "unknown" {
 			return ErrInvalid
@@ -116,10 +119,13 @@ func (c *Call) Finish(next Outcome) error {
 
 // The caller cannot select a version at Finish. The database binds the graph
 // to the immutable version pinned during Open.
-func (c *Call) isTerminal(node string) bool {
+func (c *Call) pinnedScenario() *dialogue.Scenario {
 	if c.Pinned == "order-v1" {
-		return dialogue.Order().IsTerminal(node)
+		return dialogue.Order()
 	}
 	scenario, err := dialogue.Load(c.Graph, c.Variables)
-	return err == nil && scenario.IsTerminal(node)
+	if err != nil {
+		return nil
+	}
+	return scenario
 }

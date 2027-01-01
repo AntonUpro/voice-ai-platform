@@ -123,6 +123,8 @@ func exerciseHistory(t *testing.T, db, app *pgxpool.Pool) {
 			err = db.QueryRow(ctx, `SELECT pinned_version=$6 AND finished_at IS NOT NULL AND NOT model_failed
     AND intent=$2 AND reason=$3 AND dialogue_outcome IS NOT DISTINCT FROM nullif($4,'')
     AND terminal_node IS NOT DISTINCT FROM nullif($5,'')
+    AND result_code IS NOT DISTINCT FROM CASE $5 WHEN 'declined' THEN 'refused' WHEN 'reschedule' THEN 'later' END
+    AND result_name IS NOT DISTINCT FROM CASE $5 WHEN 'declined' THEN 'Отказ от заказа' WHEN 'reschedule' THEN 'Перенос доставки' END
     FROM voice_calls WHERE organization_id=$7 AND session_id=$1`,
 				opened.SessionId, tc.intent, tc.reason, tc.outcome, tc.node, tc.version, shopID).Scan(&matches)
 			if err != nil || !matches {

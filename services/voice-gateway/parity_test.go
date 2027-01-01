@@ -59,11 +59,11 @@ func TestDialogueParity(t *testing.T) {
 		events []simulationEvent
 		want   simulation
 	}{
-		{"decline", false, []simulationEvent{no}, simulation{Replies: []string{orderQuestion, "Понял, вы не подтверждаете заказ."}, Intent: "no", Node: "declined", Outcome: "finish"}},
-		{"delivery", false, []simulationEvent{yes, no}, simulation{Replies: []string{orderQuestion, deliveryQuestion, rescheduleReply}, Intent: "no", Node: "reschedule", Outcome: "finish"}},
-		{"clarify", false, []simulationEvent{maybe, yes, yes}, simulation{Replies: []string{orderQuestion, clarify, deliveryQuestion, "Спасибо за ответ!"}, Intent: "yes", Node: "agreed", Outcome: "finish"}},
-		{"unresolved", false, []simulationEvent{maybe, maybe}, simulation{Replies: []string{orderQuestion, clarify, unresolved}, Intent: "unknown", Node: "unresolved", Outcome: "finish"}},
-		{"silence", false, []simulationEvent{silence}, simulation{Replies: []string{orderQuestion, unresolved}, Intent: "unknown", Node: "unresolved", Outcome: "finish"}},
+		{"decline", false, []simulationEvent{no}, simulation{Replies: []string{orderQuestion, "Понял, вы не подтверждаете заказ."}, Intent: "no", Node: "declined", Outcome: "finish", Result: &dialogue.Result{Code: "order_declined", Name: "Отказ от заказа"}}},
+		{"delivery", false, []simulationEvent{yes, no}, simulation{Replies: []string{orderQuestion, deliveryQuestion, rescheduleReply}, Intent: "no", Node: "reschedule", Outcome: "finish", Result: &dialogue.Result{Code: "delivery_change", Name: "Перенос доставки"}}},
+		{"clarify", false, []simulationEvent{maybe, yes, yes}, simulation{Replies: []string{orderQuestion, clarify, deliveryQuestion, "Спасибо за ответ!"}, Intent: "yes", Node: "agreed", Outcome: "finish", Result: &dialogue.Result{Code: "customer_agreed", Name: "Согласие абонента"}}},
+		{"unresolved", false, []simulationEvent{maybe, maybe}, simulation{Replies: []string{orderQuestion, clarify, unresolved}, Intent: "unknown", Node: "unresolved", Outcome: "finish", Result: &dialogue.Result{Code: "no_decision", Name: "Нет решения"}}},
+		{"silence", false, []simulationEvent{silence}, simulation{Replies: []string{orderQuestion, unresolved}, Intent: "unknown", Node: "unresolved", Outcome: "finish", Result: &dialogue.Result{Code: "no_decision", Name: "Нет решения"}}},
 		{"timeout", false, []simulationEvent{yes, silence}, simulation{Replies: []string{orderQuestion, deliveryQuestion}, Node: "delivery", Reason: "silence"}},
 		{"repeat", true, []simulationEvent{repeat, repeat}, simulation{Replies: []string{"Ещё?", "Ещё?", unresolved}, Intent: "unknown", Outcome: "max_clarifications"}},
 		{"steps", true, []simulationEvent{yes, yes, yes}, simulation{Replies: []string{"Ещё?", "Ещё?", "Ещё?", unresolved}, Intent: "unknown", Outcome: "max_steps"}},
@@ -182,7 +182,7 @@ func runConversation(t *testing.T, input exampleRequest, model classifier) simul
 		}
 	}
 	result, err := s.Run(t.Context(), phone)
-	got := simulation{Replies: phone.replies, Node: result.Node, Intent: result.Intent, Outcome: result.Outcome, ModelFailed: result.ModelFailed}
+	got := simulation{Replies: phone.replies, Node: result.Node, Intent: result.Intent, Outcome: result.Outcome, Result: result.BusinessResult, ModelFailed: result.ModelFailed}
 	if errors.Is(err, session.ErrSilence) {
 		got.Reason = "silence"
 	} else if err != nil {

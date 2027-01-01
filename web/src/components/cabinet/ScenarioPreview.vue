@@ -53,6 +53,7 @@ watch(
 )
 
 function problemLocation(step = '', field = '') {
+  if (field === 'result.code' || field === 'result.name') return [props.labels[step]]
   if (field !== 'reply.text') return [props.labels[step], field]
   return [step === 'greeting' ? 'Приветствие и вопрос' : props.labels[step], 'Текст реплики']
 }

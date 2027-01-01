@@ -118,6 +118,7 @@ async function checkScenarios(anna, boris, admin, viewer) {
       title: 'Новая версия',
       expectedRevision: 1,
       texts: { question: '' },
+      results: { refusal: { code: 'shop_decline', name: 'Отказ покупателя' } },
     },
   }
   const denied = async () => {
@@ -136,6 +137,19 @@ async function checkScenarios(anna, boris, admin, viewer) {
   const read = async (page, url) => (await (await page.request.get(url)).json()).scenario
   assert.equal((await read(anna.page, original)).texts.question ?? '', '')
   assert.deepEqual(await read(admin, item), copy)
+  assert.deepEqual((await read(admin, original)).results, {
+    ...scenario.results,
+    ...edit.data.results,
+  })
+  const invalid = await admin.request.put(original, {
+    headers,
+    data: {
+      ...edit.data,
+      expectedRevision: 2,
+      results: { question: edit.data.results.refusal },
+    },
+  })
+  assert.equal(invalid.status(), 400)
   const variables = {
     items: [
       {
@@ -161,6 +175,7 @@ async function checkScenarios(anna, boris, admin, viewer) {
     data: { title: 'Новая версия', texts, expectedRevision: 2, variables },
   })
   assert.equal(saved.status(), 200)
+  assert.deepEqual((await read(admin, original)).results.refusal, edit.data.results.refusal)
   assert.deepEqual(
     (await read(admin, original)).variables.items,
     variables.items.map((v) => ({
@@ -240,6 +255,12 @@ async function checkScenarioEditor(admin, org, original) {
     agreement: 'Спасибо!',
     refusal: 'Понятно.',
     undecided: '',
+    'agreement-code': 'buyer_yes',
+    'agreement-name': 'Покупатель согласен',
+    'refusal-code': 'buyer_no',
+    'refusal-name': 'Покупатель отказался',
+    'undecided-code': 'pending',
+    'undecided-name': 'Ответ не получен',
   }
   for (const [key, value] of Object.entries(texts)) await field(tab, key).fill(value)
   await button(tab, 'Сохранить черновик').click()
@@ -283,6 +304,21 @@ async function checkScenarioEditor(admin, org, original) {
   await field(tab, 'test-0').fill('Я'.repeat(4090))
   await button(tab, 'Проверить подстановку').click()
   await see(tab, 'Приветствие и вопрос · Текст реплики · Реплика превышает 8192 байта')
+  // Model a draft loaded before the results field was introduced.
+  const endpoint = api(org) + '/scenarios/' + tab.url().split('/').pop()
+  await tab.route('**' + endpoint, async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    delete json.scenario.results
+    await route.fulfill({ response, json })
+  }, { times: 1 })
+  await tab.reload()
+  assert.equal(await field(tab, 'agreement-code').inputValue(), '')
+  await field(tab, 'greeting').fill('Здравствуйте!')
+  const update = tab.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith(endpoint))
+  await button(tab, 'Сохранить черновик').click()
+  assert.deepEqual((await update).postDataJSON().results ?? {}, {})
+  await see(tab, 'Черновик сохранён')
   await tab.close()
   console.log('Scenario template and independent drafts passed')
 }

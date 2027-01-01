@@ -83,13 +83,18 @@ func (p *Repository) Update(ctx context.Context, k application.Lookup, change fu
                 INSERT INTO voice_turns (organization_id,session_id,sequence,speaker,body)
                 VALUES ($1,$2,$3,$4,$5)`, k.Organization, c.Session, c.Sequence, c.Turn.Speaker, c.Turn.Text)
 		case c.Outcome != before.Outcome:
+			var code, name *string
+			if c.Result != nil {
+				code, name = &c.Result.Code, &c.Result.Name
+			}
 			_, err = tx.Exec(ctx, `
                 UPDATE voice_calls SET finished_at=clock_timestamp(), intent=$3,
                     reason=$4, model_failed=$5,
-                    dialogue_outcome=nullif($6,''), terminal_node=nullif($7,'')
+                    dialogue_outcome=nullif($6,''), terminal_node=nullif($7,''),
+                    result_code=$8, result_name=$9
                 WHERE organization_id=$1 AND session_id=$2`,
 				k.Organization, c.Session, c.Outcome.Intent, c.Outcome.Reason, c.Outcome.ModelFailed,
-				c.Outcome.DialogueOutcome, c.Outcome.TerminalNode)
+				c.Outcome.DialogueOutcome, c.Outcome.TerminalNode, code, name)
 		}
 		return err
 	})

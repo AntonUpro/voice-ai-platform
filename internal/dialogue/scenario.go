@@ -38,6 +38,7 @@ var order = func() *Scenario {
 }()
 
 type Step struct {
+	Result                *Result
 	Text                  string
 	Intent                Intent
 	Outcome               Outcome
@@ -143,6 +144,7 @@ func (s Step) enter(id string, intent Intent) Step {
 		if n.Type == "finish" {
 			s.Intent = intent
 			s.Outcome = Finished
+			s.Result = s.scenario.Result(id)
 		} else if s.id != "" && intent == Unknown {
 			s.clarifications++
 			if s.clarifications > g.MaxClarifications {

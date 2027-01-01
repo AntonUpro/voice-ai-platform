@@ -72,10 +72,11 @@ type Session struct {
 }
 
 type Result struct {
-	Node        string
-	Outcome     dialogue.Outcome
-	Intent      dialogue.Intent
-	ModelFailed bool
+	BusinessResult *dialogue.Result
+	Node           string
+	Outcome        dialogue.Outcome
+	Intent         dialogue.Intent
+	ModelFailed    bool
 }
 
 var (
@@ -131,6 +132,7 @@ func (s Session) Run(parent context.Context, m Media) (result Result, err error)
 		s.Classify = nil
 	}
 	result.Intent, result.Node, result.Outcome = step.Intent, step.NodeID(), step.Outcome
+	result.BusinessResult = step.Result
 	if err := record(Turn{Agent: true, Text: step.Text}); err != nil {
 		return result, err
 	}
@@ -210,6 +212,7 @@ func (s Session) Run(parent context.Context, m Media) (result Result, err error)
 			step = step.Advance(p.intent)
 		}
 		result.Intent, result.Node, result.Outcome = step.Intent, step.NodeID(), step.Outcome
+		result.BusinessResult = step.Result
 		if err := record(Turn{Agent: true, Text: step.Text}); err != nil {
 			return result, err
 		}

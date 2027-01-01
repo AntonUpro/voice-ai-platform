@@ -27,10 +27,10 @@
         "text": "Подходит доставка завтра?",
         "transitions": {"yes": "agreed", "no": "reschedule", "unknown": "unresolved"}
       },
-      "agreed": {"type": "finish", "text": "Спасибо за ответ!"},
-      "reschedule": {"type": "finish", "text": "Понял, завтра неудобно."},
-      "declined": {"type": "finish", "text": "Понял, вы не подтверждаете заказ."},
-      "unresolved": {"type": "finish", "text": "Не удалось уточнить ответ."}
+      "agreed": {"type": "finish", "result": {"code": "customer_agreed", "name": "Согласие абонента"}, "text": "Спасибо за ответ!"},
+      "reschedule": {"type": "finish", "result": {"code": "delivery_change", "name": "Перенос доставки"}, "text": "Понял, завтра неудобно."},
+      "declined": {"type": "finish", "result": {"code": "order_declined", "name": "Отказ от заказа"}, "text": "Понял, вы не подтверждаете заказ."},
+      "unresolved": {"type": "finish", "result": {"code": "no_decision", "name": "Нет решения"}, "text": "Не удалось уточнить ответ."}
     }
   }
 }

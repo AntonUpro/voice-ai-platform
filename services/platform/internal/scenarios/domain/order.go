@@ -20,6 +20,7 @@ type Graph struct {
 }
 
 type Node struct {
+	Result      *dialogue.Result  `json:"result,omitempty"`
 	Type        string            `json:"type"`
 	Text        string            `json:"text"`
 	Next        string            `json:"next,omitempty"`
@@ -36,9 +37,9 @@ func Order() Graph {
 		"greeting":      {Type: "message", Text: "Здравствуйте!", Next: "question"},
 		"question":      question("Подтверждаете заказ?", "clarification"),
 		"clarification": question("Уточните, пожалуйста, да или нет?", "undecided"),
-		"agreement":     {Type: "finish", Text: "Спасибо за согласие!"},
-		"refusal":       {Type: "finish", Text: "Поняли, спасибо за ответ."},
-		"undecided":     {Type: "finish", Text: "Не удалось уточнить ответ. До свидания!"},
+		"agreement":     {Type: "finish", Result: &dialogue.Result{Code: "customer_agreed", Name: "Согласие абонента"}, Text: "Спасибо за согласие!"},
+		"refusal":       {Type: "finish", Result: &dialogue.Result{Code: "order_declined", Name: "Отказ от заказа"}, Text: "Поняли, спасибо за ответ."},
+		"undecided":     {Type: "finish", Result: &dialogue.Result{Code: "no_decision", Name: "Нет решения"}, Text: "Не удалось уточнить ответ. До свидания!"},
 	}}
 }
 

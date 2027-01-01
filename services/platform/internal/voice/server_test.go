@@ -258,8 +258,8 @@ const finishGraph = `{
  "start_node":"order","nodes":{
   "order":{"type":"question","text":"Заказ?","transitions":{"yes":"date","no":"declined","unknown":"order"}},
   "date":{"type":"question","text":"Завтра?","transitions":{"yes":"agreed","no":"reschedule","unknown":"order"}},
-  "declined":{"type":"finish","text":"Отказ"},
-  "reschedule":{"type":"finish","text":"Перенос"},
+  "declined":{"type":"finish","text":"Отказ","result":{"code":"refused","name":"Отказ от заказа"}},
+  "reschedule":{"type":"finish","text":"Перенос","result":{"code":"later","name":"Перенос доставки"}},
   "agreed":{"type":"finish","text":"Спасибо"}
  }}`
 
@@ -305,6 +305,9 @@ func TestFinishOutcome(t *testing.T) {
 	f.TerminalNode = "declined"
 	if _, err := c.Finish(ctx, f); err != nil {
 		t.Fatal("first outcome was overwritten", err)
+	}
+	if got := m.call.Result; got == nil || got.Code != "refused" || got.Name != "Отказ от заказа" {
+		t.Fatal("wrong result from pinned graph", got)
 	}
 }
 

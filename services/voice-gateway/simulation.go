@@ -56,6 +56,7 @@ func parseEvents(answers, events json.RawMessage) ([]simulationEvent, error) {
 }
 
 type simulation struct {
+	Result      *dialogue.Result `json:"result,omitempty"`
 	Reason      string           `json:"reason,omitempty"`
 	Replies     []string         `json:"replies"`
 	Intent      dialogue.Intent  `json:"intent,omitempty"`
@@ -122,6 +123,7 @@ func routes(model classifier) http.Handler {
 		if scenario != nil {
 			response.Node = result.Node
 			response.Outcome = result.Outcome
+			response.Result = result.BusinessResult
 		}
 		json.NewEncoder(w).Encode(response)
 	})

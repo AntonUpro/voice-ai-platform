@@ -54,6 +54,12 @@ func scenario(a app.Draft) *pb.Scenario {
 	for _, v := range a.Variables {
 		out.Variables.Items = append(out.Variables.Items, &pb.ScenarioVariable{Name: v.Name, Description: v.Description, Type: v.Type, Required: v.Required, Example: v.Example, DefaultValue: v.DefaultValue})
 	}
+	out.Results = make(map[string]*pb.ScenarioResult)
+	for id, node := range a.Graph.Nodes {
+		if node.Type == "finish" && node.Result != nil {
+			out.Results[id] = &pb.ScenarioResult{Code: node.Result.Code, Name: node.Result.Name}
+		}
+	}
 	t := a.Graph.Texts()
 	out.Texts = &pb.ScenarioTexts{Greeting: t.Greeting, Question: t.Question, Clarification: t.Clarification, Agreement: t.Agreement, Refusal: t.Refusal, Undecided: t.Undecided}
 	return out
@@ -94,6 +100,10 @@ func (s *Server) UpdateScenario(ctx context.Context, r *pb.UpdateScenarioRequest
 	edit := app.Edit{ID: r.ScenarioId, Title: r.Title, ExpectedRevision: r.ExpectedRevision}
 	if t := r.Texts; t != nil {
 		edit.Texts = &domain.Texts{Greeting: t.Greeting, Question: t.Question, Clarification: t.Clarification, Agreement: t.Agreement, Refusal: t.Refusal, Undecided: t.Undecided}
+	}
+	edit.Results = make(map[string]dialogue.Result, len(r.Results))
+	for id, r := range r.Results {
+		edit.Results[id] = dialogue.Result{Code: r.GetCode(), Name: r.GetName()}
 	}
 	if r.Variables != nil {
 		edit.Variables = make([]dialogue.Variable, len(r.Variables.Items))

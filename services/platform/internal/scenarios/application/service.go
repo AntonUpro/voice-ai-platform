@@ -117,6 +117,7 @@ type Edit struct {
 	ID, Title        string
 	ExpectedRevision int32
 	Texts            *domain.Texts
+	Results          map[string]dialogue.Result
 	Variables        []dialogue.Variable
 }
 
@@ -145,6 +146,13 @@ func (s Service) Update(ctx context.Context, token, org string, e Edit) (Draft, 
 				return ErrInvalid
 			}
 			current.Variables = e.Variables
+		}
+		for id, result := range e.Results {
+			node := current.Graph.Nodes[id]
+			if node == nil || node.Type != "finish" || strings.ContainsRune(result.Code, 0) || strings.ContainsRune(result.Name, 0) {
+				return ErrInvalid
+			}
+			node.Result = &result
 		}
 		current.Title = title
 		current.Graph.SetTexts(*e.Texts)

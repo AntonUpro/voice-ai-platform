@@ -17,7 +17,14 @@ const MaxSteps = 64
 // A dot distinguishes the prepared reply from any valid variable name.
 const replyTextField = "reply.text"
 
+// Result is the business meaning assigned to a finish node by the author.
+type Result struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
 type node struct {
+	Result      *Result `json:"result,omitempty"`
 	template    string
 	Type        string            `json:"type"`
 	Text        string            `json:"text"`
@@ -44,6 +51,15 @@ type Scenario struct{ g graph }
 
 // IsTerminal checks the node type in this scenario, independent of playback.
 func (s *Scenario) IsTerminal(id string) bool { return s.g.Nodes[id].Type == "finish" }
+
+// Result returns an independent copy. Legacy finish nodes have no result.
+func (s *Scenario) Result(id string) *Result {
+	if r := s.g.Nodes[id].Result; r != nil {
+		copy := *r
+		return &copy
+	}
+	return nil
+}
 
 // Load binds literal values once. No model output or variable can select a node.
 func Load(data []byte, variables map[string]string) (*Scenario, error) {
@@ -77,6 +93,17 @@ func Compile(data []byte) (*Template, error) {
 		n := g.Nodes[id]
 		if strings.TrimSpace(id) == "" || strings.ContainsRune(id, 0) {
 			return nil, fmt.Errorf("invalid node ID")
+		}
+		if r := n.Result; r != nil {
+			if n.Type != "finish" {
+				return nil, &Problem{Step: id, Field: "result", Message: "Результат допустим только для завершения"}
+			}
+			if strings.TrimSpace(r.Code) == "" || strings.ContainsRune(r.Code, 0) {
+				return nil, &Problem{Step: id, Field: "result.code", Message: "Укажите код результата"}
+			}
+			if strings.TrimSpace(r.Name) == "" || strings.ContainsRune(r.Name, 0) {
+				return nil, &Problem{Step: id, Field: "result.name", Message: "Укажите название результата"}
+			}
 		}
 		if err := n.validate(); err != nil {
 			return nil, fmt.Errorf("node %q: %w", id, err)

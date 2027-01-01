@@ -63,6 +63,11 @@ message PreviewScenarioResponse {
   string problem = 4;
 }
 
+message ScenarioResult {
+  string code = 1;
+  string name = 2;
+}
+
 message ScenarioTexts {
   string greeting = 1;
   string question = 2;
@@ -83,6 +88,7 @@ message Scenario {
   int32 revision = 8;
   ScenarioTexts texts = 9;
   ScenarioVariables variables = 10;
+  map<string, ScenarioResult> results = 11;
 }
 
 message ScenarioTemplate {
@@ -126,6 +132,8 @@ message UpdateScenarioRequest {
   ScenarioTexts texts = 5;
   // Omit to keep the existing definitions. An empty list clears them.
   ScenarioVariables variables = 6;
+  // Keyed by finish node ID. Omitted nodes keep their results.
+  map<string, ScenarioResult> results = 7;
 }
 
 message UpdateScenarioResponse {

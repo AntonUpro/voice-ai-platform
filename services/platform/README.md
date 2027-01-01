@@ -27,6 +27,7 @@ psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/017_agent_behavi
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/018_voice_preview.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/019_scenarios.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/020_scenario_variables.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/021_call_results.sql
 psql "$MIGRATION_DATABASE_URL" -c '\password voice_app'
 ```
 
@@ -76,7 +77,7 @@ FROM organizations o JOIN memberships m ON m.organization_id = o.id
 JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' ORDER BY o.name;
 ```
 
-7. На базе после 004 остановите Platform, примените 005–020 и настройте подключение приложения по разделу выше. Для существующего тома без таблиц выполните весь блок подготовки. Проверьте через `psql "$DATABASE_URL"` на хосте с доступом к БД, что `SELECT current_user, row_security_active('voice_calls'), count(*) FROM voice_calls;` возвращает `voice_app`, `t` и ноль.
+7. На базе после 004 остановите Platform, примените 005–021 и настройте подключение приложения по разделу выше. Для существующего тома без таблиц выполните весь блок подготовки. Проверьте через `psql "$DATABASE_URL"` на хосте с доступом к БД, что `SELECT current_user, row_security_active('voice_calls'), count(*) FROM voice_calls;` возвращает `voice_app`, `t` и ноль.
 8. Обновите инициатора звонков, Platform и dialer. Укажите соответствующий UUID в обоих процессах, запустите Platform, затем dialer и возобновите выдачу допусков. При необходимости возврата к текстовым ключам восстановите резервную копию и прежнюю конфигурацию до возобновления записи.
 
 ## Вход и пользовательские сессии
@@ -124,7 +125,7 @@ JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' ORDER BY o.name;
 
 Пароль содержит 15–128 символов Unicode и хешируется целиком с помощью Argon2id. Проверка работает локально. Помимо распространённых шаблонов, [встроенный список](internal/identity/domain/compromised.sha256) содержит 41 SHA-256 для строк допустимой длины из `@zxcvbn-ts/language-common` 4.2.0 в нижнем регистре ([источник](internal/identity/domain/NOTICE.md)). Для расширения списка задайте процессу Platform `PASSWORD_BLOCKLIST_FILE` с путём к файлу, содержащему по одному SHA-256 в hex на строку. Файл читается при запуске. В Compose подключите его через том и передайте путь внутри контейнера.
 
-Для проверки [регистрации](internal/identity/postgres_test.go), [сессий](internal/identity/sessions_test.go), [восстановления пароля](internal/identity/passwords_test.go), [организаций](internal/identity/organizations_test.go), [приглашений](internal/identity/invitations_test.go), [владения](internal/identity/ownership_test.go) и [аудита и удаления учётной записи](internal/identity/audit_test.go) с PostgreSQL используйте одноразовую БД после миграций 001–020 с локальной аутентификацией trust через закрытый Unix-сокет. В `IDENTITY_TEST_DATABASE_URL` укажите подключение владельца. Тест открывает второе подключение под ролью `voice_app`. [Скрипт замеров](testdata/baseline.sh) создаёт такой стенд автоматически.
+Для проверки [регистрации](internal/identity/postgres_test.go), [сессий](internal/identity/sessions_test.go), [восстановления пароля](internal/identity/passwords_test.go), [организаций](internal/identity/organizations_test.go), [приглашений](internal/identity/invitations_test.go), [владения](internal/identity/ownership_test.go) и [аудита и удаления учётной записи](internal/identity/audit_test.go) с PostgreSQL используйте одноразовую БД после миграций 001–021 с локальной аутентификацией trust через закрытый Unix-сокет. В `IDENTITY_TEST_DATABASE_URL` укажите подключение владельца. Тест открывает второе подключение под ролью `voice_app`. [Скрипт замеров](testdata/baseline.sh) создаёт такой стенд автоматически.
 
 ## Организации
 
@@ -193,6 +194,8 @@ Platform определяет участника по сессии при каж
 
 Для чтения и сохранения добавьте `/{scenario_id}` к адресу. PUT принимает название, `expectedRevision` и все шесть реплик в `texts` по [контракту ScenarioService](../../proto/platform/v1/scenario.proto). Пустые реплики допустимы. Устаревшая редакция возвращает HTTP 409. Создавать и изменять черновики могут владелец и администратор, читать также оператор. Наблюдатель и участник другой организации не видят черновик.
 
+В поле `results` передавайте код и название по идентификатору конечного шага, например `{"refusal":{"code":"order_declined","name":"Отказ от заказа"}}`. Для шаблона заказа доступны `agreement`, `refusal` и `undecided`. Пропущенные шаги сохраняют свои результаты. Незавершённую пару можно сохранить в черновике. При проверке сценария укажите оба значения.
+
 После [миграции 020](../../migrations/020_scenario_variables.sql) передавайте определения в `variables.items`. Пропуск `variables` сохраняет прежние определения, пустой список удаляет их. Допускается до 100 переменных. Используйте `{{order_id}}` для текста с ведущими нулями, `{{agent_name}}` и `{{organization_name}}` для системных значений. Для `number` и `rubles` допустимы точка и запятая, для рублей до двух дробных знаков. Форматы `date` и `time` — ГГГГ-ММ-ДД и ЧЧ:ММ.
 
 Для проверки сохранённого черновика отправьте POST на `/{scenario_id}/preview` относительно списка сценариев. Передайте `expectedRevision` и объект `values` со строковыми значениями. Platform берёт название организации из её настроек. Для подстановки имени из черновика агента этой организации передайте его `agentId`. Без агента используется имя «Алиса». Ответ содержит подготовленные реплики в `replies` либо описание ошибки `problem` с полями `step` и `field` для ошибок входных данных. Тестовые значения из запроса не сохраняются.
@@ -235,7 +238,7 @@ docker compose -f local-models/compose.yaml run --rm --no-deps -T -v "$PWD/local
 
 ## Системные письма
 
-Если база уже на версии 005, перед запуском обновлённой Platform выполните от владельца таблиц [миграцию 006](../../migrations/006_mail.sql), [007](../../migrations/007_registration.sql), [008](../../migrations/008_sessions.sql), [009](../../migrations/009_passwords.sql), [010](../../migrations/010_organizations.sql), [011](../../migrations/011_invitations.sql), [012](../../migrations/012_ownership.sql), [013](../../migrations/013_audit.sql), [014](../../migrations/014_restorable_organizations.sql), [015](../../migrations/015_agents.sql), [016](../../migrations/016_agent_speech.sql), [017](../../migrations/017_agent_behavior.sql), [018](../../migrations/018_voice_preview.sql), [019](../../migrations/019_scenarios.sql) и [020](../../migrations/020_scenario_variables.sql). Пропустите уже применённые миграции.
+Если база уже на версии 005, перед запуском обновлённой Platform выполните от владельца таблиц [миграцию 006](../../migrations/006_mail.sql), [007](../../migrations/007_registration.sql), [008](../../migrations/008_sessions.sql), [009](../../migrations/009_passwords.sql), [010](../../migrations/010_organizations.sql), [011](../../migrations/011_invitations.sql), [012](../../migrations/012_ownership.sql), [013](../../migrations/013_audit.sql), [014](../../migrations/014_restorable_organizations.sql), [015](../../migrations/015_agents.sql), [016](../../migrations/016_agent_speech.sql), [017](../../migrations/017_agent_behavior.sql), [018](../../migrations/018_voice_preview.sql), [019](../../migrations/019_scenarios.sql), [020](../../migrations/020_scenario_variables.sql) и [021](../../migrations/021_call_results.sql). Пропустите уже применённые миграции.
 
 ```sh
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/006_mail.sql
@@ -253,6 +256,7 @@ psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/017_agent_behavi
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/018_voice_preview.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/019_scenarios.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/020_scenario_variables.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/021_call_results.sql
 ```
 
 [Queue.Enqueue](internal/mail/application/queue.go) принимает [postgres.InTx(tx)](internal/mail/repository/postgres/outbox.go), где `tx` — открытая транзакция прикладной операции. Репозиторий одной SQL-командой резервирует лимит и добавляет письмо. При любой ошибке вызывающий код откатывает изменение вместе с заданием и лимитом. Повторный запрос того же действия для того же email без учёта регистра возвращает `domain.ErrRateLimited` до истечения интервала. Подтверждение адреса, сброс пароля, приглашение и передача владения имеют отдельные лимиты.
@@ -320,7 +324,7 @@ COMMIT;
 
 Инициатор сначала добавляет граф в `voice_scenario_versions` с ключом организации и версии. Для изменения графа создайте новую версию. При создании звонка укажите `scenario_version` и объект `scenario_variables` со строковыми значениями. Поле `graph_version` вычисляет PostgreSQL. Связь между организациями запрещена составным внешним ключом. После вставки менять организацию, версию или переменные звонка нельзя даже до первого Open.
 
-На новой тестовой базе после 020 от роли миграций один раз создайте [организацию и владельца](testdata/identity.sql). Для обоих сервисов задайте `VOICE_ORGANIZATION_ID=11111111-1111-4111-8111-111111111111`. Для повторной выдачи [допусков](testdata/admissions.sql) запускайте только вторую команду.
+На новой тестовой базе после 021 от роли миграций один раз создайте [организацию и владельца](testdata/identity.sql). Для обоих сервисов задайте `VOICE_ORGANIZATION_ID=11111111-1111-4111-8111-111111111111`. Для повторной выдачи [допусков](testdata/admissions.sql) запускайте только вторую команду.
 
 ```sh
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f services/platform/testdata/identity.sql
@@ -332,6 +336,8 @@ psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f services/platform/testdata/
 Шлюз проверяет граф и связывает переменные до первого звука. Отсутствие графа для другой версии или повреждённая конфигурация после Open приводят к отказу в подключении и вызову Finish с причиной `failed`. Шлюз не запрашивает граф повторно для реплик и аудиокадров.
 
 ## Как читать историю
+
+[Миграция 021](../../migrations/021_call_results.sql) добавляет в `voice_calls` поля `result_code` и `result_name`. При первом Finish Platform берёт их из конечного шага закреплённой версии сценария. Для прежних звонков, графов без результата и остановки вне графа оба поля остаются NULL.
 
 В `voice_calls` поле `reason` описывает завершение голосовой сессии. Поле `dialogue_outcome` описывает завершение сценария. Узел `terminal_node` проверяется по версии `pinned_version`, закреплённой при Open. Шлюз не может сменить версию через Finish.
 

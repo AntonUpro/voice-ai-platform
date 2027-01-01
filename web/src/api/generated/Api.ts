@@ -84,6 +84,8 @@ export interface ScenarioServiceUpdateScenarioBody {
   texts?: V1ScenarioTexts;
   /** Omit to keep the existing definitions. An empty list clears them. */
   variables?: V1ScenarioVariables;
+  /** Keyed by finish node ID. Omitted nodes keep their results. */
+  results?: Record<string, V1ScenarioResult>;
 }
 
 export interface ProtobufAny {
@@ -407,6 +409,12 @@ export interface V1Scenario {
   revision?: number;
   texts?: V1ScenarioTexts;
   variables?: V1ScenarioVariables;
+  results?: Record<string, V1ScenarioResult>;
+}
+
+export interface V1ScenarioResult {
+  code?: string;
+  name?: string;
 }
 
 export interface V1ScenarioTemplate {
