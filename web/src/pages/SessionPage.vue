@@ -17,6 +17,7 @@ import {
   type Run,
 } from '../components/cabinet/cabinet'
 import CabinetLayout from '../components/cabinet/CabinetLayout.vue'
+import ScenariosPage from './ScenariosPage.vue'
 import AgentsPage from './AgentsPage.vue'
 import AuditPage from './AuditPage.vue'
 import PersonalPage from './PersonalPage.vue'
@@ -52,6 +53,10 @@ const navigation = computed(() => {
         },
       )
     items.unshift({
+      label: 'Сценарии',
+      to: '/app/organizations/' + current.id + '/scenarios',
+    })
+    items.unshift({
       label: 'Агенты',
       to: '/app/organizations/' + current.id + '/agents',
     })
@@ -59,7 +64,10 @@ const navigation = computed(() => {
   }
   return items.map((item) => ({
     ...item,
-    active: route.path === item.to || (route.name === 'agents' && item.to.endsWith('/agents')),
+    active:
+      route.path === item.to ||
+      (route.name === 'agents' && item.to.endsWith('/agents')) ||
+      (route.name === 'scenarios' && item.to.endsWith('/scenarios')),
   }))
 })
 
@@ -172,7 +180,7 @@ const run: Run = async (action, message, destination) => {
       } else error.value = 'Проверьте введённые данные.'
     } else if (status === 409) {
       error.value =
-        route.name === 'agents'
+        route.name === 'agents' || route.name === 'scenarios'
           ? 'Черновик изменён другим сотрудником. Скопируйте свои правки и обновите страницу.'
           : 'Пользователь уже приглашён или состоит в организации.'
     } else error.value = requestError(reason)
@@ -251,7 +259,7 @@ onUnmounted(() => {
     <div
       class="workspace"
       :key="
-        route.name === 'agents'
+        route.name === 'agents' || route.name === 'scenarios'
           ? [route.path, data.current?.role].join('|')
           : [
               route.path,
@@ -269,6 +277,13 @@ onUnmounted(() => {
         :agents="data.agents"
         :models="data.models"
         :agent="data.agent"
+        :run="run"
+      />
+      <ScenariosPage
+        v-else-if="data.current && route.name === 'scenarios'"
+        :organization="data.current"
+        :list="data.scenarios"
+        :scenario="data.scenario"
         :run="run"
       />
       <AuditPage

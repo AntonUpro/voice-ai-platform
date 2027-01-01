@@ -28,6 +28,9 @@ import (
 	mail "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/application"
 	maildb "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/repository/postgres"
 	mailsmtp "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/smtp"
+	scenarios "github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/application"
+	scenariopg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/repository/postgres"
+	scenariogrpc "github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/transport/grpc"
 	voice "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/application"
 	voicepg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/repository/postgres"
 	voicegrpc "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/transport/grpc"
@@ -112,6 +115,10 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	scenarioRepo := scenariopg.Repository{Sessions: sessionRepo, Now: time.Now}
+	if err := scenarioRepo.Check(connectCtx); err != nil {
+		return err
+	}
 	agentRepo := agentpg.Repository{Sessions: sessionRepo, Now: time.Now}
 	if err := agentRepo.Check(connectCtx); err != nil {
 		return err
@@ -141,6 +148,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	grpcServer := grpc.NewServer()
+	platformv1.RegisterScenarioServiceServer(grpcServer, &scenariogrpc.Server{Service: scenarios.Service{Repository: scenarioRepo}})
 	platformv1.RegisterAgentServiceServer(grpcServer, &agentgrpc.Server{Service: agents.Service{Repository: agentRepo, Models: models, Synthesizer: silero.Client{URL: env("SPEECH_URL", "http://127.0.0.1:18089")}}})
 	platformv1.RegisterIdentityServiceServer(grpcServer, &identitygrpc.Server{Registration: registration, Sessions: sessions, Passwords: passwords, Staff: staff})
 	platformv1.RegisterSystemServiceServer(grpcServer, &systemServer{db: db})

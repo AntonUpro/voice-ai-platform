@@ -64,6 +64,18 @@ export interface IdentityServiceUpdateOrganizationBody {
   timezone?: string;
 }
 
+export interface ScenarioServiceCreateScenarioBody {
+  templateId?: string;
+  title?: string;
+}
+
+export interface ScenarioServiceUpdateScenarioBody {
+  /** @format int32 */
+  expectedRevision?: number;
+  title?: string;
+  texts?: V1ScenarioTexts;
+}
+
 export interface ProtobufAny {
   "@type"?: string;
   [key: string]: any;
@@ -173,6 +185,10 @@ export interface V1CreateOrganizationResponse {
   organization?: V1Organization;
 }
 
+export interface V1CreateScenarioResponse {
+  scenario?: V1Scenario;
+}
+
 export type V1DeclineOwnershipTransferResponse = object;
 
 export interface V1DeleteAccountRequest {
@@ -200,6 +216,10 @@ export interface V1GetOwnershipTransferResponse {
 export interface V1GetProfileResponse {
   name?: string;
   email?: string;
+}
+
+export interface V1GetScenarioResponse {
+  scenario?: V1Scenario;
 }
 
 export interface V1GetVoiceSampleResponse {
@@ -242,6 +262,11 @@ export interface V1ListMembersResponse {
 
 export interface V1ListOrganizationsResponse {
   organizations?: V1Organization[];
+}
+
+export interface V1ListScenariosResponse {
+  scenarios?: V1Scenario[];
+  templates?: V1ScenarioTemplate[];
 }
 
 export interface V1ListSessionsResponse {
@@ -351,6 +376,35 @@ export type V1RevokeOwnershipTransferResponse = object;
 
 export type V1RevokeSessionResponse = object;
 
+export interface V1Scenario {
+  id?: string;
+  title?: string;
+  templateId?: string;
+  mode?: string;
+  status?: string;
+  /** @format int32 */
+  version?: number;
+  /** @format int32 */
+  agentCount?: number;
+  /** @format int32 */
+  revision?: number;
+  texts?: V1ScenarioTexts;
+}
+
+export interface V1ScenarioTemplate {
+  id?: string;
+  title?: string;
+}
+
+export interface V1ScenarioTexts {
+  greeting?: string;
+  question?: string;
+  clarification?: string;
+  agreement?: string;
+  refusal?: string;
+  undecided?: string;
+}
+
 export interface V1UpdateAgentResponse {
   agent?: V1Agent;
 }
@@ -364,6 +418,10 @@ export interface V1UpdateProfileRequest {
 }
 
 export type V1UpdateProfileResponse = object;
+
+export interface V1UpdateScenarioResponse {
+  scenario?: V1Scenario;
+}
 
 export interface V1UserSession {
   id?: string;
@@ -1437,6 +1495,86 @@ export class Api<
       this.request<V1RestoreOrganizationResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/restore`,
         method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceListScenarios
+     * @request GET:/api/v1/organizations/{organizationId}/scenarios
+     */
+    scenarioServiceListScenarios: (
+      organizationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ListScenariosResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenarios`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceCreateScenario
+     * @request POST:/api/v1/organizations/{organizationId}/scenarios
+     */
+    scenarioServiceCreateScenario: (
+      organizationId: string,
+      body: ScenarioServiceCreateScenarioBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1CreateScenarioResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenarios`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceGetScenario
+     * @request GET:/api/v1/organizations/{organizationId}/scenarios/{scenarioId}
+     */
+    scenarioServiceGetScenario: (
+      organizationId: string,
+      scenarioId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1GetScenarioResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceUpdateScenario
+     * @request PUT:/api/v1/organizations/{organizationId}/scenarios/{scenarioId}
+     */
+    scenarioServiceUpdateScenario: (
+      organizationId: string,
+      scenarioId: string,
+      body: ScenarioServiceUpdateScenarioBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1UpdateScenarioResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}`,
+        method: "PUT",
+        body: body,
+        type: ContentType.Json,
         format: "json",
         ...params,
       }),

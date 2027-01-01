@@ -1,0 +1,98 @@
+package grpc
+
+import (
+	"context"
+	"errors"
+
+	pb "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
+	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
+	app "github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/application"
+	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/domain"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+)
+
+type Server struct {
+	pb.UnimplementedScenarioServiceServer
+	Service app.Service
+}
+
+func token(ctx context.Context) string {
+	values := metadata.ValueFromIncomingContext(ctx, "session-token")
+	if len(values) != 1 {
+		return ""
+	}
+	return values[0]
+}
+
+func rpcError(err error) error {
+	switch {
+	case errors.Is(err, identity.ErrUnauthorized):
+		return status.Error(codes.Unauthenticated, "authentication required")
+	case errors.Is(err, identity.ErrForbidden):
+		return status.Error(codes.PermissionDenied, "insufficient permissions")
+	case errors.Is(err, app.ErrConflict):
+		return status.Error(codes.Aborted, app.ErrConflict.Error())
+	case errors.Is(err, identity.ErrOrganizationNotFound), errors.Is(err, app.ErrNotFound):
+		return status.Error(codes.NotFound, "scenario or organization not found")
+	case errors.Is(err, app.ErrInvalid):
+		return status.Error(codes.InvalidArgument, app.ErrInvalid.Error())
+	default:
+		return status.Error(codes.Internal, "scenario operation failed")
+	}
+}
+
+func summary(a app.Summary) *pb.Scenario {
+	return &pb.Scenario{Id: a.ID, Title: a.Title, TemplateId: a.TemplateID, Mode: a.Mode, Revision: a.Revision, Status: "draft"}
+}
+
+func scenario(a app.Draft) *pb.Scenario {
+	out := summary(a.Summary)
+	t := a.Graph.Texts()
+	out.Texts = &pb.ScenarioTexts{Greeting: t.Greeting, Question: t.Question, Clarification: t.Clarification, Agreement: t.Agreement, Refusal: t.Refusal, Undecided: t.Undecided}
+	return out
+}
+
+func (s *Server) CreateScenario(ctx context.Context, r *pb.CreateScenarioRequest) (*pb.CreateScenarioResponse, error) {
+	a, err := s.Service.Create(ctx, token(ctx), r.OrganizationId, r.TemplateId, r.Title)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.CreateScenarioResponse{Scenario: scenario(a)}, nil
+}
+
+func (s *Server) ListScenarios(ctx context.Context, r *pb.ListScenariosRequest) (*pb.ListScenariosResponse, error) {
+	list, err := s.Service.List(ctx, token(ctx), r.OrganizationId)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	out := &pb.ListScenariosResponse{}
+	if list.CanCreate {
+		out.Templates = []*pb.ScenarioTemplate{{Id: domain.OrderTemplate, Title: "Подтверждение заказа"}}
+	}
+	for _, item := range list.Scenarios {
+		out.Scenarios = append(out.Scenarios, summary(item))
+	}
+	return out, nil
+}
+
+func (s *Server) GetScenario(ctx context.Context, r *pb.GetScenarioRequest) (*pb.GetScenarioResponse, error) {
+	a, err := s.Service.Get(ctx, token(ctx), r.OrganizationId, r.ScenarioId)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.GetScenarioResponse{Scenario: scenario(a)}, nil
+}
+
+func (s *Server) UpdateScenario(ctx context.Context, r *pb.UpdateScenarioRequest) (*pb.UpdateScenarioResponse, error) {
+	edit := app.Edit{ID: r.ScenarioId, Title: r.Title, ExpectedRevision: r.ExpectedRevision}
+	if t := r.Texts; t != nil {
+		edit.Texts = &domain.Texts{Greeting: t.Greeting, Question: t.Question, Clarification: t.Clarification, Agreement: t.Agreement, Refusal: t.Refusal, Undecided: t.Undecided}
+	}
+	a, err := s.Service.Update(ctx, token(ctx), r.OrganizationId, edit)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.UpdateScenarioResponse{Scenario: scenario(a)}, nil
+}

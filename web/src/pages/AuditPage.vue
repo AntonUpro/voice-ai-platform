@@ -6,6 +6,7 @@ defineProps<{ audit: V1ListAuditEventsResponse; page: number }>()
 defineEmits<{ change: [token?: string] }>()
 
 const actions: Record<string, string> = {
+  create_scenario: 'Создание сценария',
   create_agent: 'Создание агента',
   create_organization: 'Создание организации',
   update_organization: 'Изменение настроек организации',
@@ -31,6 +32,7 @@ const actions: Record<string, string> = {
   delete_account: 'Удаление учётной записи',
 }
 const objects: Record<string, string> = {
+  scenario: 'Сценарий',
   agent: 'Агент',
   organization: 'Организация',
   invitation: 'Приглашение',

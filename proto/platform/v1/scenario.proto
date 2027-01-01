@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package platform.v1;
+
+import "google/api/annotations.proto";
+
+option go_package = "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1";
+
+service ScenarioService {
+  rpc ListScenarios(ListScenariosRequest) returns (ListScenariosResponse) {
+    option (google.api.http) = {get: "/api/v1/organizations/{organization_id}/scenarios"};
+  }
+  rpc CreateScenario(CreateScenarioRequest) returns (CreateScenarioResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/scenarios"
+      body: "*"
+    };
+  }
+  rpc GetScenario(GetScenarioRequest) returns (GetScenarioResponse) {
+    option (google.api.http) = {get: "/api/v1/organizations/{organization_id}/scenarios/{scenario_id}"};
+  }
+  rpc UpdateScenario(UpdateScenarioRequest) returns (UpdateScenarioResponse) {
+    option (google.api.http) = {
+      put: "/api/v1/organizations/{organization_id}/scenarios/{scenario_id}"
+      body: "*"
+    };
+  }
+}
+
+message ScenarioTexts {
+  string greeting = 1;
+  string question = 2;
+  string clarification = 3;
+  string agreement = 4;
+  string refusal = 5;
+  string undecided = 6;
+}
+
+message Scenario {
+  string id = 1;
+  string title = 2;
+  string template_id = 3;
+  string mode = 4;
+  string status = 5;
+  int32 version = 6;
+  int32 agent_count = 7;
+  int32 revision = 8;
+  ScenarioTexts texts = 9;
+}
+
+message ScenarioTemplate {
+  string id = 1;
+  string title = 2;
+}
+
+message ListScenariosRequest {
+  string organization_id = 1;
+}
+
+message ListScenariosResponse {
+  repeated Scenario scenarios = 1;
+  repeated ScenarioTemplate templates = 2;
+}
+
+message CreateScenarioRequest {
+  string organization_id = 1;
+  string template_id = 2;
+  string title = 3;
+}
+
+message CreateScenarioResponse {
+  Scenario scenario = 1;
+}
+
+message GetScenarioRequest {
+  string organization_id = 1;
+  string scenario_id = 2;
+}
+
+message GetScenarioResponse {
+  Scenario scenario = 1;
+}
+
+message UpdateScenarioRequest {
+  string organization_id = 1;
+  string scenario_id = 2;
+  int32 expected_revision = 3;
+  string title = 4;
+  ScenarioTexts texts = 5;
+}
+
+message UpdateScenarioResponse {
+  Scenario scenario = 1;
+}

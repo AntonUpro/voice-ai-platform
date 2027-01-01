@@ -49,6 +49,9 @@ func run(logger *slog.Logger) error {
 	if err := platformv1.RegisterIdentityServiceHandler(ctx, mux, conn); err != nil {
 		return err
 	}
+	if err := platformv1.RegisterScenarioServiceHandler(ctx, mux, conn); err != nil {
+		return err
+	}
 	if err := platformv1.RegisterAgentServiceHandler(ctx, mux, conn); err != nil {
 		return err
 	}

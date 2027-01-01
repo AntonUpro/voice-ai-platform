@@ -91,6 +91,101 @@ async function update(tab, status) {
   assert.equal(response, status)
 }
 
+async function checkScenarios(anna, boris, admin, viewer) {
+  const headers = { Origin: origin }
+  const path = api(anna.id) + '/scenarios'
+  const data = { templateId: 'order-confirmation', title: 'Заказы магазина' }
+  const created = await admin.request.post(path, { headers, data })
+  assert.equal(created.status(), 200)
+  const { scenario } = await created.json()
+  assert.equal(scenario.revision, 1)
+  assert.equal(scenario.texts.agreement, 'Спасибо за согласие!')
+  const { members } = await (await admin.request.get(api(anna.id) + '/members')).json()
+  const { events } = await (await admin.request.get(api(anna.id) + '/audit')).json()
+  const event = events.find((e) => e.action === 'create_scenario' && e.objectId === scenario.id)
+  assert.equal(event.organizationId, anna.id)
+  assert.equal(event.actorId, members.find((m) => m.email === boris.email).userId)
+  assert.equal(event.objectType, 'scenario')
+  assert.ok(event.occurredAt && event.success)
+  console.log('Scenario creation and audit passed')
+
+  const other = api(boris.id) + '/scenarios'
+  const copy = (await (await boris.page.request.post(other, { headers, data })).json()).scenario
+  const item = other + '/' + copy.id
+  const edit = {
+    headers,
+    data: {
+      title: 'Новая версия',
+      expectedRevision: 1,
+      texts: { question: '' },
+    },
+  }
+  const denied = async () => {
+    assert.equal((await viewer.request.post(other, { headers, data })).status(), 403)
+    assert.equal((await viewer.request.put(item, edit)).status(), 403)
+  }
+  await denied()
+  assert.equal((await viewer.request.get(item)).status(), 404)
+  assert.deepEqual((await (await viewer.request.get(other)).json()).scenarios ?? [], [])
+  const wrong = other + '/' + scenario.id
+  assert.equal((await admin.request.get(wrong)).status(), 404)
+  assert.equal((await admin.request.put(wrong, edit)).status(), 404)
+  const original = path + '/' + scenario.id
+  const results = await Promise.all([admin, anna.page].map((p) => p.request.put(original, edit)))
+  assert.deepEqual(results.map((r) => r.status()).sort(), [200, 409])
+  const read = async (page, url) => (await (await page.request.get(url)).json()).scenario
+  assert.equal((await read(anna.page, original)).texts.question ?? '', '')
+  assert.deepEqual(await read(admin, item), copy)
+  console.log('Scenario permissions and concurrent saves passed')
+  const tab = await admin.context().newPage()
+  const base = '/app/organizations/' + anna.id + '/scenarios'
+  await tab.goto(base)
+  await see(tab, 'Новая версия')
+  await tab.getByRole('link', { name: 'Шаблоны' }).click()
+  await see(tab, 'Подтверждение заказа')
+  await field(tab, 'title').fill('Покупки')
+  await button(tab, 'Создать черновик').click()
+  await tab.waitForURL(/scenarios\/[a-f0-9-]{36}$/)
+  await field(tab, 'question').waitFor()
+  assert.equal(await field(tab, 'question').inputValue(), 'Подтверждаете заказ?')
+  const texts = {
+    greeting: 'Добрый день!',
+    question: 'Заказ верный?',
+    clarification: 'Скажите да или нет.',
+    agreement: 'Спасибо!',
+    refusal: 'Понятно.',
+    undecided: '',
+  }
+  for (const [key, value] of Object.entries(texts)) await field(tab, key).fill(value)
+  await button(tab, 'Сохранить черновик').click()
+  await see(tab, 'Черновик сохранён')
+  await tab.reload()
+  for (const [key, value] of Object.entries(texts))
+    assert.equal(await field(tab, key).inputValue(), value)
+  await field(tab, 'undecided').fill('Уточним позже.')
+  await see(tab, 'Черновик сохранён')
+  await tab.reload()
+  assert.equal(await field(tab, 'undecided').inputValue(), 'Уточним позже.')
+  assert.equal((await read(admin, original)).texts.greeting ?? '', '')
+  await tab.goto(base)
+  const row = tab.getByRole('row').filter({ hasText: 'Покупки' })
+  await row.waitFor()
+  assert.deepEqual(await row.locator('td').allTextContents(), [
+    'Покупки',
+    'Scripted',
+    '—',
+    '0',
+    'Черновик',
+  ])
+  await tab.close()
+  console.log('Scenario template and independent drafts passed')
+  return async () => {
+    await denied()
+    assert.deepEqual(await read(viewer, item), copy)
+    assert.equal((await (await viewer.request.get(other)).json()).scenarios[0].id, copy.id)
+  }
+}
+
 async function checkAgents(browser, anna, boris, admin, viewer) {
   const catalog = async (page, org) => {
     const response = await page.request.get(api(org) + '/model-catalog')
@@ -508,7 +603,9 @@ try {
   await Promise.all([update(anna.page, 200), update(viewer, 403), update(admin, 200)])
   console.log('Mailpit verification, mutual invitations and independent tabs passed')
 
+  const checkOperator = await checkScenarios(anna, boris, admin, viewer)
   await checkAgents(browser, anna, boris, admin, viewer)
+  await checkOperator()
 
   await boris.page.reload()
   await boris.page.getByLabel('Роль · ' + anna.email).selectOption('admin')

@@ -14,6 +14,9 @@
     },
     {
       "name": "IdentityService"
+    },
+    {
+      "name": "ScenarioService"
     }
   ],
   "consumes": [
@@ -1386,6 +1389,150 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/scenarios": {
+      "get": {
+        "operationId": "ScenarioService_ListScenarios",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListScenariosResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      },
+      "post": {
+        "operationId": "ScenarioService_CreateScenario",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateScenarioResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScenarioServiceCreateScenarioBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/scenarios/{scenarioId}": {
+      "get": {
+        "operationId": "ScenarioService_GetScenario",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetScenarioResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "scenarioId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      },
+      "put": {
+        "operationId": "ScenarioService_UpdateScenario",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateScenarioResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "scenarioId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScenarioServiceUpdateScenarioBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/voice-preview": {
       "post": {
         "operationId": "AgentService_PreviewVoice",
@@ -1563,6 +1710,32 @@
         },
         "timezone": {
           "type": "string"
+        }
+      }
+    },
+    "ScenarioServiceCreateScenarioBody": {
+      "type": "object",
+      "properties": {
+        "templateId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      }
+    },
+    "ScenarioServiceUpdateScenarioBody": {
+      "type": "object",
+      "properties": {
+        "expectedRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "title": {
+          "type": "string"
+        },
+        "texts": {
+          "$ref": "#/definitions/v1ScenarioTexts"
         }
       }
     },
@@ -1800,6 +1973,14 @@
         }
       }
     },
+    "v1CreateScenarioResponse": {
+      "type": "object",
+      "properties": {
+        "scenario": {
+          "$ref": "#/definitions/v1Scenario"
+        }
+      }
+    },
     "v1DeclineOwnershipTransferResponse": {
       "type": "object"
     },
@@ -1858,6 +2039,14 @@
         },
         "email": {
           "type": "string"
+        }
+      }
+    },
+    "v1GetScenarioResponse": {
+      "type": "object",
+      "properties": {
+        "scenario": {
+          "$ref": "#/definitions/v1Scenario"
         }
       }
     },
@@ -1968,6 +2157,25 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1Organization"
+          }
+        }
+      }
+    },
+    "v1ListScenariosResponse": {
+      "type": "object",
+      "properties": {
+        "scenarios": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Scenario"
+          }
+        },
+        "templates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScenarioTemplate"
           }
         }
       }
@@ -2190,6 +2398,75 @@
     "v1RevokeSessionResponse": {
       "type": "object"
     },
+    "v1Scenario": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "templateId": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "agentCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "texts": {
+          "$ref": "#/definitions/v1ScenarioTexts"
+        }
+      }
+    },
+    "v1ScenarioTemplate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ScenarioTexts": {
+      "type": "object",
+      "properties": {
+        "greeting": {
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        },
+        "clarification": {
+          "type": "string"
+        },
+        "agreement": {
+          "type": "string"
+        },
+        "refusal": {
+          "type": "string"
+        },
+        "undecided": {
+          "type": "string"
+        }
+      }
+    },
     "v1UpdateAgentResponse": {
       "type": "object",
       "properties": {
@@ -2216,6 +2493,14 @@
     },
     "v1UpdateProfileResponse": {
       "type": "object"
+    },
+    "v1UpdateScenarioResponse": {
+      "type": "object",
+      "properties": {
+        "scenario": {
+          "$ref": "#/definitions/v1Scenario"
+        }
+      }
     },
     "v1UserSession": {
       "type": "object",

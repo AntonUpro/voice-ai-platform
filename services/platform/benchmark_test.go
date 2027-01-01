@@ -24,6 +24,8 @@ import (
 	mail "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/application"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/domain"
 	maildb "github.com/AntonUpro/voice-ai-platform/services/platform/internal/mail/repository/postgres"
+	scenarios "github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/application"
+	scenariopg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/repository/postgres"
 	voice "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/application"
 	voicepg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/repository/postgres"
 	voicegrpc "github.com/AntonUpro/voice-ai-platform/services/platform/internal/voice/transport/grpc"
@@ -107,7 +109,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					email, token := rand.Text()+"@example.invalid", rand.Text()
@@ -135,6 +137,21 @@ func BenchmarkPostgres(b *testing.B) {
 							if m.ID == "silero-v5-6-ru" {
 								m.Voices[0].WAV = make([]byte, 480000)
 							}
+						}
+					}
+					if op == "ListScenarios" {
+						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
+						for range 100 {
+							if _, err := svc.Create(ctx, token, o.ID, "order-confirmation", "Shop"); err != nil {
+								b.Fatal(err)
+							}
+						}
+						return func() error {
+							list, err := svc.List(ctx, token, o.ID)
+							if err == nil && len(list.Scenarios) != 100 {
+								return errors.New("incomplete scenario list")
+							}
+							return err
 						}
 					}
 					agentService := agents.Service{Synthesizer: benchmarkSynthesizer{}, Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}

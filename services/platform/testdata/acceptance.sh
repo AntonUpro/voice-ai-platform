@@ -29,8 +29,13 @@ echo "PostgreSQL / Agents / RLS"
 sql "$admin" -f services/platform/testdata/identity.sql
 sql "$admin" -c "INSERT INTO testing_limits VALUES ('11111111-1111-4111-8111-111111111111','character',100)"
 sql "postgresql://voice_app@/postgres?host=$tmp&port=5432" -f services/platform/testdata/agents.sql
+echo "PostgreSQL / Scenarios / RLS"
+sql "postgresql://voice_app@/postgres?host=$tmp&port=5432" -f services/platform/testdata/scenarios.sql
 echo 'PostgreSQL / Identity'
 IDENTITY_TEST_DATABASE_URL="$admin" go test -count=1 -v -run '^TestPostgres' ./services/platform/internal/identity
+
+PLATFORM_BENCH_DATABASE_URL="postgresql://voice_app@/postgres?host=$tmp&port=5432" \
+    go test -run '^$' -bench '^BenchmarkPostgres$/^Organizations$/^ListScenarios$' -benchtime=50x -cpu=2 ./services/platform
 
 echo 'Mailpit'
 mailpit=$(docker run -d --rm -p 127.0.0.1::1025 -p 127.0.0.1::8025 axllent/mailpit:latest)

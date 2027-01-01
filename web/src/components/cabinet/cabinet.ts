@@ -2,6 +2,8 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { identity } from '../../api/identity'
 import type {
   V1Organization,
+  V1Scenario,
+  V1ListScenariosResponse,
   V1Agent,
   V1AgentModel,
   V1UserSession,
@@ -52,11 +54,25 @@ export async function loadCabinet(
   let transfer: Required<V1OwnershipTransfer> | undefined
   let sessions: V1UserSession[] = []
   let models: V1AgentModel[] = []
+  let scenarios: V1ListScenariosResponse = {}
+  let scenario: V1Scenario | undefined
   let agents: V1Agent[] = []
   let agent: V1Agent | undefined
   let audit: V1ListAuditEventsResponse = {}
   if (page === 'profile') {
     sessions = (await identity.identityServiceListSessions(params)).data.sessions ?? []
+  } else if (page === 'scenarios' && current) {
+    const scenarioId = String(route.params.scenarioId ?? '')
+    if (!scenarioId || scenarioId === 'templates') {
+      scenarios = (await identity.scenarioServiceListScenarios(current.id, params)).data
+    } else {
+      try {
+        scenario = (await identity.scenarioServiceGetScenario(current.id, scenarioId, params)).data
+          .scenario
+      } catch (reason) {
+        if (!(reason instanceof Response && reason.status === 404)) throw reason
+      }
+    }
   } else if (page === 'agents' && current) {
     models = (await identity.agentServiceGetModelCatalog(current.id, params)).data.models ?? []
     const agentId = String(route.params.agentId ?? '')
@@ -97,6 +113,8 @@ export async function loadCabinet(
     profile: { name: profile.name, email: profile.email },
     sessions,
     audit,
+    scenarios,
+    scenario,
     agents,
     models,
     agent,
