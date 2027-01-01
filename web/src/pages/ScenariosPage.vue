@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 import { identity, requestError } from '../api/identity'
 import type { V1ListScenariosResponse, V1Scenario, V1ScenarioTexts } from '../api/generated/Api'
 import { canManage, type Organization, type Run } from '../components/cabinet/cabinet'
@@ -45,11 +45,29 @@ const status = ref('')
 const error = ref('')
 let timer: number | undefined
 let changes = 0
+let saved = 0
+let pending: Promise<void> | undefined
+
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  if (saved !== changes) event.preventDefault()
+}
+
+async function leaveEditor() {
+  if (pending) await pending
+  if (saved !== changes && !error.value) await save()
+  return (
+    saved === changes || window.confirm('Изменения не сохранены. Уйти со страницы и потерять их?')
+  )
+}
+
 function schedule() {
   window.clearTimeout(timer)
   timer = window.setTimeout(save, 1200)
 }
 if (editable && props.scenario) {
+  onBeforeRouteLeave(leaveEditor)
+  onBeforeRouteUpdate(leaveEditor)
+  window.addEventListener('beforeunload', warnBeforeUnload)
   watch(
     [title, texts],
     () => {
@@ -62,11 +80,19 @@ if (editable && props.scenario) {
 }
 let disposed = false
 onUnmounted(() => {
+  window.removeEventListener('beforeunload', warnBeforeUnload)
   disposed = true
   window.clearTimeout(timer)
 })
 
-async function save() {
+function save() {
+  pending ??= persist().finally(() => {
+    pending = undefined
+  })
+  return pending
+}
+
+async function persist() {
   if (disposed || saving.value || !props.scenario || !title.value.trim()) return
   window.clearTimeout(timer)
   const sent = changes
@@ -80,12 +106,13 @@ async function save() {
     })
     if (!data.scenario?.revision) throw new Error()
     revision.value = data.scenario.revision
+    saved = sent
     if (sent === changes) status.value = 'Черновик сохранён'
     else if (!disposed) schedule()
   } catch (reason) {
     if (disposed) return
     if (reason instanceof Response && [401, 403, 404].includes(reason.status)) {
-      await props.run(async () => {
+      void props.run(async () => {
         throw reason
       }, '')
       return

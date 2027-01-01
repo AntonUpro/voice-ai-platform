@@ -109,7 +109,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					email, token := rand.Text()+"@example.invalid", rand.Text()
@@ -139,20 +139,10 @@ func BenchmarkPostgres(b *testing.B) {
 							}
 						}
 					}
-					if op == "ListScenarios" {
+					switch op {
+					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario":
 						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
-						for range 100 {
-							if _, err := svc.Create(ctx, token, o.ID, "order-confirmation", "Shop"); err != nil {
-								b.Fatal(err)
-							}
-						}
-						return func() error {
-							list, err := svc.List(ctx, token, o.ID)
-							if err == nil && len(list.Scenarios) != 100 {
-								return errors.New("incomplete scenario list")
-							}
-							return err
-						}
+						return scenarioOperation(b, svc, token, o.ID, op)
 					}
 					agentService := agents.Service{Synthesizer: benchmarkSynthesizer{}, Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
 					var agent agents.Agent
@@ -288,4 +278,43 @@ func measure(b *testing.B, queries *queryCounter, setup func() operation) {
 	}
 	b.ReportMetric(float64(queries.Load())/float64(b.N), "sql/op")
 	b.ReportMetric(float64(b.N)/b.Elapsed().Seconds(), "ops/s")
+}
+
+func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op string) operation {
+	ctx := b.Context()
+	create := func() (scenarios.Draft, error) { return svc.Create(ctx, token, org, "order-confirmation", "Shop") }
+	if op == "CreateScenario" {
+		return func() error { _, err := create(); return err }
+	}
+	count := 1
+	if op == "ListScenarios" {
+		count = 100
+	}
+	var draft scenarios.Draft
+	for range count {
+		var err error
+		draft, err = create()
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+	switch op {
+	case "ListScenarios":
+		return func() error {
+			list, err := svc.List(ctx, token, org)
+			if err == nil && len(list.Scenarios) != count {
+				return errors.New("incomplete scenario list")
+			}
+			return err
+		}
+	case "GetScenario":
+		return func() error { _, err := svc.Get(ctx, token, org, draft.ID); return err }
+	default:
+		texts := draft.Graph.Texts()
+		return func() error {
+			var err error
+			draft, err = svc.Update(ctx, token, org, scenarios.Edit{ID: draft.ID, Title: draft.Title, ExpectedRevision: draft.Revision, Texts: &texts})
+			return err
+		}
+	}
 }

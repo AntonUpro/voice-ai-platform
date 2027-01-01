@@ -38,25 +38,32 @@ func Order() Graph {
 	}}
 }
 
+// fields pairs each form field with its node in the stored order graph.
+func (t *Texts) fields() map[string]*string {
+	return map[string]*string{
+		"greeting": &t.Greeting, "question": &t.Question, "clarification": &t.Clarification,
+		"agreement": &t.Agreement, "refusal": &t.Refusal, "undecided": &t.Undecided,
+	}
+}
+
 func (g Graph) Texts() Texts {
-	return Texts{Greeting: g.Nodes["greeting"].Text, Question: g.Nodes["question"].Text,
-		Clarification: g.Nodes["clarification"].Text, Agreement: g.Nodes["agreement"].Text,
-		Refusal: g.Nodes["refusal"].Text, Undecided: g.Nodes["undecided"].Text}
+	var t Texts
+	for id, field := range t.fields() {
+		*field = g.Nodes[id].Text
+	}
+	return t
 }
 
 // Only replace text in the stored copy, keeping its original transitions.
 func (g Graph) SetTexts(t Texts) {
-	g.Nodes["greeting"].Text = t.Greeting
-	g.Nodes["question"].Text = t.Question
-	g.Nodes["clarification"].Text = t.Clarification
-	g.Nodes["agreement"].Text = t.Agreement
-	g.Nodes["refusal"].Text = t.Refusal
-	g.Nodes["undecided"].Text = t.Undecided
+	for id, field := range t.fields() {
+		g.Nodes[id].Text = *field
+	}
 }
 
 func (t Texts) ContainsNull() bool {
-	for _, text := range []string{t.Greeting, t.Question, t.Clarification, t.Agreement, t.Refusal, t.Undecided} {
-		if strings.ContainsRune(text, 0) {
+	for _, text := range t.fields() {
+		if strings.ContainsRune(*text, 0) {
 			return true
 		}
 	}
@@ -64,7 +71,8 @@ func (t Texts) ContainsNull() bool {
 }
 
 func (g Graph) HasOrderFields() bool {
-	for _, id := range []string{"greeting", "question", "clarification", "agreement", "refusal", "undecided"} {
+	var t Texts
+	for id := range t.fields() {
 		if g.Nodes[id] == nil {
 			return false
 		}

@@ -137,8 +137,17 @@ async function checkScenarios(anna, boris, admin, viewer) {
   assert.equal((await read(anna.page, original)).texts.question ?? '', '')
   assert.deepEqual(await read(admin, item), copy)
   console.log('Scenario permissions and concurrent saves passed')
+  await checkScenarioEditor(admin, anna.id, original)
+  return async () => {
+    await denied()
+    assert.deepEqual(await read(viewer, item), copy)
+    assert.equal((await (await viewer.request.get(other)).json()).scenarios[0].id, copy.id)
+  }
+}
+
+async function checkScenarioEditor(admin, org, original) {
   const tab = await admin.context().newPage()
-  const base = '/app/organizations/' + anna.id + '/scenarios'
+  const base = '/app/organizations/' + org + '/scenarios'
   await tab.goto(base)
   await see(tab, 'Новая версия')
   await tab.getByRole('link', { name: 'Шаблоны' }).click()
@@ -166,8 +175,9 @@ async function checkScenarios(anna, boris, admin, viewer) {
   await see(tab, 'Черновик сохранён')
   await tab.reload()
   assert.equal(await field(tab, 'undecided').inputValue(), 'Уточним позже.')
-  assert.equal((await read(admin, original)).texts.greeting ?? '', '')
-  await tab.goto(base)
+  assert.equal((await (await admin.request.get(original)).json()).scenario.texts.greeting ?? '', '')
+  await field(tab, 'question').fill('Сохранить заказ?')
+  await tab.getByRole('link', { name: '← Все сценарии' }).click()
   const row = tab.getByRole('row').filter({ hasText: 'Покупки' })
   await row.waitFor()
   assert.deepEqual(await row.locator('td').allTextContents(), [
@@ -177,13 +187,10 @@ async function checkScenarios(anna, boris, admin, viewer) {
     '0',
     'Черновик',
   ])
+  await row.getByRole('link').click()
+  assert.equal(await field(tab, 'question').inputValue(), 'Сохранить заказ?')
   await tab.close()
   console.log('Scenario template and independent drafts passed')
-  return async () => {
-    await denied()
-    assert.deepEqual(await read(viewer, item), copy)
-    assert.equal((await (await viewer.request.get(other)).json()).scenarios[0].id, copy.id)
-  }
 }
 
 async function checkAgents(browser, anna, boris, admin, viewer) {
@@ -553,26 +560,6 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   await listen(reader)
   assert.equal(await field(reader, 'previewText').count(), 0)
   assert.equal(await button(reader, 'Создать агента').count(), 0)
-  await boris.page.reload()
-  await boris.page.getByLabel('Роль · ' + anna.email).selectOption('operator')
-  await see(boris.page, 'Роль изменена')
-  await denied()
-  await catalog(reader, boris.id)
-  await reader.goto(tab.url())
-  await see(reader, 'Доставка')
-  assert.ok(await field(reader, 'allowInterruption').isDisabled())
-  assert.equal(
-    await field(reader, 'classificationContext').inputValue(),
-    minimum.classificationContext,
-  )
-  await listen(reader)
-  await synthesize(reader, 'Оператор')
-  const last = await Promise.all([reader, tab].map((page) => preview(page, boris.id, 'Лимит')))
-  assert.deepEqual(last.map((r) => r.status()).sort(), [200, 429])
-  await field(reader, 'previewText').fill('Лимит')
-  await button(reader, 'Прослушать свой текст').click()
-  await see(reader, 'Лимит тестирования организации исчерпан.')
-  assert.equal(await button(reader, 'Сохранить черновик').count(), 0)
   const fresh = await browser.newContext({ baseURL: origin })
   try {
     const page = await fresh.newPage()
@@ -587,7 +574,26 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   } finally {
     await fresh.close()
   }
-  console.log('Agents, audit, concurrent saves, organization and role isolation passed')
+  return async () => {
+    await denied()
+    await catalog(reader, boris.id)
+    await reader.goto(tab.url())
+    await see(reader, 'Доставка')
+    assert.ok(await field(reader, 'allowInterruption').isDisabled())
+    assert.equal(
+      await field(reader, 'classificationContext').inputValue(),
+      minimum.classificationContext,
+    )
+    await listen(reader)
+    await synthesize(reader, 'Оператор')
+    const last = await Promise.all([reader, tab].map((page) => preview(page, boris.id, 'Лимит')))
+    assert.deepEqual(last.map((r) => r.status()).sort(), [200, 429])
+    await field(reader, 'previewText').fill('Лимит')
+    await button(reader, 'Прослушать свой текст').click()
+    await see(reader, 'Лимит тестирования организации исчерпан.')
+    assert.equal(await button(reader, 'Сохранить черновик').count(), 0)
+    console.log('Agents, audit, concurrent saves, organization and role isolation passed')
+  }
 }
 
 const browser = await chromium.launch()
@@ -603,9 +609,13 @@ try {
   await Promise.all([update(anna.page, 200), update(viewer, 403), update(admin, 200)])
   console.log('Mailpit verification, mutual invitations and independent tabs passed')
 
-  const checkOperator = await checkScenarios(anna, boris, admin, viewer)
-  await checkAgents(browser, anna, boris, admin, viewer)
-  await checkOperator()
+  const checkOperatorScenarios = await checkScenarios(anna, boris, admin, viewer)
+  const checkOperatorAgents = await checkAgents(browser, anna, boris, admin, viewer)
+  await boris.page.reload()
+  await boris.page.getByLabel('Роль · ' + anna.email).selectOption('operator')
+  await see(boris.page, 'Роль изменена')
+  await checkOperatorScenarios()
+  await checkOperatorAgents()
 
   await boris.page.reload()
   await boris.page.getByLabel('Роль · ' + anna.email).selectOption('admin')
