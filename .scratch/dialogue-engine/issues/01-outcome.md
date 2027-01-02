@@ -1,6 +1,6 @@
 # 01. Различать исходы диалога
 
-Status: ready-for-agent
+Status: done
 Category: enhancement
 
 Зависимости — нет
@@ -19,3 +19,7 @@ Category: enhancement
 - [x] Старые запросы без scenario сохраняют формат ответа. Поведение проверено через движок, Session.Run и HTTP.
 
 ## Comments
+
+### Проверка реализации · `done`
+
+[Движок](../../../internal/dialogue/scenario.go) и [HTTP-симулятор](../../../services/voice-gateway/main_test.go) прошли проверки исходов, незавершённого ввода и прежнего формата. В `TestDialogueParity` отказ и перенос имеют разные конечные узлы при одном намерении `no`. Обе причины исчерпания лимита проверены отдельно.

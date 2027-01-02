@@ -13,7 +13,7 @@
 - [Загрузчик](../../internal/dialogue/graph.go) читает строгий JSON, связывает переменные, проверяет переходы, достижимость узлов и наличие пути к завершению.
 - [Движок](../../internal/dialogue/scenario.go) исполняет message, question и finish. Есть yes, no, unknown, переход по тишине, пределы шагов и уточнений.
 - [Симулятор](../../services/voice-gateway/simulation.go) принимает граф и переменные, вызывает [Session.Run](../../services/voice-gateway/internal/session/session.go), возвращает реплики, намерение и узел. [Встроенный сценарий](../../internal/dialogue/order.json) сохраняет прежний формат ответа.
-- [Классификатор](../../services/voice-gateway/internal/llm/client.go) получает шаблон текущего вопроса и разрешённые намерения. [Клиент platform](../../services/voice-gateway/internal/platform/client.go) связывает граф с параметрами звонка при допуске. Встроенный order-v1 работает без графа. В [VoiceService](../../proto/platform/v1/voice.proto) Open возвращает версию, граф и параметры. Finish сохраняет исход диалога и конечный узел отдельно от причины завершения сессии.
+- [Классификатор](../../internal/llm/client.go) получает шаблон текущего вопроса и разрешённые намерения. [Клиент platform](../../services/voice-gateway/internal/platform/client.go) связывает граф с параметрами звонка при допуске. Встроенный order-v1 работает без графа. В [VoiceService](../../proto/platform/v1/voice.proto) Open возвращает версию, граф и параметры. Finish сохраняет исход диалога и конечный узел отдельно от причины завершения сессии.
 
 ## Порядок реализации
 

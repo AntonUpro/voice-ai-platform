@@ -1,6 +1,6 @@
 # 07. Сверить симулятор и голосовую сессию
 
-Status: ready-for-agent
+Status: done
 Category: enhancement
 
 Зависимости — 03, 04, 06
@@ -54,3 +54,7 @@ HTTP-симулятор вызывает `Session.Run` с текстовым т�
 Прошли `go test ./...`, `go vet ./...`, `mise run voice-test`, `mise run voice-race` и десять повторов новых тестов с перемешиванием. Проверки перебивания, позднего кадра, зависшей записи и освобождения потоков входят в набор тестов сессии.
 
 Отдельно на временной PostgreSQL 18 прошёл [TestPostgresVoice](../../../services/platform/internal/voice/postgres_test.go) с миграциями и семью вариантами истории. Сквозной запуск от AudioSocket до БД, модели с весами, WAV, потоковая обработка реальной речи, SIP/RTP и звонок через оператора не проверялись.
+
+### Проверка реализации · `done`
+
+Повторно прошли `mise run voice-test`, `mise run voice-race` и отдельный прогон без кеша. [Сравнение HTTP и Session.Run](../../../services/voice-gateway/parity_test.go) охватило по восемь примеров Scripted и Hybrid. [AudioSocket и тестовый VoiceService](../../../services/voice-gateway/history_test.go) подтвердили порядок реплик и единственный итог. PostgreSQL проверен отдельно.

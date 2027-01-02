@@ -1,6 +1,8 @@
 # Агенты и сценарии · этапы 5.1–5.5
 
-Status: ready-for-agent
+Status: done
+
+[Итоговая приёмка этапов 5.1–5.5](issues/24-final-acceptance.md) · [Дальнейший план](../../ROADMAP.md)
 
 ## Проблема
 
