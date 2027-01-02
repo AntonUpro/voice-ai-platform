@@ -110,7 +110,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "PublishScenario", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "PublishAgent", "Catalog", "VoiceSample", "PreviewVoice"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "PublishAgent", "GetAgentVersion", "RestoreAgentVersion", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					token := signedInUser(b, ctx, db, repo)
@@ -130,14 +130,14 @@ func BenchmarkPostgres(b *testing.B) {
 						}
 					}
 					switch op {
-					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "PublishScenario":
+					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion":
 						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
 						return scenarioOperation(b, svc, token, o.ID, op)
 					}
 					agentService := agents.Service{Synthesizer: benchmarkSynthesizer{}, Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
-					if op == "PublishAgent" {
+					if op == "PublishAgent" || op == "GetAgentVersion" || op == "RestoreAgentVersion" {
 						// Include a warmup and allow any worker to take all iterations.
-						// Prepare drafts outside the timed section so every call writes a version.
+						// Prepare each draft and any required publication outside the timed section.
 						ids := make([]string, b.N+1)
 						for i := range ids {
 							a, err := agentService.Save(ctx, token, o.ID, agents.Agent{Title: "Shop", Name: "Анна",
@@ -145,11 +145,25 @@ func BenchmarkPostgres(b *testing.B) {
 							if err != nil {
 								b.Fatal(err)
 							}
+							if op != "PublishAgent" {
+								if _, err := agentService.Publish(ctx, token, o.ID, a.ID, 1, ""); err != nil {
+									b.Fatal(err)
+								}
+							}
 							ids[i] = a.ID
 						}
 						return func() error {
-							_, err := agentService.Publish(ctx, token, o.ID, ids[0], 1, "")
+							id := ids[0]
 							ids = ids[1:]
+							switch op {
+							case "GetAgentVersion":
+								_, err := agentService.Version(ctx, token, o.ID, id, 1)
+								return err
+							case "RestoreAgentVersion":
+								_, err := agentService.Restore(ctx, token, o.ID, id, 1, 1)
+								return err
+							}
+							_, err := agentService.Publish(ctx, token, o.ID, id, 1, "")
 							return err
 						}
 					}
@@ -325,7 +339,7 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 		}
 	}
 	switch op {
-	case "PublishScenario":
+	case "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion":
 		// Include a warmup and allow any worker to take all iterations.
 		ids := make([]string, b.N+1)
 		for i := range ids {
@@ -333,11 +347,25 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 			if err != nil {
 				b.Fatal(err)
 			}
+			if op != "PublishScenario" {
+				if _, err := svc.Publish(ctx, token, org, d.ID, 1, ""); err != nil {
+					b.Fatal(err)
+				}
+			}
 			ids[i] = d.ID
 		}
 		return func() error {
-			_, err := svc.Publish(ctx, token, org, ids[0], 1, "")
+			id := ids[0]
 			ids = ids[1:]
+			switch op {
+			case "GetScenarioVersion":
+				_, err := svc.Version(ctx, token, org, id, 1)
+				return err
+			case "RestoreScenarioVersion":
+				_, err := svc.Restore(ctx, token, org, id, 1, 1)
+				return err
+			}
+			_, err := svc.Publish(ctx, token, org, id, 1, "")
 			return err
 		}
 	case "ListScenarios":

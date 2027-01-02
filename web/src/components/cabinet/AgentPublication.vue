@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { identity, requestError } from '../../api/identity'
 import type { V1Agent, V1AgentVersion } from '../../api/generated/Api'
+import VersionHistory from './VersionHistory.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiField from '../ui/UiField.vue'
 
@@ -11,7 +12,11 @@ const props = defineProps<{
   editable: boolean
   disabled: boolean
 }>()
-const emit = defineEmits<{ published: [agent: V1Agent]; reload: [] }>()
+const emit = defineEmits<{
+  published: [agent: V1Agent]
+  restore: [number: number]
+  reload: []
+}>()
 const review = ref<V1Agent>()
 const compatible = ref(false)
 const busy = ref(false)
@@ -37,6 +42,14 @@ function settings(a?: V1Agent | V1AgentVersion) {
     'Длительность, мин': b?.maxDurationMinutes,
     'Контекст Hybrid': b?.classificationContext,
   }
+}
+async function readVersion(number: number) {
+  const { data } = await identity.agentServiceGetAgentVersion(props.org, props.agent.id!, number, {
+    cache: 'no-store',
+  })
+  const v = data.version
+  if (!v) throw new Error()
+  return { ...v, fields: settings(v) }
 }
 const changes = computed(() => {
   const previous = settings(review.value?.published)
@@ -170,6 +183,15 @@ async function publish() {
         >Проверить перед публикацией</UiButton
       >
     </template>
+    <VersionHistory
+      v-if="version?.number && agent.revision"
+      :key="version.number"
+      :latest="version.number"
+      :read="readVersion"
+      :editable="editable"
+      :disabled="disabled || busy"
+      @restore="emit('restore', $event)"
+    />
   </section>
 </template>
 

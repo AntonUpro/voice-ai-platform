@@ -52,6 +52,15 @@ service AgentService {
       body: "*"
     };
   }
+  rpc GetAgentVersion(GetAgentVersionRequest) returns (GetAgentVersionResponse) {
+    option (google.api.http) = {get: "/api/v1/organizations/{organization_id}/agents/{agent_id}/versions/{number}"};
+  }
+  rpc RestoreAgentVersion(RestoreAgentVersionRequest) returns (RestoreAgentVersionResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/agents/{agent_id}/versions/{number}/restore"
+      body: "*"
+    };
+  }
 }
 
 message Agent {
@@ -205,4 +214,25 @@ message PreviewVoiceRequest {
 
 message PreviewVoiceResponse {
   bytes wav = 1;
+}
+
+message GetAgentVersionRequest {
+  string organization_id = 1;
+  string agent_id = 2;
+  int32 number = 3;
+}
+
+message GetAgentVersionResponse {
+  AgentVersion version = 1;
+}
+
+message RestoreAgentVersionRequest {
+  string organization_id = 1;
+  string agent_id = 2;
+  int32 number = 3;
+  int32 expected_revision = 4;
+}
+
+message RestoreAgentVersionResponse {
+  Agent agent = 1;
 }

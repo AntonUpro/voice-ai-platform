@@ -220,3 +220,17 @@ func (s *Server) PreviewScenario(ctx context.Context, r *pb.PreviewScenarioReque
 	}
 	return &pb.PreviewScenarioResponse{Replies: preview.Replies, Warnings: diagnostics(preview.Warnings)}, nil
 }
+
+func (s *Server) GetScenarioVersion(ctx context.Context, r *pb.GetScenarioVersionRequest) (*pb.GetScenarioVersionResponse, error) {
+	v, err := s.Service.Version(ctx, token(ctx), r.OrganizationId, r.ScenarioId, r.Number)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.GetScenarioVersionResponse{Version: version(&v)}, nil
+}
+
+func (s *Server) RestoreScenarioVersion(ctx context.Context, r *pb.RestoreScenarioVersionRequest) (*pb.RestoreScenarioVersionResponse, error) {
+	draft, err := s.Service.Restore(ctx, token(ctx), r.OrganizationId, r.ScenarioId, r.Number, r.ExpectedRevision)
+	out, err := one(draft, err)
+	return &pb.RestoreScenarioVersionResponse{Scenario: out}, err
+}

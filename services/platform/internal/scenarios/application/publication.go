@@ -107,3 +107,51 @@ func (s Service) Publish(ctx context.Context, token, org, id string, revision in
 	})
 	return out, err
 }
+
+func (s Service) Version(ctx context.Context, token, org, id string, number int32) (Version, error) {
+	var out Version
+	err := s.Repository.WithOrganization(ctx, token, org, false, func(role roles.Role, d Drafts) error {
+		if !role.Allows(roles.ViewDrafts) {
+			return identity.ErrForbidden
+		}
+		if !organization.ValidID(id) || number < 1 {
+			return ErrNotFound
+		}
+		var err error
+		out, err = d.Version(ctx, id, number)
+		return err
+	})
+	return out, err
+}
+
+func (s Service) Restore(ctx context.Context, token, org, id string, number, revision int32) (Draft, error) {
+	var out Draft
+	err := s.Repository.WithOrganization(ctx, token, org, true, func(role roles.Role, d Drafts) error {
+		if !role.Allows(roles.EditAgentsAndScenarios) {
+			return identity.ErrForbidden
+		}
+		if !organization.ValidID(id) || number < 1 {
+			return ErrNotFound
+		}
+		if revision < 1 {
+			return ErrInvalid
+		}
+		draft, err := d.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if draft.Revision != revision {
+			return ErrConflict
+		}
+		v, err := d.Version(ctx, id, number)
+		if err != nil {
+			return err
+		}
+		draft.Graph, draft.Variables, draft.Mode = v.Graph, v.Variables, v.Mode
+		// Unfinished text and layout belong to the replaced graph.
+		draft.Source, draft.Editor = nil, []byte("{}")
+		out, err = d.RestoreWithAudit(ctx, draft, number)
+		return err
+	})
+	return out, err
+}

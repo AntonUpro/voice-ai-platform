@@ -50,6 +50,15 @@ service ScenarioService {
       body: "*"
     };
   }
+  rpc GetScenarioVersion(GetScenarioVersionRequest) returns (GetScenarioVersionResponse) {
+    option (google.api.http) = {get: "/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/versions/{number}"};
+  }
+  rpc RestoreScenarioVersion(RestoreScenarioVersionRequest) returns (RestoreScenarioVersionResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/versions/{number}/restore"
+      body: "*"
+    };
+  }
 }
 
 message ScenarioVariable {
@@ -262,4 +271,25 @@ message SaveScenarioSourceResponse {
   Scenario scenario = 1;
   // Nothing was saved. Repeat with confirm_custom or create a copy.
   bool requires_confirmation = 2;
+}
+
+message GetScenarioVersionRequest {
+  string organization_id = 1;
+  string scenario_id = 2;
+  int32 number = 3;
+}
+
+message GetScenarioVersionResponse {
+  ScenarioVersion version = 1;
+}
+
+message RestoreScenarioVersionRequest {
+  string organization_id = 1;
+  string scenario_id = 2;
+  int32 number = 3;
+  int32 expected_revision = 4;
+}
+
+message RestoreScenarioVersionResponse {
+  Scenario scenario = 1;
 }

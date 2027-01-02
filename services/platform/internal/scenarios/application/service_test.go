@@ -537,3 +537,35 @@ func TestUnpublishedChangesIgnoreKeyOrderAndSpacing(t *testing.T) {
 		t.Fatal("a changed mode was not noticed")
 	}
 }
+
+func (v view) Version(ctx context.Context, id string, n int32) (application.Version, error) {
+	versions := v.store.versions[id]
+	if _, err := v.Get(ctx, id); err != nil || n < 1 || int(n) > len(versions) {
+		return application.Version{}, application.ErrNotFound
+	}
+	return versions[n-1], nil
+}
+
+func (v view) RestoreWithAudit(ctx context.Context, d application.Draft, _ int32) (application.Draft, error) {
+	return v.Update(ctx, d)
+}
+
+func TestRestoreReplacesUnfinishedSource(t *testing.T) {
+	ctx, s := t.Context(), newStore().Service()
+	d, err := s.Create(ctx, "", "org", domain.OrderTemplate, "Заказы", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.Publish(ctx, "", "org", d.ID, 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken, _, err := s.SaveSource(ctx, "", "org", application.SourceEdit{ID: d.ID, ExpectedRevision: 1, Source: "{"})
+	if err != nil || broken.Source == nil {
+		t.Fatal(broken, err)
+	}
+	restored, err := s.Restore(ctx, "", "org", d.ID, 1, broken.Revision)
+	if err != nil || restored.Source != nil || restored.HasUnpublishedChanges() || string(restored.Graph) != string(first.Graph) {
+		t.Fatal(restored, err)
+	}
+}

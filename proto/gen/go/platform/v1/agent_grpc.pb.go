@@ -19,14 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AgentService_GetModelCatalog_FullMethodName = "/platform.v1.AgentService/GetModelCatalog"
-	AgentService_GetVoiceSample_FullMethodName  = "/platform.v1.AgentService/GetVoiceSample"
-	AgentService_PreviewVoice_FullMethodName    = "/platform.v1.AgentService/PreviewVoice"
-	AgentService_CreateAgent_FullMethodName     = "/platform.v1.AgentService/CreateAgent"
-	AgentService_GetAgent_FullMethodName        = "/platform.v1.AgentService/GetAgent"
-	AgentService_ListAgents_FullMethodName      = "/platform.v1.AgentService/ListAgents"
-	AgentService_PublishAgent_FullMethodName    = "/platform.v1.AgentService/PublishAgent"
-	AgentService_UpdateAgent_FullMethodName     = "/platform.v1.AgentService/UpdateAgent"
+	AgentService_GetModelCatalog_FullMethodName     = "/platform.v1.AgentService/GetModelCatalog"
+	AgentService_GetVoiceSample_FullMethodName      = "/platform.v1.AgentService/GetVoiceSample"
+	AgentService_PreviewVoice_FullMethodName        = "/platform.v1.AgentService/PreviewVoice"
+	AgentService_CreateAgent_FullMethodName         = "/platform.v1.AgentService/CreateAgent"
+	AgentService_GetAgent_FullMethodName            = "/platform.v1.AgentService/GetAgent"
+	AgentService_ListAgents_FullMethodName          = "/platform.v1.AgentService/ListAgents"
+	AgentService_PublishAgent_FullMethodName        = "/platform.v1.AgentService/PublishAgent"
+	AgentService_UpdateAgent_FullMethodName         = "/platform.v1.AgentService/UpdateAgent"
+	AgentService_GetAgentVersion_FullMethodName     = "/platform.v1.AgentService/GetAgentVersion"
+	AgentService_RestoreAgentVersion_FullMethodName = "/platform.v1.AgentService/RestoreAgentVersion"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -41,6 +43,8 @@ type AgentServiceClient interface {
 	ListAgents(ctx context.Context, in *ListAgentsRequest, opts ...grpc.CallOption) (*ListAgentsResponse, error)
 	PublishAgent(ctx context.Context, in *PublishAgentRequest, opts ...grpc.CallOption) (*PublishAgentResponse, error)
 	UpdateAgent(ctx context.Context, in *UpdateAgentRequest, opts ...grpc.CallOption) (*UpdateAgentResponse, error)
+	GetAgentVersion(ctx context.Context, in *GetAgentVersionRequest, opts ...grpc.CallOption) (*GetAgentVersionResponse, error)
+	RestoreAgentVersion(ctx context.Context, in *RestoreAgentVersionRequest, opts ...grpc.CallOption) (*RestoreAgentVersionResponse, error)
 }
 
 type agentServiceClient struct {
@@ -131,6 +135,26 @@ func (c *agentServiceClient) UpdateAgent(ctx context.Context, in *UpdateAgentReq
 	return out, nil
 }
 
+func (c *agentServiceClient) GetAgentVersion(ctx context.Context, in *GetAgentVersionRequest, opts ...grpc.CallOption) (*GetAgentVersionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAgentVersionResponse)
+	err := c.cc.Invoke(ctx, AgentService_GetAgentVersion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RestoreAgentVersion(ctx context.Context, in *RestoreAgentVersionRequest, opts ...grpc.CallOption) (*RestoreAgentVersionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreAgentVersionResponse)
+	err := c.cc.Invoke(ctx, AgentService_RestoreAgentVersion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -143,6 +167,8 @@ type AgentServiceServer interface {
 	ListAgents(context.Context, *ListAgentsRequest) (*ListAgentsResponse, error)
 	PublishAgent(context.Context, *PublishAgentRequest) (*PublishAgentResponse, error)
 	UpdateAgent(context.Context, *UpdateAgentRequest) (*UpdateAgentResponse, error)
+	GetAgentVersion(context.Context, *GetAgentVersionRequest) (*GetAgentVersionResponse, error)
+	RestoreAgentVersion(context.Context, *RestoreAgentVersionRequest) (*RestoreAgentVersionResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -176,6 +202,12 @@ func (UnimplementedAgentServiceServer) PublishAgent(context.Context, *PublishAge
 }
 func (UnimplementedAgentServiceServer) UpdateAgent(context.Context, *UpdateAgentRequest) (*UpdateAgentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateAgent not implemented")
+}
+func (UnimplementedAgentServiceServer) GetAgentVersion(context.Context, *GetAgentVersionRequest) (*GetAgentVersionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAgentVersion not implemented")
+}
+func (UnimplementedAgentServiceServer) RestoreAgentVersion(context.Context, *RestoreAgentVersionRequest) (*RestoreAgentVersionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreAgentVersion not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -342,6 +374,42 @@ func _AgentService_UpdateAgent_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_GetAgentVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAgentVersionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GetAgentVersion(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GetAgentVersion_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GetAgentVersion(ctx, req.(*GetAgentVersionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RestoreAgentVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreAgentVersionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RestoreAgentVersion(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RestoreAgentVersion_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RestoreAgentVersion(ctx, req.(*RestoreAgentVersionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -380,6 +448,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateAgent",
 			Handler:    _AgentService_UpdateAgent_Handler,
+		},
+		{
+			MethodName: "GetAgentVersion",
+			Handler:    _AgentService_GetAgentVersion_Handler,
+		},
+		{
+			MethodName: "RestoreAgentVersion",
+			Handler:    _AgentService_RestoreAgentVersion_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

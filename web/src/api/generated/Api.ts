@@ -30,6 +30,11 @@ export interface AgentServicePublishAgentBody {
   comment?: string;
 }
 
+export interface AgentServiceRestoreAgentVersionBody {
+  /** @format int32 */
+  expectedRevision?: number;
+}
+
 export interface AgentServiceUpdateAgentBody {
   title?: string;
   name?: string;
@@ -101,6 +106,11 @@ export interface ScenarioServicePublishScenarioBody {
    */
   expectedRevision?: number;
   comment?: string;
+}
+
+export interface ScenarioServiceRestoreScenarioVersionBody {
+  /** @format int32 */
+  expectedRevision?: number;
 }
 
 export interface ScenarioServiceSaveScenarioSourceBody {
@@ -279,6 +289,10 @@ export interface V1GetAgentResponse {
   compatible?: boolean;
 }
 
+export interface V1GetAgentVersionResponse {
+  version?: V1AgentVersion;
+}
+
 export interface V1GetModelCatalogResponse {
   models?: V1AgentModel[];
 }
@@ -298,6 +312,11 @@ export interface V1GetProfileResponse {
 
 export interface V1GetScenarioResponse {
   scenario?: V1Scenario;
+}
+
+export interface V1GetScenarioVersionResponse {
+  /** Immutable configuration fixed by one release. */
+  version?: V1ScenarioVersion;
 }
 
 export interface V1GetVoiceSampleResponse {
@@ -462,7 +481,15 @@ export interface V1ResetPasswordRequest {
 
 export type V1ResetPasswordResponse = object;
 
+export interface V1RestoreAgentVersionResponse {
+  agent?: V1Agent;
+}
+
 export type V1RestoreOrganizationResponse = object;
+
+export interface V1RestoreScenarioVersionResponse {
+  scenario?: V1Scenario;
+}
 
 export type V1RevokeInvitationResponse = object;
 
@@ -1335,6 +1362,49 @@ export class Api<
     /**
      * No description
      *
+     * @tags AgentService
+     * @name AgentServiceGetAgentVersion
+     * @request GET:/api/v1/organizations/{organizationId}/agents/{agentId}/versions/{number}
+     */
+    agentServiceGetAgentVersion: (
+      organizationId: string,
+      agentId: string,
+      number: number,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1GetAgentVersionResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/agents/${agentId}/versions/${number}`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
+     * @name AgentServiceRestoreAgentVersion
+     * @request POST:/api/v1/organizations/{organizationId}/agents/{agentId}/versions/{number}/restore
+     */
+    agentServiceRestoreAgentVersion: (
+      organizationId: string,
+      agentId: string,
+      number: number,
+      body: AgentServiceRestoreAgentVersionBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1RestoreAgentVersionResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/agents/${agentId}/versions/${number}/restore`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
      * @tags IdentityService
      * @name IdentityServiceListAuditEvents
      * @request GET:/api/v1/organizations/{organizationId}/audit
@@ -1869,6 +1939,49 @@ export class Api<
       this.request<V1SaveScenarioSourceResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}/source`,
         method: "PUT",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceGetScenarioVersion
+     * @request GET:/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/versions/{number}
+     */
+    scenarioServiceGetScenarioVersion: (
+      organizationId: string,
+      scenarioId: string,
+      number: number,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1GetScenarioVersionResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}/versions/${number}`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceRestoreScenarioVersion
+     * @request POST:/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/versions/{number}/restore
+     */
+    scenarioServiceRestoreScenarioVersion: (
+      organizationId: string,
+      scenarioId: string,
+      number: number,
+      body: ScenarioServiceRestoreScenarioVersionBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1RestoreScenarioVersionResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}/versions/${number}/restore`,
+        method: "POST",
         body: body,
         type: ContentType.Json,
         format: "json",

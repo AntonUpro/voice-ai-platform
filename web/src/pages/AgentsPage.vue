@@ -89,6 +89,7 @@ const {
   conflict,
   save,
   reload,
+  restore,
   copy,
 } = useDraft<V1Agent>({
   initial: editable ? props.agent : undefined,
@@ -105,6 +106,12 @@ const {
     if (!data.agent) throw new Error()
     return data.agent
   },
+  restore: async (number, expectedRevision) =>
+    (
+      await identity.agentServiceRestoreAgentVersion(id, page, number, {
+        expectedRevision,
+      })
+    ).data.agent,
   apply(agent, reloaded) {
     if (!reloaded) return
     title.value = agent.title ?? ''
@@ -235,6 +242,7 @@ function submit() {
         :disabled="dirty || saving || conflict !== undefined"
         @reload="reload"
         @published="last = $event"
+        @restore="restore"
       />
     </template>
     <p v-else role="status">Агент недоступен.</p>

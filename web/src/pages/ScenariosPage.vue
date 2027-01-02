@@ -100,64 +100,84 @@ const formFields = () => ({
   mode: mode.value,
 })
 const definitions = () => ({ items: variables.value })
-const { last, saving, dirty, status, error, conflict, confirming, save, flush, reload, copy } =
-  useDraft<V1Scenario>({
-    initial: props.scenario && editable ? props.scenario : undefined,
-    run: props.run,
-    fields: () => [
-      title.value,
-      mode.value,
-      texts.value,
-      results.value,
-      variables.value,
-      sourceText.value,
-    ],
-    valid: () => !!title.value.trim(),
-    read: async () =>
-      (await identity.scenarioServiceGetScenario(id, page, { cache: 'no-store' })).data.scenario,
-    write: async (expectedRevision, confirmCustom) => {
-      const common = { title: title.value, variables: definitions(), expectedRevision }
-      if (view.value === 'json') {
-        const { data } = await identity.scenarioServiceSaveScenarioSource(id, page, {
-          ...common,
-          source: sourceText.value,
-          confirmCustom,
-        })
-        if (data.requiresConfirmation) return
-        if (!data.scenario) throw new Error()
-        return data.scenario
-      }
-      const { data } = await identity.scenarioServiceUpdateScenario(id, page, {
+const {
+  last,
+  saving,
+  dirty,
+  status,
+  error,
+  conflict,
+  confirming,
+  save,
+  flush,
+  reload,
+  restore,
+  copy,
+} = useDraft<V1Scenario>({
+  initial: props.scenario && editable ? props.scenario : undefined,
+  run: props.run,
+  fields: () => [
+    title.value,
+    mode.value,
+    texts.value,
+    results.value,
+    variables.value,
+    sourceText.value,
+  ],
+  valid: () => !!title.value.trim(),
+  read: async () =>
+    (await identity.scenarioServiceGetScenario(id, page, { cache: 'no-store' })).data.scenario,
+  write: async (expectedRevision, confirmCustom) => {
+    const common = {
+      title: title.value,
+      variables: definitions(),
+      expectedRevision,
+    }
+    if (view.value === 'json') {
+      const { data } = await identity.scenarioServiceSaveScenarioSource(id, page, {
         ...common,
-        ...formFields(),
+        source: sourceText.value,
+        confirmCustom,
       })
+      if (data.requiresConfirmation) return
       if (!data.scenario) throw new Error()
       return data.scenario
-    },
-    apply(scenario, reloaded) {
-      if (reloaded) title.value = scenario.title ?? ''
-      mode.value = scenario.mode ?? 'scripted'
-      sourceText.value = scenario.source ?? ''
-      if (!scenario.formAvailable) view.value = 'json'
-      texts.value = { ...scenario.texts }
-      results.value = Object.fromEntries(
-        endings.map((key) => [key, { ...scenario.results?.[key] }]),
-      )
-      variables.value = (scenario.variables?.items ?? []).map((v) => ({ ...v }))
-    },
-    copy: async () => {
-      const { data } = await identity.scenarioServiceDuplicateScenario(id, page, {
-        title: copyTitle(title.value),
-        snapshot: {
-          source: sourceText.value,
-          variables: definitions(),
-          ...(view.value === 'form' ? formFields() : {}),
-        },
+    }
+    const { data } = await identity.scenarioServiceUpdateScenario(id, page, {
+      ...common,
+      ...formFields(),
+    })
+    if (!data.scenario) throw new Error()
+    return data.scenario
+  },
+  restore: async (number, expectedRevision) =>
+    (
+      await identity.scenarioServiceRestoreScenarioVersion(id, page, number, {
+        expectedRevision,
       })
-      if (!data.scenario?.id) throw new Error()
-      return base + '/' + data.scenario.id
-    },
-  })
+    ).data.scenario,
+  apply(scenario, reloaded) {
+    if (reloaded) title.value = scenario.title ?? ''
+    mode.value = scenario.mode ?? 'scripted'
+    sourceText.value = scenario.source ?? ''
+    if (!scenario.formAvailable) view.value = 'json'
+    texts.value = { ...scenario.texts }
+    results.value = Object.fromEntries(endings.map((key) => [key, { ...scenario.results?.[key] }]))
+    variables.value = (scenario.variables?.items ?? []).map((v) => ({ ...v }))
+  },
+  copy: async () => {
+    const { data } = await identity.scenarioServiceDuplicateScenario(id, page, {
+      title: copyTitle(title.value),
+      snapshot: {
+        source: sourceText.value,
+        variables: definitions(),
+        ...(view.value === 'form' ? formFields() : {}),
+      },
+    })
+    if (!data.scenario?.id) throw new Error()
+    return base + '/' + data.scenario.id
+  },
+})
 const current = computed(() => last.value ?? props.scenario)
 const revision = computed(() => current.value?.revision)
 const validation = computed(() => current.value?.validation)
@@ -460,6 +480,7 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
         :describe="diagnostic"
         @reload="reload"
         @published="last = $event"
+        @restore="restore"
       />
       <ScenarioPreview
         :custom="!formAvailable"

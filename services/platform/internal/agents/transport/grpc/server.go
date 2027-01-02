@@ -76,8 +76,7 @@ func agent(a app.Agent) *pb.Agent {
 	}
 	if v := a.Published; v != nil {
 		out.Status = "published"
-		out.Published = &pb.AgentVersion{Number: v.Number, Name: v.Name, Speech: speechMessage(v.Speech), Behavior: behaviorMessage(v.Behavior),
-			PublishedAt: timestamppb.New(v.PublishedAt), Author: v.Author, Comment: v.Comment}
+		out.Published = version(v)
 		if a.Revision > 0 {
 			changed := a.HasUnpublishedChanges()
 			out.HasUnpublishedChanges = &changed
@@ -137,4 +136,25 @@ func (s *Server) UpdateAgent(ctx context.Context, r *pb.UpdateAgentRequest) (*pb
 		return nil, rpcError(err)
 	}
 	return &pb.UpdateAgentResponse{Agent: agent(a)}, nil
+}
+
+func version(v *app.Version) *pb.AgentVersion {
+	return &pb.AgentVersion{Number: v.Number, Name: v.Name, Speech: speechMessage(v.Speech), Behavior: behaviorMessage(v.Behavior),
+		PublishedAt: timestamppb.New(v.PublishedAt), Author: v.Author, Comment: v.Comment}
+}
+
+func (s *Server) GetAgentVersion(ctx context.Context, r *pb.GetAgentVersionRequest) (*pb.GetAgentVersionResponse, error) {
+	v, err := s.Service.Version(ctx, token(ctx), r.OrganizationId, r.AgentId, r.Number)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.GetAgentVersionResponse{Version: version(&v)}, nil
+}
+
+func (s *Server) RestoreAgentVersion(ctx context.Context, r *pb.RestoreAgentVersionRequest) (*pb.RestoreAgentVersionResponse, error) {
+	draft, err := s.Service.Restore(ctx, token(ctx), r.OrganizationId, r.AgentId, r.Number, r.ExpectedRevision)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.RestoreAgentVersionResponse{Agent: agent(draft)}, nil
 }

@@ -19,14 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ScenarioService_ListScenarios_FullMethodName      = "/platform.v1.ScenarioService/ListScenarios"
-	ScenarioService_CreateScenario_FullMethodName     = "/platform.v1.ScenarioService/CreateScenario"
-	ScenarioService_GetScenario_FullMethodName        = "/platform.v1.ScenarioService/GetScenario"
-	ScenarioService_UpdateScenario_FullMethodName     = "/platform.v1.ScenarioService/UpdateScenario"
-	ScenarioService_DuplicateScenario_FullMethodName  = "/platform.v1.ScenarioService/DuplicateScenario"
-	ScenarioService_SaveScenarioSource_FullMethodName = "/platform.v1.ScenarioService/SaveScenarioSource"
-	ScenarioService_PublishScenario_FullMethodName    = "/platform.v1.ScenarioService/PublishScenario"
-	ScenarioService_PreviewScenario_FullMethodName    = "/platform.v1.ScenarioService/PreviewScenario"
+	ScenarioService_ListScenarios_FullMethodName          = "/platform.v1.ScenarioService/ListScenarios"
+	ScenarioService_CreateScenario_FullMethodName         = "/platform.v1.ScenarioService/CreateScenario"
+	ScenarioService_GetScenario_FullMethodName            = "/platform.v1.ScenarioService/GetScenario"
+	ScenarioService_UpdateScenario_FullMethodName         = "/platform.v1.ScenarioService/UpdateScenario"
+	ScenarioService_DuplicateScenario_FullMethodName      = "/platform.v1.ScenarioService/DuplicateScenario"
+	ScenarioService_SaveScenarioSource_FullMethodName     = "/platform.v1.ScenarioService/SaveScenarioSource"
+	ScenarioService_PublishScenario_FullMethodName        = "/platform.v1.ScenarioService/PublishScenario"
+	ScenarioService_PreviewScenario_FullMethodName        = "/platform.v1.ScenarioService/PreviewScenario"
+	ScenarioService_GetScenarioVersion_FullMethodName     = "/platform.v1.ScenarioService/GetScenarioVersion"
+	ScenarioService_RestoreScenarioVersion_FullMethodName = "/platform.v1.ScenarioService/RestoreScenarioVersion"
 )
 
 // ScenarioServiceClient is the client API for ScenarioService service.
@@ -41,6 +43,8 @@ type ScenarioServiceClient interface {
 	SaveScenarioSource(ctx context.Context, in *SaveScenarioSourceRequest, opts ...grpc.CallOption) (*SaveScenarioSourceResponse, error)
 	PublishScenario(ctx context.Context, in *PublishScenarioRequest, opts ...grpc.CallOption) (*PublishScenarioResponse, error)
 	PreviewScenario(ctx context.Context, in *PreviewScenarioRequest, opts ...grpc.CallOption) (*PreviewScenarioResponse, error)
+	GetScenarioVersion(ctx context.Context, in *GetScenarioVersionRequest, opts ...grpc.CallOption) (*GetScenarioVersionResponse, error)
+	RestoreScenarioVersion(ctx context.Context, in *RestoreScenarioVersionRequest, opts ...grpc.CallOption) (*RestoreScenarioVersionResponse, error)
 }
 
 type scenarioServiceClient struct {
@@ -131,6 +135,26 @@ func (c *scenarioServiceClient) PreviewScenario(ctx context.Context, in *Preview
 	return out, nil
 }
 
+func (c *scenarioServiceClient) GetScenarioVersion(ctx context.Context, in *GetScenarioVersionRequest, opts ...grpc.CallOption) (*GetScenarioVersionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetScenarioVersionResponse)
+	err := c.cc.Invoke(ctx, ScenarioService_GetScenarioVersion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *scenarioServiceClient) RestoreScenarioVersion(ctx context.Context, in *RestoreScenarioVersionRequest, opts ...grpc.CallOption) (*RestoreScenarioVersionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreScenarioVersionResponse)
+	err := c.cc.Invoke(ctx, ScenarioService_RestoreScenarioVersion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ScenarioServiceServer is the server API for ScenarioService service.
 // All implementations must embed UnimplementedScenarioServiceServer
 // for forward compatibility.
@@ -143,6 +167,8 @@ type ScenarioServiceServer interface {
 	SaveScenarioSource(context.Context, *SaveScenarioSourceRequest) (*SaveScenarioSourceResponse, error)
 	PublishScenario(context.Context, *PublishScenarioRequest) (*PublishScenarioResponse, error)
 	PreviewScenario(context.Context, *PreviewScenarioRequest) (*PreviewScenarioResponse, error)
+	GetScenarioVersion(context.Context, *GetScenarioVersionRequest) (*GetScenarioVersionResponse, error)
+	RestoreScenarioVersion(context.Context, *RestoreScenarioVersionRequest) (*RestoreScenarioVersionResponse, error)
 	mustEmbedUnimplementedScenarioServiceServer()
 }
 
@@ -176,6 +202,12 @@ func (UnimplementedScenarioServiceServer) PublishScenario(context.Context, *Publ
 }
 func (UnimplementedScenarioServiceServer) PreviewScenario(context.Context, *PreviewScenarioRequest) (*PreviewScenarioResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PreviewScenario not implemented")
+}
+func (UnimplementedScenarioServiceServer) GetScenarioVersion(context.Context, *GetScenarioVersionRequest) (*GetScenarioVersionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetScenarioVersion not implemented")
+}
+func (UnimplementedScenarioServiceServer) RestoreScenarioVersion(context.Context, *RestoreScenarioVersionRequest) (*RestoreScenarioVersionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreScenarioVersion not implemented")
 }
 func (UnimplementedScenarioServiceServer) mustEmbedUnimplementedScenarioServiceServer() {}
 func (UnimplementedScenarioServiceServer) testEmbeddedByValue()                         {}
@@ -342,6 +374,42 @@ func _ScenarioService_PreviewScenario_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ScenarioService_GetScenarioVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetScenarioVersionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ScenarioServiceServer).GetScenarioVersion(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ScenarioService_GetScenarioVersion_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ScenarioServiceServer).GetScenarioVersion(ctx, req.(*GetScenarioVersionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ScenarioService_RestoreScenarioVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreScenarioVersionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ScenarioServiceServer).RestoreScenarioVersion(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ScenarioService_RestoreScenarioVersion_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ScenarioServiceServer).RestoreScenarioVersion(ctx, req.(*RestoreScenarioVersionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ScenarioService_ServiceDesc is the grpc.ServiceDesc for ScenarioService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -380,6 +448,14 @@ var ScenarioService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PreviewScenario",
 			Handler:    _ScenarioService_PreviewScenario_Handler,
+		},
+		{
+			MethodName: "GetScenarioVersion",
+			Handler:    _ScenarioService_GetScenarioVersion_Handler,
+		},
+		{
+			MethodName: "RestoreScenarioVersion",
+			Handler:    _ScenarioService_RestoreScenarioVersion_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

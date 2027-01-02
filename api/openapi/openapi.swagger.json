@@ -758,6 +758,100 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/agents/{agentId}/versions/{number}": {
+      "get": {
+        "operationId": "AgentService_GetAgentVersion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetAgentVersionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/agents/{agentId}/versions/{number}/restore": {
+      "post": {
+        "operationId": "AgentService_RestoreAgentVersion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RestoreAgentVersionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AgentServiceRestoreAgentVersionBody"
+            }
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/audit": {
       "get": {
         "operationId": "IdentityService_ListAuditEvents",
@@ -1753,6 +1847,100 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/versions/{number}": {
+      "get": {
+        "operationId": "ScenarioService_GetScenarioVersion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetScenarioVersionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "scenarioId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/versions/{number}/restore": {
+      "post": {
+        "operationId": "ScenarioService_RestoreScenarioVersion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RestoreScenarioVersionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "scenarioId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScenarioServiceRestoreScenarioVersionBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/voice-preview": {
       "post": {
         "operationId": "AgentService_PreviewVoice",
@@ -1855,6 +2043,15 @@
         },
         "comment": {
           "type": "string"
+        }
+      }
+    },
+    "AgentServiceRestoreAgentVersionBody": {
+      "type": "object",
+      "properties": {
+        "expectedRevision": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -2000,6 +2197,15 @@
         },
         "comment": {
           "type": "string"
+        }
+      }
+    },
+    "ScenarioServiceRestoreScenarioVersionBody": {
+      "type": "object",
+      "properties": {
+        "expectedRevision": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -2378,6 +2584,14 @@
         }
       }
     },
+    "v1GetAgentVersionResponse": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "$ref": "#/definitions/v1AgentVersion"
+        }
+      }
+    },
     "v1GetModelCatalogResponse": {
       "type": "object",
       "properties": {
@@ -2422,6 +2636,14 @@
       "properties": {
         "scenario": {
           "$ref": "#/definitions/v1Scenario"
+        }
+      }
+    },
+    "v1GetScenarioVersionResponse": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "$ref": "#/definitions/v1ScenarioVersion"
         }
       }
     },
@@ -2804,8 +3026,24 @@
     "v1ResetPasswordResponse": {
       "type": "object"
     },
+    "v1RestoreAgentVersionResponse": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "$ref": "#/definitions/v1Agent"
+        }
+      }
+    },
     "v1RestoreOrganizationResponse": {
       "type": "object"
+    },
+    "v1RestoreScenarioVersionResponse": {
+      "type": "object",
+      "properties": {
+        "scenario": {
+          "$ref": "#/definitions/v1Scenario"
+        }
+      }
     },
     "v1RevokeInvitationResponse": {
       "type": "object"

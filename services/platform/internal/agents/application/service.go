@@ -40,6 +40,8 @@ type Drafts interface {
 	List(context.Context) ([]Agent, error)
 	Get(context.Context, string) (Agent, error)
 	CreateWithAudit(context.Context, Agent) (Agent, error)
+	Version(context.Context, string, int32) (Version, error)
+	RestoreWithAudit(context.Context, Agent, int32) (Agent, error)
 	PublishWithAudit(context.Context, Agent, string) (Agent, error)
 	Update(context.Context, Agent) (Agent, error)
 }

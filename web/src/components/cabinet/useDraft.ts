@@ -4,7 +4,11 @@ import { requestError } from '../../api/identity'
 import type { Run } from './cabinet'
 
 export type SaveStatus = 'idle' | 'dirty' | 'saved' | 'loaded'
-export type DraftInfo = { revision?: number; updatedAt?: string; updatedBy?: string }
+export type DraftInfo = {
+  revision?: number
+  updatedAt?: string
+  updatedBy?: string
+}
 export const copyTitle = (title: string) => [...title.trim()].slice(0, 248).join('') + ' (копия)'
 
 export function useDraft<T extends DraftInfo>(options: {
@@ -14,6 +18,7 @@ export function useDraft<T extends DraftInfo>(options: {
   valid: () => boolean
   read: () => Promise<T | undefined>
   write: (revision: number, confirm: boolean) => Promise<T | undefined>
+  restore: (number: number, revision: number) => Promise<T | undefined>
   apply: (value: T, reloaded: boolean) => void
   copy: () => Promise<string>
 }) {
@@ -126,7 +131,7 @@ export function useDraft<T extends DraftInfo>(options: {
     }
   }
 
-  async function persist(confirm: boolean) {
+  async function persist(confirm: boolean, version?: number) {
     window.clearTimeout(timer)
     confirming.value = false
     if (disposed || conflict.value !== undefined || !last.value?.revision) return
@@ -138,7 +143,10 @@ export function useDraft<T extends DraftInfo>(options: {
     saving.value = true
     error.value = ''
     try {
-      const value = await options.write(last.value.revision, confirm)
+      const value = version
+        ? await options.restore(version, last.value.revision)
+        : await options.write(last.value.revision, confirm)
+      if (version && !value) throw new Error()
       if (disposed) return
       if (!value) {
         confirming.value = sent === generation
@@ -147,8 +155,10 @@ export function useDraft<T extends DraftInfo>(options: {
       if (!value.revision) throw new Error()
       // A later edit needs the new revision but must keep its own fields.
       last.value = value
-      if (sent === generation) {
-        apply(value, false)
+      if (version && sent !== generation) {
+        conflict.value = value
+      } else if (sent === generation) {
+        apply(value, !!version)
         status.value = 'saved'
       }
     } catch (reason) {
@@ -174,6 +184,14 @@ export function useDraft<T extends DraftInfo>(options: {
     return pending
   }
 
+  function restore(number: number) {
+    if (dirty.value || saving.value || pending || conflict.value !== undefined) return
+    pending = persist(false, number).finally(() => {
+      pending = undefined
+    })
+    return pending
+  }
+
   function copy() {
     window.clearTimeout(timer)
     confirming.value = false
@@ -186,5 +204,18 @@ export function useDraft<T extends DraftInfo>(options: {
     }, '')
   }
 
-  return { last, conflict, dirty, saving, status, error, confirming, save, flush, reload, copy }
+  return {
+    last,
+    conflict,
+    dirty,
+    saving,
+    status,
+    error,
+    confirming,
+    save,
+    flush,
+    reload,
+    restore,
+    copy,
+  }
 }

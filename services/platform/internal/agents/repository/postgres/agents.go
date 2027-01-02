@@ -152,3 +152,24 @@ func (r Repository) FinishPreview(ctx context.Context, org, id string, used bool
 		return err
 	})
 }
+
+func (d drafts) Version(ctx context.Context, id string, number int32) (app.Version, error) {
+	var v app.Version
+	err := d.tx.QueryRow(ctx, `SELECT number,configuration,author_name,published_at,comment
+ FROM agent_versions WHERE organization_id=$1 AND agent_id=$2 AND number=$3`, d.org, id, number).
+		Scan(&v.Number, &v.Configuration, &v.Author, &v.PublishedAt, &v.Comment)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return v, app.ErrNotFound
+	}
+	return v, err
+}
+
+func (d drafts) RestoreWithAudit(ctx context.Context, draft app.Agent, number int32) (app.Agent, error) {
+	saved, err := d.Update(ctx, draft)
+	if err != nil {
+		return saved, err
+	}
+	_, err = d.tx.Exec(ctx, `INSERT INTO organization_events(organization_id,actor_id,action,object_type,object_id,object_version,occurred_at,success)
+ VALUES ($1,$2,'restore_agent_version','agent',$3,$4,clock_timestamp(),true)`, d.org, d.user, draft.ID, number)
+	return saved, err
+}

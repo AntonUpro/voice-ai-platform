@@ -82,3 +82,49 @@ func (a Agent) visibleTo(role domain.Role) (Agent, bool) {
 	}
 	return Agent{ID: a.ID, Title: a.Title, Description: a.Description, Name: v.Name, Speech: v.Speech, Behavior: v.Behavior, Published: v}, true
 }
+
+func (s Service) Version(ctx context.Context, token, org, id string, number int32) (Version, error) {
+	var out Version
+	err := s.Repository.WithOrganization(ctx, token, org, false, func(role domain.Role, d Drafts) error {
+		if !role.Allows(domain.ViewDrafts) {
+			return identity.ErrForbidden
+		}
+		if !organization.ValidID(id) || number < 1 {
+			return ErrNotFound
+		}
+		var err error
+		out, err = d.Version(ctx, id, number)
+		return err
+	})
+	return out, err
+}
+
+func (s Service) Restore(ctx context.Context, token, org, id string, number, revision int32) (Agent, error) {
+	var out Agent
+	err := s.Repository.WithOrganization(ctx, token, org, true, func(role domain.Role, d Drafts) error {
+		if !role.Allows(domain.EditAgentsAndScenarios) {
+			return identity.ErrForbidden
+		}
+		if !organization.ValidID(id) || number < 1 {
+			return ErrNotFound
+		}
+		if revision < 1 {
+			return ErrInvalid
+		}
+		draft, err := d.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if draft.Revision != revision {
+			return ErrConflict
+		}
+		v, err := d.Version(ctx, id, number)
+		if err != nil {
+			return err
+		}
+		draft.Name, draft.Speech, draft.Behavior = v.Name, v.Speech, v.Behavior
+		out, err = d.RestoreWithAudit(ctx, draft, number)
+		return err
+	})
+	return out, err
+}

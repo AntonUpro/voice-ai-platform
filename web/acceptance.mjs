@@ -1019,15 +1019,23 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   await button(tab, 'Подтвердить публикацию').click()
   await see(tab, 'Опубликована версия 2')
   assert.equal((await current()).published.name, 'Евгений')
-  // Return to the operator's preview settings without changing v2.
-  assert.equal((await update({ speech: reset })).published.speech.voice, 'eugene')
+  await update({ name: 'Незавершённая правка' })
+  await tab.reload()
+  await checkHistoryAccess(viewer, item, false)
+  await checkHistory(tab, item, 'agent', agents + '/' + id)
+  // Return to the operator's preview settings without changing v3.
+  assert.equal((await update({ speech: reset })).published.speech.voice, 'aidar')
   return async () => {
     await denied()
     await catalog(reader, boris.id)
     const operator = (await (await reader.request.get(item)).json()).agent
+    await checkHistoryAccess(reader, item, true)
     assert.equal(operator.published.author, 'Boris')
     await reader.goto(tab.url())
     await see(reader, 'Доставка')
+    await button(reader, 'История версий').click()
+    await reader.locator('.history table').waitFor()
+    assert.equal(await reader.locator('.history table button').count(), 0)
     assert.ok(await field(reader, 'allowInterruption').isDisabled())
     assert.equal(
       await field(reader, 'classificationContext').inputValue(),
@@ -1043,6 +1051,78 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
     assert.equal(await button(reader, 'Сохранить черновик').count(), 0)
     console.log('Agents, audit, concurrent saves, organization and role isolation passed')
   }
+}
+
+async function checkHistory(tab, url, kind, foreign) {
+  const read = async () => (await (await tab.request.get(url)).json())[kind]
+  const version = async (n) =>
+    (await (await tab.request.get(url + '/versions/' + n)).json()).version
+  const first = await version(1)
+  const second = await version(2)
+  const before = await read()
+  assert.deepEqual(second, before.published)
+  const restore = (path, expectedRevision) =>
+    tab.request.post(path + '/versions/1/restore', {
+      headers: { Origin: origin },
+      data: { expectedRevision },
+    })
+  assert.equal((await tab.request.get(foreign + '/versions/1')).status(), 404)
+  assert.equal((await restore(foreign, before.revision)).status(), 404)
+  assert.equal((await restore(url, before.revision - 1)).status(), 409)
+  await button(tab, 'История версий').click()
+  const action = button(tab, 'Восстановить версию 1')
+  await action.waitFor()
+  assert.ok(await tab.locator('.history tr.changed').count())
+  tab.once('dialog', (d) => d.dismiss())
+  await action.click()
+  assert.deepEqual(await read(), before)
+  const response = tab.waitForResponse((r) => r.url().endsWith('/versions/1/restore'))
+  tab.once('dialog', (d) => d.accept())
+  await action.click()
+  assert.equal((await response).status(), 200)
+  await see(tab, 'Есть неопубликованные изменения')
+  const restored = await read()
+  assert.equal(restored.revision, before.revision + 1)
+  assert.equal(restored.title, before.title)
+  assert.deepEqual(restored.published, second)
+  assert.equal((await tab.request.get(url + '/versions/3')).status(), 404)
+  await button(tab, 'Проверить перед публикацией').click()
+  await button(tab, 'Подтвердить публикацию').click()
+  await see(tab, 'Опубликована версия 3')
+  const third = await version(3)
+  assert.equal(third.number, 3)
+  for (const key of kind === 'agent'
+    ? ['name', 'speech', 'behavior']
+    : ['mode', 'language', 'source', 'variables', 'results'])
+    assert.deepEqual(third[key], first[key])
+  assert.deepEqual(await version(1), first)
+  assert.deepEqual(await version(2), second)
+  const attempts = await Promise.all([
+    restore(url, restored.revision),
+    restore(url, restored.revision),
+  ])
+  assert.deepEqual(attempts.map((r) => r.status()).sort(), [200, 409])
+  const log = await (await tab.request.get(url.split('/' + kind + 's/')[0] + '/audit')).json()
+  assert.deepEqual(
+    log.events
+      .filter((e) => e.action === 'restore_' + kind + '_version' && e.objectId === before.id)
+      .map((e) => e.objectVersion),
+    [1, 1],
+  )
+}
+
+async function checkHistoryAccess(page, url, operator) {
+  const path = url + '/versions/1'
+  assert.equal((await page.request.get(path)).status(), operator ? 200 : 403)
+  assert.equal(
+    (
+      await page.request.post(path + '/restore', {
+        headers: { Origin: origin },
+        data: { expectedRevision: 1 },
+      })
+    ).status(),
+    403,
+  )
 }
 
 async function checkScenarioPublication(anna, boris, admin, viewer) {
@@ -1193,7 +1273,6 @@ async function checkScenarioPublication(anna, boris, admin, viewer) {
   assert.ok(v2.published.source.includes('Вопрос после просмотра'))
   assert.ok(!v1.published.source.includes('Вопрос после просмотра'))
   assert.equal(v2.hasUnpublishedChanges, false)
-  await tab.close()
 
   const log = await (await admin.request.get(api(anna.id) + '/audit')).json()
   const versions = (id) =>
@@ -1206,6 +1285,9 @@ async function checkScenarioPublication(anna, boris, admin, viewer) {
   assert.ok(!JSON.stringify(log).includes('Вопрос после просмотра'))
   assert.ok(!JSON.stringify(log).includes('Второй выпуск'))
 
+  await checkHistory(tab, shopUrl, 'scenario', api(boris.id) + '/scenarios/' + shop.id)
+  await tab.close()
+
   // Only the owner and administrators release. Another organization is untouched.
   const mine = await create(boris.page, api(boris.id) + '/scenarios', {
     ...order,
@@ -1217,16 +1299,21 @@ async function checkScenarioPublication(anna, boris, admin, viewer) {
     assert.equal((await read(boris.page, mineUrl)).status, 'draft')
   }
   await denied()
+  await checkHistoryAccess(viewer, mineUrl, false)
   console.log('Scenario publication, versions and audit passed')
   return async () => {
     await denied()
     assert.equal((await publish(boris.page, mineUrl, 1, 'Выпуск владельца')).status(), 200)
+    await checkHistoryAccess(viewer, mineUrl, true)
     const seen = await read(viewer, mineUrl)
     assert.equal(seen.published.number, 1)
     assert.equal(seen.published.author, 'Boris')
     const operatorTab = await viewer.context().newPage()
     await operatorTab.goto('/app/organizations/' + boris.id + '/scenarios/' + mine.id)
     await see(operatorTab, 'Опубликована версия 1')
+    await button(operatorTab, 'История версий').click()
+    await operatorTab.locator('.history table').waitFor()
+    assert.equal(await operatorTab.locator('.history table button').count(), 0)
     assert.equal(await button(operatorTab, 'Проверить перед публикацией').count(), 0)
     await operatorTab.close()
     console.log('Scenario publication is closed to operators and viewers')

@@ -8,6 +8,8 @@ defineEmits<{ change: [token?: string] }>()
 const actions: Record<string, string> = {
   create_scenario: 'Создание сценария',
   create_agent: 'Создание агента',
+  restore_agent_version: 'Восстановление версии агента',
+  restore_scenario_version: 'Восстановление версии сценария',
   publish_agent: 'Публикация агента',
   publish_scenario: 'Публикация сценария',
   create_organization: 'Создание организации',

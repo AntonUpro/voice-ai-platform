@@ -81,6 +81,8 @@ type Drafts interface {
 	Get(context.Context, string) (Draft, error)
 	Update(context.Context, Draft) (Draft, error)
 	CreateWithAudit(context.Context, Draft) (Draft, error)
+	Version(context.Context, string, int32) (Version, error)
+	RestoreWithAudit(context.Context, Draft, int32) (Draft, error)
 	PublishWithAudit(context.Context, Draft, Configuration, string) (Draft, error)
 }
 

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { identity, requestError } from '../../api/identity'
 import type { V1Scenario, V1ScenarioDiagnostic } from '../../api/generated/Api'
+import VersionHistory from './VersionHistory.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiField from '../ui/UiField.vue'
 
@@ -12,7 +13,11 @@ const props = defineProps<{
   disabled: boolean
   describe: (issue: V1ScenarioDiagnostic) => string
 }>()
-const emit = defineEmits<{ published: [scenario: V1Scenario]; reload: [] }>()
+const emit = defineEmits<{
+  published: [scenario: V1Scenario]
+  restore: [number: number]
+  reload: []
+}>()
 const review = ref<V1Scenario>()
 const busy = ref(false)
 const stale = ref(false)
@@ -36,7 +41,18 @@ function settings(source: string | undefined, rest: Partial<V1Scenario>) {
     .sort()
     .join('\n')
   const variables = (rest.variables?.items ?? [])
-    .map((v) => v.name + ' · ' + v.type + (v.required ? ' · обязательная' : ''))
+    .map((v) =>
+      [
+        v.name,
+        v.type,
+        v.required ? 'обязательная' : 'необязательная',
+        v.description,
+        v.example && 'Пример ' + v.example,
+        v.defaultValue && 'По умолчанию ' + v.defaultValue,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    )
     .join('\n')
   return {
     values: {
@@ -46,8 +62,27 @@ function settings(source: string | undefined, rest: Partial<V1Scenario>) {
       Результаты: results || '—',
       'Параметры графа': JSON.stringify(other),
     } as Record<string, string | undefined>,
-    steps: Object.fromEntries(Object.entries(nodes).map(([id, n]) => [id, JSON.stringify(n)])),
+    steps: Object.fromEntries(
+      Object.entries(nodes).map(([id, n]) => [id, JSON.stringify(n, null, 2)]),
+    ),
   }
+}
+async function readVersion(number: number) {
+  const { data } = await identity.scenarioServiceGetScenarioVersion(
+    props.org,
+    props.scenario.id!,
+    number,
+    { cache: 'no-store' },
+  )
+  const v = data.version
+  if (!v) throw new Error()
+  const { values, steps } = settings(v.source, v)
+  const fields: Record<string, string | undefined> = {
+    ...values,
+    Язык: v.language,
+  }
+  for (const [id, step] of Object.entries(steps)) fields['Шаг ' + id] = step
+  return { ...v, fields }
 }
 const changes = computed(() => {
   const draft = settings(review.value?.source, review.value ?? {})
@@ -217,6 +252,15 @@ async function publish() {
         >Проверить перед публикацией</UiButton
       >
     </template>
+    <VersionHistory
+      v-if="version?.number && scenario.revision"
+      :key="version.number"
+      :latest="version.number"
+      :read="readVersion"
+      :editable="editable"
+      :disabled="disabled || busy"
+      @restore="emit('restore', $event)"
+    />
   </section>
 </template>
 
