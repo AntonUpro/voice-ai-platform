@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
@@ -38,7 +39,7 @@ async function user(browser, name, width) {
   await context.route('https://**', (route) => route.abort())
   const page = await context.newPage()
   const email = name.toLowerCase() + '@example.invalid'
-  await page.goto('/register')
+  await page.goto('/register', { timeout: 30000 })
   for (const [key, value] of Object.entries({
     name,
     email,
@@ -1273,6 +1274,243 @@ async function checkLinks(anna, boris, admin, viewer) {
   }
 }
 
+async function checkOrderJourney(admin, org) {
+  const tab = await admin.context().newPage()
+  await tab.setViewportSize({ width: 1280, height: 900 })
+  const root = '/app/organizations/' + org
+  const publish = async (number) => {
+    await button(tab, 'Проверить перед публикацией').click()
+    await button(tab, 'Подтвердить публикацию').click()
+    await see(tab, 'Опубликована версия ' + number)
+  }
+  const agentTitle = 'Помощник доставки'
+  await tab.goto(root + '/agents')
+  await button(tab, 'Создать агента').click()
+  await field(tab, 'title').fill(agentTitle)
+  await field(tab, 'name').fill('Иван')
+  await field(tab, 'classificationContext').fill('Контекст магазина')
+  await button(tab, 'Сохранить черновик').click()
+  await tab.waitForURL(/agents\/[a-f0-9-]{36}$/)
+  const agent = tab.url()
+  const agentId = agent.split('/').at(-1)
+  await field(tab, 'previewText').fill('Привет')
+  await button(tab, 'Прослушать свой текст').click()
+  await tab.waitForFunction(
+    () => document.querySelector('audio[aria-label="Свой текст"]')?.currentTime > 0,
+  )
+
+  await tab.getByRole('link', { name: 'Сценарии', exact: true }).click()
+  await tab.getByRole('link', { name: 'Шаблоны' }).click()
+  await field(tab, 'title').fill('Проверка заказа')
+  await button(tab, 'Создать черновик').click()
+  await tab.waitForURL(/scenarios\/[a-f0-9-]{36}$/)
+  const scenario = tab.url()
+  const links = tab.getByRole('region', { name: 'Связи' })
+  await links.getByLabel('Выберите агента').selectOption(agentId)
+  await button(links, 'Подключить').click()
+  await see(links, agentTitle)
+
+  const original = 'Здравствуйте! Подтверждаете заказ?'
+  const checkPair = async (version, greeting = original) => {
+    await tab.goto(scenario)
+    await see(tab, agentTitle)
+    await tab.getByText('Конфигурация запуска', { exact: true }).click()
+    const versions = tab.getByRole('combobox', {
+      name: 'Версия сценария',
+      exact: true,
+    })
+    if (version !== null) await versions.selectOption(String(version))
+    await button(tab, 'Проверить конфигурацию').click()
+    const label = version === null ? 'Агент · черновик 1' : 'Агент v1'
+    await tab
+      .getByText(new RegExp(label + ', сценарий ' + (version ? 'v' + version : '· черновик')))
+      .waitFor()
+    const chat = tab.locator('.chat')
+    for (const [answer, result] of [
+      ['да', 'customer_agreed'],
+      ['нет', 'order_declined'],
+    ]) {
+      await button(chat, answer === 'да' ? 'Начать проверку' : 'Начать заново').click()
+      await see(chat, greeting)
+      await chat.getByLabel('Ответ абонента').fill(answer)
+      await button(chat, 'Ответить').click()
+      await chat.getByRole('status').filter({ hasText: result }).waitFor()
+    }
+  }
+  await checkPair(null)
+  await tab.goto(agent)
+  await publish(1)
+  await tab.goto(scenario)
+  await publish(1)
+  await checkPair(1)
+  await tab.goto(scenario)
+  await field(tab, 'greeting').fill('Добрый вечер!')
+  await button(tab, 'Сохранить черновик').click()
+  await see(tab, 'Черновик сохранён')
+  const changed = 'Добрый вечер! Подтверждаете заказ?'
+  await checkPair(0, changed)
+  await checkPair(1)
+  await tab.goto(scenario)
+  await publish(2)
+  await checkPair(2, changed)
+  await tab.goto(scenario)
+  await button(tab, 'История версий').click()
+  tab.once('dialog', (dialog) => dialog.accept())
+  await button(tab, 'Восстановить версию 1').click()
+  await see(tab, 'Есть неопубликованные изменения')
+  await publish(3)
+  await checkPair(2, changed)
+  await checkPair(3)
+  await tab.goto(scenario)
+  await button(tab, 'Архивировать').click()
+  await tab.waitForURL('**/scenarios/archive')
+  await tab.getByText('Проверка заказа', { exact: true }).first().click()
+  await button(tab, 'Вернуть в работу').click()
+  await tab.waitForURL('**/scenarios')
+  await checkPair(3)
+  await tab.close()
+  console.log('Order journey through drafts, releases, rollback and archive passed')
+  return { agentId, scenarioId: scenario.split('/').at(-1) }
+}
+
+// Capture actual cabinet responses for Session.Run on the same graphs and inputs.
+async function captureDialogues(tab, org, order) {
+  const post = async (path, data) => {
+    const response = await tab.request.post(api(org) + path, {
+      headers: { Origin: origin },
+      data,
+    })
+    assert.equal(response.status(), 200, path)
+    return response.json()
+  }
+  const finish = (text, code) => ({
+    type: 'finish',
+    text,
+    result: { code, name: text },
+  })
+  const nodes = {
+    ask: {
+      type: 'question',
+      text: 'Подтверждаете заказ?',
+      transitions: {
+        yes: 'when',
+        no: 'refused',
+        unknown: 'ask',
+        repeat: 'ask',
+        silence: 'silent',
+      },
+    },
+    when: {
+      type: 'question',
+      text: 'Удобно завтра?',
+      transitions: {
+        yes: 'agreed',
+        no: 'moved',
+        unknown: 'unclear',
+        repeat: 'when',
+      },
+    },
+    agreed: finish('До завтра', 'agreed'),
+    moved: finish('Перенос', 'moved'),
+    refused: finish('Отказ', 'refused'),
+    silent: finish('Нет ответа', 'silent'),
+    unclear: finish('Нет решения', 'unclear'),
+  }
+  const cases = []
+  const capture = async (label, graph, selection, name, answers) => {
+    let { simulation } = await post('/simulations', selection)
+    const replies = [simulation.text]
+    const events = []
+    for (const text of answers) {
+      const kind = text === null ? 'silence' : text === 'повторите' ? 'repeat' : 'text'
+      events.push(text === null ? { type: 'silence' } : { type: 'text', text })
+      const result = await post('/simulations/' + simulation.id + '/events', {
+        kind,
+        text: kind === 'text' ? text : '',
+        eventId: 'turn-' + events.length,
+        expectedPosition: simulation.position,
+      })
+      simulation = result.simulation
+      if (simulation.text) replies.push(simulation.text)
+    }
+    assert.equal(simulation.result?.code ?? simulation.outcome, name, label)
+    assert.equal(simulation.modelFailed, name === 'unclear')
+    const { currentStep, path } = simulation.debug
+    assert.equal(path.length, answers.length + 1)
+    if (label === 'hybrid' && name === 'agreed') assert.equal(path[1].decisionSource, 'model')
+    const want = {
+      replies,
+      node: currentStep,
+      outcome: simulation.outcome,
+      intent: simulation.intent,
+      result: simulation.result,
+      model_failed: simulation.modelFailed,
+    }
+    // With no silence edge Run returns ErrSilence at the unanswered question.
+    if (name === 'no_response') {
+      assert.equal(want.intent, 'unknown')
+      assert.equal(want.node, '')
+      want.node = path.at(-1).fromStep
+      want.reason = 'silence'
+      want.outcome = ''
+      want.intent = ''
+    }
+    cases.push({
+      name: label + '/' + name,
+      input: { scenario: graph, events },
+      want,
+    })
+  }
+  // After publishing v3, reload each older graph by its immutable version.
+  for (const scenarioVersion of [1, 2]) {
+    const url = api(org) + '/scenarios/' + order.scenarioId + '/versions/' + scenarioVersion
+    const response = await tab.request.get(url)
+    assert.equal(response.status(), 200)
+    const { version } = await response.json()
+    await capture(
+      'published-v' + scenarioVersion,
+      JSON.parse(version.source),
+      { ...order, agentVersion: 1, scenarioVersion },
+      'customer_agreed',
+      ['да'],
+    )
+  }
+  for (const mode of ['scripted', 'hybrid']) {
+    const graph = {
+      mode,
+      start_node: 'ask',
+      max_steps: 3,
+      max_clarifications: 1,
+      nodes,
+    }
+    const { scenario } = await post('/scenarios', {
+      title: 'Доставка ' + mode,
+      templateId: 'custom',
+      source: JSON.stringify(graph),
+    })
+    const pair = { agentId: order.agentId, scenarioId: scenario.id }
+    await post('/scenario-links', { ...pair, action: 'connect' })
+    const examples = [
+      ['refused', ['нет']],
+      ['moved', ['да', 'нет']],
+      ['silent', [null]],
+      ['no_response', ['да', null]],
+      ['max_clarifications', ['повторите', 'повторите']],
+      ['max_steps', ['повторите', 'да', 'повторите']],
+    ]
+    if (mode === 'hybrid') {
+      examples.push(
+        ['agreed', ['Заберу обязательно', 'да']],
+        ['unclear', ['да', 'Неожиданная фраза']],
+      )
+    }
+    for (const [name, answers] of examples) {
+      await capture(mode, graph, { ...pair, testOnly: true }, name, answers)
+    }
+  }
+  writeFileSync(process.env.CABINET_PARITY_FILE, JSON.stringify(cases))
+}
+
 async function checkSimulation(anna, boris, admin, viewer) {
   const headers = { Origin: origin }
   const base = api(anna.id)
@@ -1887,6 +2125,33 @@ async function checkScenarioPublication(anna, boris, admin, viewer) {
   assert.ok(!JSON.stringify(log).includes('Вопрос после просмотра'))
   assert.ok(!JSON.stringify(log).includes('Второй выпуск'))
 
+  // A release racing an edit may only publish the reviewed greeting.
+  const race = await create(admin, list, {
+    ...order,
+    title: 'Одновременная правка',
+  })
+  const raceUrl = list + '/' + race.id
+  const [release, save] = await Promise.all([
+    publish(anna.page, raceUrl, race.revision),
+    put(raceUrl, {
+      title: race.title,
+      expectedRevision: race.revision,
+      texts: { ...race.texts, greeting: 'Правка после просмотра' },
+    }),
+  ])
+  assert.equal(save.status(), 200)
+  assert.ok([200, 409].includes(release.status()))
+  const latest = await read(admin, raceUrl)
+  assert.equal(latest.texts.greeting, 'Правка после просмотра')
+  assert.equal(latest.revision, race.revision + 1)
+  if (release.ok()) {
+    assert.equal(latest.published.number, 1)
+    assert.ok(latest.published.source.includes(race.texts.greeting))
+    assert.ok(latest.hasUnpublishedChanges)
+  } else {
+    assert.equal(latest.published, null)
+  }
+
   await checkHistory(tab, shopUrl, 'scenario', api(boris.id) + '/scenarios/' + shop.id)
   await tab.close()
 
@@ -2066,6 +2331,8 @@ try {
   const checkOperatorAgents = await checkAgents(browser, anna, boris, admin, viewer)
   const checkOperatorPublication = await checkScenarioPublication(anna, boris, admin, viewer)
   const checkOperatorLinks = await checkLinks(anna, boris, admin, viewer)
+  const order = await checkOrderJourney(admin, anna.id)
+  await captureDialogues(admin, anna.id, order)
   const checkOperatorSimulation = await checkSimulation(anna, boris, admin, viewer)
   await boris.page.reload()
   await boris.page.getByLabel('Роль · ' + anna.email).selectOption('operator')

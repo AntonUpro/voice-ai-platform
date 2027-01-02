@@ -39,7 +39,7 @@ echo 'PostgreSQL / Identity'
 IDENTITY_TEST_DATABASE_URL="$admin" go test -count=1 -v -run '^TestPostgres' ./services/platform/internal/identity
 
 PLATFORM_BENCH_DATABASE_URL="postgresql://voice_app@/postgres?host=$tmp&port=5432" \
-    go test -run '^$' -bench '^BenchmarkPostgres$/^Organizations$/^(ListLaunchOptions|PrepareLaunch|StartSimulation|SendSimulationEvent|ListScenarioLinks|ChangeScenarioLink|ListAgents|GetAgent|CreateAgent|UpdateAgent|ArchiveAgent|DeleteAgent|PublishAgent|GetAgentVersion|RestoreAgentVersion|GetScenarioVersion|RestoreScenarioVersion|ListScenarios|GetScenario|CreateScenario|UpdateScenario|PreviewScenario|DuplicateScenario|SaveScenarioSource|ArchiveScenario|DeleteScenario|PublishScenario)$' -benchmem -benchtime=50x -cpu=2 ./services/platform
+    go test -run '^$' -bench '^BenchmarkPostgres$/^Organizations$/^(ListLaunchOptions|PrepareLaunch|StartSimulation|SendSimulationEvent|ListScenarioLinks|ChangeScenarioLink|ListAgents|ListAgentsSingle|GetAgent|CreateAgent|UpdateAgent|ArchiveAgent|DeleteAgent|PublishAgent|GetAgentVersion|RestoreAgentVersion|GetScenarioVersion|RestoreScenarioVersion|ListScenarios|ListScenariosSingle|GetScenario|CreateScenario|UpdateScenario|PreviewScenario|DuplicateScenario|SaveScenarioSource|ArchiveScenario|DeleteScenario|PublishScenario)$' -benchmem -benchtime=50x -cpu=2 ./services/platform
 
 echo 'Mailpit'
 mailpit=$(docker run -d --rm -p 127.0.0.1::1025 -p 127.0.0.1::8025 axllent/mailpit:latest)
@@ -86,20 +86,22 @@ pids+=("$!")
 pids+=("$!")
 ready "$WEB_ORIGIN/health/ready"
 for pid in "${pids[@]}"; do kill -0 "$pid"; done
+export CABINET_PARITY_FILE="$tmp/dialogues.json"
 node web/acceptance.mjs
+go test -count=1 -v -run '^TestCabinetParity$' ./services/voice-gateway
 kill "$speech_pid"
 wait "$speech_pid"
-[[ $(cat "$tmp/speech.count") == 6 ]]
+[[ $(cat "$tmp/speech.count") == 7 ]]
 sql "$cabinet" <<'SQL'
 DO $$
 BEGIN
     IF (SELECT array_agg(total ORDER BY total) FROM (
         SELECT sum(quantity) total FROM testing_model_usage WHERE reserved_until IS NULL
         AND purpose='voice_preview' AND model='silero-v5-6-ru' AND unit='character'
-        GROUP BY organization_id) t) IS DISTINCT FROM ARRAY[5,24]::bigint[]
+        GROUP BY organization_id) t) IS DISTINCT FROM ARRAY[11,24]::bigint[]
         OR EXISTS (SELECT FROM testing_model_usage WHERE reserved_until IS NOT NULL)
         OR (SELECT sum(quantity) FROM testing_model_usage WHERE purpose='text_simulation'
-            AND model='rusmind-4.7' AND unit='token') IS DISTINCT FROM 37
+            AND model='rusmind-4.7' AND unit='token') IS DISTINCT FROM 74
         OR EXISTS (SELECT FROM voice_calls)
         OR EXISTS (SELECT FROM organization_events e WHERE e::text LIKE '%Оператор%')
     THEN RAISE EXCEPTION 'incorrect preview accounting, call or audit'; END IF;

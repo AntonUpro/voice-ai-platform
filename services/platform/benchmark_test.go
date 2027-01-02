@@ -110,7 +110,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListLaunchOptions", "PrepareLaunch", "StartSimulation", "SendSimulationEvent", "ListScenarioLinks", "ChangeScenarioLink", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "ArchiveAgent", "DeleteAgent", "PublishAgent", "GetAgentVersion", "RestoreAgentVersion", "Catalog", "VoiceSample", "PreviewVoice"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListLaunchOptions", "PrepareLaunch", "StartSimulation", "SendSimulationEvent", "ListScenarioLinks", "ChangeScenarioLink", "ListScenarios", "ListScenariosSingle", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "ListAgents", "ListAgentsSingle", "GetAgent", "CreateAgent", "UpdateAgent", "ArchiveAgent", "DeleteAgent", "PublishAgent", "GetAgentVersion", "RestoreAgentVersion", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					token := signedInUser(b, ctx, db, repo)
@@ -135,7 +135,7 @@ func BenchmarkPostgres(b *testing.B) {
 						}
 					}
 					switch op {
-					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "StartSimulation", "SendSimulationEvent":
+					case "ListScenarios", "ListScenariosSingle", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "StartSimulation", "SendSimulationEvent":
 						// Each iteration starts or consumes a fresh simulation.
 						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
 						return scenarioOperation(b, svc, token, o.ID, op)
@@ -231,7 +231,7 @@ func BenchmarkPostgres(b *testing.B) {
 						}
 					}
 					var agent agents.Agent
-					fixtureCount := map[string]int{"ListAgents": 20, "GetAgent": 1, "UpdateAgent": 1}
+					fixtureCount := map[string]int{"ListAgents": 20, "ListAgentsSingle": 1, "GetAgent": 1, "UpdateAgent": 1}
 					for range fixtureCount[op] {
 						agent, err = agentService.Save(ctx, token, o.ID, agents.Agent{Title: "Shop"})
 						if err != nil {
@@ -253,8 +253,12 @@ func BenchmarkPostgres(b *testing.B) {
 							_, err = agentService.Save(ctx, token, o.ID, agents.Agent{Title: "Shop"})
 						case "UpdateAgent":
 							agent, err = agentService.Save(ctx, token, o.ID, agent)
-						case "ListAgents":
-							_, err = agentService.List(ctx, token, o.ID, false)
+						case "ListAgents", "ListAgentsSingle":
+							list, err := agentService.List(ctx, token, o.ID, false)
+							if err == nil && len(list) != fixtureCount[op] {
+								return errors.New("incomplete agent list")
+							}
+							return err
 						case "Create":
 							_, err = sessions.CreateOrganization(ctx, token, "Shop", "")
 						case "List":
@@ -454,7 +458,7 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 			_, err := svc.SendSimulationEvent(ctx, token, org, id, scenarios.SimulationEvent{Kind: "repeat"})
 			return err
 		}
-	case "ListScenarios":
+	case "ListScenarios", "ListScenariosSingle":
 		return func() error {
 			list, err := svc.List(ctx, token, org, false)
 			if err == nil && len(list.Scenarios) != count {

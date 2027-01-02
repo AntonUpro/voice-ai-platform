@@ -223,3 +223,42 @@ func frameSession() session.Session {
 		},
 	}
 }
+
+// TestCabinetParity replays the real REST responses captured on the isolated Identity stand.
+func TestCabinetParity(t *testing.T) {
+	path := os.Getenv("CABINET_PARITY_FILE")
+	if path == "" {
+		t.Skip("requires mise run identity-acceptance")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name  string
+		Input exampleRequest
+		Want  simulation
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases) == 0 {
+		t.Fatal("no cabinet conversations")
+	}
+	model := func(_ context.Context, _ dialogue.Question, text string) (dialogue.Intent, error) {
+		if text == "Заберу обязательно" {
+			return dialogue.Yes, nil
+		}
+		return dialogue.Unknown, errors.New("classifier unavailable")
+	}
+	for _, tc := range cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				got := runConversation(t, tc.Input, model)
+				if !reflect.DeepEqual(got, tc.Want) {
+					t.Fatalf("Session.Run %+v, cabinet %+v", got, tc.Want)
+				}
+			})
+		})
+	}
+}
