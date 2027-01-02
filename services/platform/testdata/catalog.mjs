@@ -51,6 +51,11 @@ const { isDeepStrictEqual } = await import('node:util')
 let requests = 0
 const server = createServer(async (req, res) => {
   const body = await json(req)
+  if (req.url === '/v1/chat/completions') {
+    if (body.model !== 'rusmind' || !body.messages[0].content.includes('Контекст магазина') ||
+        body.messages[1].content !== 'Заберу обязательно') return res.writeHead(400).end()
+    return res.end(JSON.stringify({ choices: [{ message: { content: 'yes' } }], usage: {total_tokens: 37} }))
+  }
   const { text, ...settings } = body
   requests++
   const expected = {

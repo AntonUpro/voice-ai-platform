@@ -2748,6 +2748,14 @@
         },
         "text": {
           "type": "string"
+        },
+        "eventId": {
+          "type": "string",
+          "description": "Reuse this ID and position when retrying an event."
+        },
+        "expectedPosition": {
+          "type": "integer",
+          "format": "int64"
         }
       }
     },
@@ -4034,6 +4042,13 @@
         },
         "result": {
           "$ref": "#/definitions/v1ScenarioResult"
+        },
+        "position": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "modelFailed": {
+          "type": "boolean"
         }
       },
       "description": "The agent reply after an event. An empty id means the test has ended."

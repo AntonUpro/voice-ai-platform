@@ -1071,7 +1071,7 @@ async function checkLinks(anna, boris, admin, viewer) {
     tts: 'silero-v5-6-ru',
     llm: 'rusmind-4.7',
   }
-  const a = await create('agent', { title: 'Связи А', speech })
+  const a = await create('agent', { title: 'Связи А', speech, behavior: { classificationContext: 'Контекст магазина' } })
   const b = await create('agent', { title: 'Связи Б', speech })
   const empty = await create('agent', { title: 'Без речи' })
   const x = await create('scenario', {
@@ -1169,6 +1169,19 @@ async function checkLinks(anna, boris, admin, viewer) {
   await tab.getByRole('combobox', { name: 'Версия сценария', exact: true }).selectOption('0')
   await button(tab, 'Проверить конфигурацию').click()
   await tab.getByText(/Доступно для теста · Агент v1, сценарий · черновик 1/).waitFor()
+  const update = await admin.request.put(base + '/scenarios/' + x, {
+    headers, data: { title: 'Общий сценарий', mode: 'hybrid', expectedRevision: 1, texts: (await read('/scenarios/' + x)).scenario.texts },
+  })
+  assert.equal(update.status(), 200)
+  await tab.setViewportSize({ width: 390, height: 820 })
+  await button(tab, 'Проверить конфигурацию').click()
+  await tab.getByText(/черновик 2 · Hybrid/).waitFor()
+  await button(tab, 'Начать проверку').click()
+  await tab.getByLabel('Ответ абонента').fill('Заберу обязательно')
+  await button(tab, 'Ответить').click()
+  await see(tab, 'Итог: Согласие абонента (customer_agreed)')
+  await tab.getByText('Конфигурация запуска', { exact: true }).click()
+  await tab.setViewportSize({ width: 1280, height: 900 })
   for (const archived of [true, false]) {
     assert.equal((await post(admin, base + '/agents/' + a + '/archive', { archived })).status(), 200)
     await check(admin, anna.id, published, archived ? 404 : 200)
@@ -1181,7 +1194,7 @@ async function checkLinks(anna, boris, admin, viewer) {
   const { agent } = await read('/agents/' + a)
   const { scenario } = await read('/scenarios/' + x)
   assert.equal(agent.revision, 1)
-  assert.equal(scenario.revision, 1)
+  assert.equal(scenario.revision, 2)
   assert.equal(agent.scenarioCount, 1)
   assert.equal(scenario.agentCount, 1)
   const events = (await read('/audit')).events.filter(
@@ -1214,6 +1227,10 @@ async function checkLinks(anna, boris, admin, viewer) {
   await release(agentPath, 2)
   assert.equal((await listOptions())[0].agentVersion, 2)
   await check(viewer, boris.id, first, 404)
+  assert.equal((await post(viewer, otherBase + '/simulations', first)).status(), 404)
+  assert.equal((await post(viewer, otherBase + '/simulations', {
+    ...first, agentVersion: 2, values: { name: 'Подмена' },
+  })).status(), 403)
   await check(viewer, boris.id, { ...first, agentVersion: 2 })
   console.log('Launch checks, drafts, default pair and viewer isolation passed')
   return async () => {
@@ -1322,6 +1339,14 @@ async function checkSimulation(anna, boris, admin, viewer) {
   })
   assert.equal(publishedTest.status(), 200)
   assert.ok((await publishedTest.json()).simulation.text)
+  const reader = await viewer.context().newPage()
+  await reader.goto('/app/organizations/' + boris.id + '/scenarios')
+  await reader.getByRole('link', { name: 'Чужой чат' }).click()
+  await reader.getByText('Конфигурация запуска', { exact: true }).click()
+  await button(reader, 'Проверить конфигурацию').click()
+  await button(reader, 'Начать проверку').click()
+  await see(reader, 'Здравствуйте! Подтверждаете заказ?')
+  await reader.close()
   console.log('Scripted chat: agreement, refusal, unclear answer, silence, repeat, stop and access passed')
   return async () => assert.equal((await draftTest()).status(), 200)
 }

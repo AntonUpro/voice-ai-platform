@@ -18,11 +18,15 @@ const props = defineProps<{
   agentVersion: number
   scenarioVersion: number
   testOnly: boolean
+  syntheticOnly: boolean
   variables: V1ScenarioVariable[]
 }>()
 const inputs = ref<string[]>(props.variables.map(() => ''))
 const lines = ref<{ agent: boolean; text: string }[]>([])
 const id = ref('')
+let position = 0
+let pending: { kind: string; text: string; eventId: string; expectedPosition: number } | undefined
+const modelFailed = ref(false)
 const answer = ref('')
 const ending = ref('')
 const error = ref('')
@@ -41,6 +45,8 @@ function fillExamples() {
 function failure(e: unknown) {
   const response = e as HttpResponse<unknown, RpcStatus>
   switch (response?.error?.code) {
+    case 10:
+      return 'Ответ уже обрабатывается или шаг изменился. Повторите прежний ответ или начните заново.'
     case 9:
       return response.error.message ?? 'Настройки несовместимы.'
     case 5:
@@ -53,6 +59,9 @@ function failure(e: unknown) {
 }
 
 function show(s: V1Simulation | undefined) {
+  position = s?.position ?? 0
+  modelFailed.value = !!s?.modelFailed
+  pending = undefined
   if (s?.text) lines.value.push({ agent: true, text: s.text })
   id.value = s?.id ?? ''
   if (s?.outcome === 'finish')
@@ -84,6 +93,8 @@ const start = () =>
   run(async () => {
     stopQuietly()
     lines.value = []
+    answer.value = ''
+    modelFailed.value = false
     ending.value = ''
     const values = Object.fromEntries(props.variables.map((v, i) => [v.name!, inputs.value[i]]))
     const { data } = await identity.scenarioServiceStartSimulation(props.org, {
@@ -92,7 +103,7 @@ const start = () =>
       agentVersion: props.agentVersion,
       scenarioVersion: props.scenarioVersion,
       testOnly: props.testOnly,
-      values,
+      values: props.syntheticOnly ? undefined : values,
     })
     if (data.problem) {
       const p = data.problem
@@ -106,13 +117,18 @@ const send = (kind: 'text' | 'repeat' | 'silence') =>
   run(async () => {
     const text = kind === 'text' ? answer.value.trim() : ''
     if (kind === 'text' && !text) return
+    if (pending?.kind !== kind || pending.text !== text) {
+      pending = {
+        eventId: crypto.randomUUID(),
+        expectedPosition: position,
+        kind,
+        text,
+      }
+    }
+    const { data } = await identity.scenarioServiceSendSimulationEvent(props.org, id.value, pending)
     lines.value.push({
       agent: false,
       text: kind === 'text' ? text : kind === 'repeat' ? '«Повторите»' : '… молчание',
-    })
-    const { data } = await identity.scenarioServiceSendSimulationEvent(props.org, id.value, {
-      kind,
-      text,
     })
     answer.value = ''
     show(data.simulation)
@@ -132,7 +148,8 @@ onBeforeUnmount(stopQuietly)
   <section class="chat">
     <h3>Проверка в чате</h3>
     <small>Синтетические данные. Симуляция не звонит и не попадает в историю звонков.</small>
-    <fieldset :disabled="busy || !!id">
+    <p v-if="syntheticOnly">Для проверки используются примеры из опубликованного сценария.</p>
+    <fieldset v-else :disabled="busy || !!id">
       <UiField
         v-for="(v, i) in variables"
         :key="v.name"
@@ -152,7 +169,10 @@ onBeforeUnmount(stopQuietly)
       />
     </fieldset>
     <div class="row">
-      <UiButton v-if="variables.length" :disabled="busy || !!id" @click="fillExamples"
+      <UiButton
+        v-if="variables.length && !syntheticOnly"
+        :disabled="busy || !!id"
+        @click="fillExamples"
         >Заполнить примерами</UiButton
       >
       <!-- A restart stops the running test and keeps the data it started with. -->
@@ -166,6 +186,9 @@ onBeforeUnmount(stopQuietly)
         <p>{{ line.text }}</p>
       </li>
     </ol>
+    <p v-if="modelFailed" role="alert">
+      Сбой модели. Сценарий обрабатывает ответ как неопределённый.
+    </p>
     <form v-if="id" @submit.prevent="send('text')">
       <fieldset :disabled="busy">
         <UiField

@@ -3077,6 +3077,8 @@ type Simulation struct {
 	Outcome       string          `protobuf:"bytes,3,opt,name=outcome,proto3" json:"outcome,omitempty"`
 	Intent        string          `protobuf:"bytes,4,opt,name=intent,proto3" json:"intent,omitempty"`
 	Result        *ScenarioResult `protobuf:"bytes,5,opt,name=result,proto3" json:"result,omitempty"`
+	Position      uint32          `protobuf:"varint,6,opt,name=position,proto3" json:"position,omitempty"`
+	ModelFailed   bool            `protobuf:"varint,7,opt,name=model_failed,json=modelFailed,proto3" json:"model_failed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3146,15 +3148,32 @@ func (x *Simulation) GetResult() *ScenarioResult {
 	return nil
 }
 
+func (x *Simulation) GetPosition() uint32 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *Simulation) GetModelFailed() bool {
+	if x != nil {
+		return x.ModelFailed
+	}
+	return false
+}
+
 type SendSimulationEventRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
 	SimulationId   string                 `protobuf:"bytes,2,opt,name=simulation_id,json=simulationId,proto3" json:"simulation_id,omitempty"`
 	// text, repeat or silence.
-	Kind          string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
-	Text          string `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Text string `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	// Reuse this ID and position when retrying an event.
+	EventId          string `protobuf:"bytes,5,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	ExpectedPosition uint32 `protobuf:"varint,6,opt,name=expected_position,json=expectedPosition,proto3" json:"expected_position,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SendSimulationEventRequest) Reset() {
@@ -3213,6 +3232,20 @@ func (x *SendSimulationEventRequest) GetText() string {
 		return x.Text
 	}
 	return ""
+}
+
+func (x *SendSimulationEventRequest) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *SendSimulationEventRequest) GetExpectedPosition() uint32 {
+	if x != nil {
+		return x.ExpectedPosition
+	}
+	return 0
 }
 
 type SendSimulationEventResponse struct {
@@ -3623,19 +3656,23 @@ const file_platform_v1_scenario_proto_rawDesc = "" +
 	"\n" +
 	"simulation\x18\x01 \x01(\v2\x17.platform.v1.SimulationR\n" +
 	"simulation\x129\n" +
-	"\aproblem\x18\x02 \x01(\v2\x1f.platform.v1.ScenarioDiagnosticR\aproblem\"\x97\x01\n" +
+	"\aproblem\x18\x02 \x01(\v2\x1f.platform.v1.ScenarioDiagnosticR\aproblem\"\xd6\x01\n" +
 	"\n" +
 	"Simulation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x18\n" +
 	"\aoutcome\x18\x03 \x01(\tR\aoutcome\x12\x16\n" +
 	"\x06intent\x18\x04 \x01(\tR\x06intent\x123\n" +
-	"\x06result\x18\x05 \x01(\v2\x1b.platform.v1.ScenarioResultR\x06result\"\x92\x01\n" +
+	"\x06result\x18\x05 \x01(\v2\x1b.platform.v1.ScenarioResultR\x06result\x12\x1a\n" +
+	"\bposition\x18\x06 \x01(\rR\bposition\x12!\n" +
+	"\fmodel_failed\x18\a \x01(\bR\vmodelFailed\"\xda\x01\n" +
 	"\x1aSendSimulationEventRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12#\n" +
 	"\rsimulation_id\x18\x02 \x01(\tR\fsimulationId\x12\x12\n" +
 	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x12\n" +
-	"\x04text\x18\x04 \x01(\tR\x04text\"V\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\x12\x19\n" +
+	"\bevent_id\x18\x05 \x01(\tR\aeventId\x12+\n" +
+	"\x11expected_position\x18\x06 \x01(\rR\x10expectedPosition\"V\n" +
 	"\x1bSendSimulationEventResponse\x127\n" +
 	"\n" +
 	"simulation\x18\x01 \x01(\v2\x17.platform.v1.SimulationR\n" +

@@ -57,7 +57,7 @@ async function refresh() {
     )
     drafts.value = !!data.canTestDrafts
     options.value = data.options ?? []
-    if (props.scenarioId && drafts.value) {
+    if (props.scenarioId && (drafts.value || props.version)) {
       options.value.push({
         scenarioId: props.scenarioId,
         scenarioVersion: options.value[0]?.scenarioVersion ?? props.version,
@@ -92,8 +92,7 @@ async function check() {
       ? 'Агент ' + (agent.value ? 'v' + agent.value : '· черновик ' + data.agentRevision)
       : 'Без агента'
     const scenarioLabel =
-      'сценарий ' +
-      (scenario.value ? 'v' + scenario.value : '· черновик ' + data.scenarioRevision)
+      'сценарий ' + (scenario.value ? 'v' + scenario.value : '· черновик ' + data.scenarioRevision)
     result.value = [
       testOnly.value ? 'Доступно для теста' : 'Пара готова к запуску',
       agentLabel + ', ' + scenarioLabel,
@@ -114,7 +113,10 @@ async function check() {
 </script>
 
 <template>
-  <details class="panel" @toggle="($event.target as HTMLDetailsElement).open && !pair && refresh()">
+  <details
+    class="panel launch"
+    @toggle="($event.target as HTMLDetailsElement).open && !pair && refresh()"
+  >
     <summary>Конфигурация запуска</summary>
     <fieldset :disabled="busy">
       <template v-if="pair">
@@ -138,7 +140,9 @@ async function check() {
           <label
             >Версия сценария
             <select v-model="scenario" aria-label="Версия сценария">
-              <option v-for="n in versions(pair.scenarioVersion)" :key="n" :value="n">v{{ n }}</option>
+              <option v-for="n in versions(pair.scenarioVersion)" :key="n" :value="n">
+                v{{ n }}
+              </option>
               <option v-if="drafts" :value="0">Черновик</option>
             </select></label
           >
@@ -156,6 +160,7 @@ async function check() {
     <SimulationChat
       v-if="checked && pair"
       :org="org"
+      :synthetic-only="!drafts"
       :agent-id="pair.agentId"
       :scenario-id="pair.scenarioId!"
       :agent-version="agent"
@@ -195,5 +200,32 @@ fieldset > label {
 }
 [role='alert'] {
   color: #ffb2b2;
+}
+@media (max-width: 720px) {
+  details[open] {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    margin: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: 0;
+    background: #141d30;
+  }
+  details[open] summary {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #141d30;
+    padding-block: 12px;
+  }
+  details[open] summary::after {
+    content: 'Свернуть';
+    float: right;
+    font-weight: 400;
+  }
+  :global(body:has(details.launch[open])) {
+    overflow: hidden;
+  }
 }
 </style>

@@ -79,7 +79,7 @@ run = "go run ./services/voice-gateway"
 
 [tasks.voice-test]
 description = "Проверить Voice Gateway и сценарии"
-run = "go test ./services/voice-gateway/... ./internal/dialogue/..."
+run = "go test ./services/voice-gateway/... ./internal/dialogue/... ./internal/llm/..."
 
 [tasks.voice-race]
 description = "Проверить конкурентное выполнение голосовых сессий"

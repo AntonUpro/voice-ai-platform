@@ -63,7 +63,7 @@ export async function loadCabinet(
     sessions = (await identity.identityServiceListSessions(params)).data.sessions ?? []
   } else if (page === 'scenarios' && current) {
     const scenarioId = String(route.params.scenarioId ?? '')
-    if (!scenarioId || scenarioId === 'archive' || scenarioId === 'templates') {
+    if (current.role === 'viewer' || !scenarioId || scenarioId === 'archive' || scenarioId === 'templates') {
       scenarios = (
         await identity.scenarioServiceListScenarios(
           current.id,

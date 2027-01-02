@@ -33,6 +33,7 @@ const props = defineProps<{
 const { id, role } = props.organization
 const base = '/app/organizations/' + id + '/scenarios'
 const page = String(useRoute().params.scenarioId ?? '')
+const publication = props.list.scenarios?.find((item) => item.id === page)
 const archive = page === 'archive'
 const editable = canManage(role) && props.scenario?.status !== 'archived'
 const title = ref(props.scenario?.title ?? props.list.templates?.[0]?.title ?? '')
@@ -233,7 +234,7 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
             <th>Название</th>
             <th>Режим</th>
             <th>Версия</th>
-            <th>Агентов</th>
+            <th v-if="role !== 'viewer'">Агентов</th>
             <th>Состояние</th>
           </tr>
         </thead>
@@ -246,7 +247,7 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
               {{ item.mode === 'scripted' ? 'Scripted' : item.mode === 'hybrid' ? 'Hybrid' : '—' }}
             </td>
             <td>{{ item.version ? 'v' + item.version : '—' }}</td>
-            <td>{{ item.agentCount ?? 0 }}</td>
+            <td v-if="role !== 'viewer'">{{ item.agentCount ?? 0 }}</td>
             <td>
               {{
                 item.status === 'draft'
@@ -263,7 +264,11 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
   </template>
   <template v-else>
     <RouterLink :to="base">← Все сценарии</RouterLink>
-    <template v-if="page === 'templates' && editable">
+    <template v-if="role === 'viewer' && publication">
+      <h1>{{ publication.title }}</h1>
+      <LaunchCheck :org="id" :scenario-id="page" :version="publication.version" />
+    </template>
+    <template v-else-if="page === 'templates' && editable">
       <h1>Шаблоны</h1>
       <UiForm
         v-for="item in list.templates"

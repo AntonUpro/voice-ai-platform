@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
+	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/application"
 )
@@ -19,7 +20,7 @@ func (v view) CreateSimulation(_ context.Context, s application.SimulationSnapsh
 		v.store.simulations = map[string]application.Simulation{}
 	}
 	id := fmt.Sprintf("33333333-3333-4333-8333-%012d", len(v.store.simulations)+1)
-	v.store.simulations[v.org+"/"+id] = application.Simulation{Snapshot: s, Position: p}
+	v.store.simulations[v.org+"/"+id] = application.Simulation{Snapshot: s, Progress: application.Progress{Position: p}}
 	return id, nil
 }
 
@@ -30,12 +31,14 @@ func (v view) LockSimulation(_ context.Context, id string) (application.Simulati
 	return application.Simulation{}, application.ErrNotFound
 }
 
-func (v view) SaveSimulation(_ context.Context, id string, p dialogue.Position) error {
+func (v view) SaveSimulation(_ context.Context, id string, p application.Progress) error {
 	s := v.store.simulations[v.org+"/"+id]
-	s.Position = p
+	s.Progress = p
 	v.store.simulations[v.org+"/"+id] = s
 	return nil
 }
+
+func (v view) RecordClassification(context.Context, string, int) error { return nil }
 
 func (v view) DeleteSimulation(_ context.Context, id string) error {
 	if _, ok := v.store.simulations[v.org+"/"+id]; !ok {
@@ -139,11 +142,69 @@ func TestSimulationLimitsStopAndAccess(t *testing.T) {
 		t.Fatal("viewer tested a draft", err)
 	}
 	published := application.Selection{ScenarioID: q.ScenarioID, ScenarioVersion: 1, TestOnly: true}
-	if s, _, err := svc.StartSimulation(t.Context(), "", "viewer", published, values); err != nil || db.simulations["viewer/"+s.ID].Snapshot.Drafts {
-		t.Fatal("every member can test a published scenario without an agent", err)
+	if _, _, err := svc.StartSimulation(t.Context(), "", "viewer", published, values); !errors.Is(err, identity.ErrForbidden) {
+		t.Fatal("viewer supplied custom data", err)
 	}
-	db.snapshot.Scenario.Mode = "hybrid"
-	if _, _, err := svc.StartSimulation(t.Context(), "", "org", q, values); !errors.As(err, new(application.Incompatibility)) {
-		t.Fatal("hybrid needs the classifier of task 18", err)
+	if s, _, err := svc.StartSimulation(t.Context(), "", "viewer", published, nil); err != nil || s.Text != "Алиса: заказ 001452?" {
+		t.Fatal("viewer needs synthetic examples", s, err)
+	}
+}
+
+func TestHybridChat(t *testing.T) {
+	for _, tc := range []struct {
+		reply  dialogue.Intent
+		err    error
+		want   string
+		failed bool
+	}{
+		{dialogue.Yes, nil, "Удобно завтра?", false},
+		{"finish", nil, "Анна: заказ 001452?", true},
+		{dialogue.No, errors.New("offline"), "Анна: заказ 001452?", true},
+		{dialogue.Unknown, nil, "Анна: заказ 001452?", false},
+	} {
+		db, q := simulationStore()
+		q.AgentID = "11111111-1111-4111-8111-111111111111"
+		db.snapshot.Scenario.Mode = "hybrid"
+		db.snapshot.Agent.Name = "Анна"
+		hint := "Заказы"
+		db.snapshot.Agent.ClassificationContext = &hint
+		db.snapshot.Agent.Speech = &agents.Speech{Language: "ru", ASR: "asr", TTS: "tts", Voice: "voice", LLM: "llm"}
+		svc := db.Service()
+		svc.Models = agents.Catalog{{ID: "asr", Kind: agents.ASR, Language: "ru"}, {ID: "tts", Kind: agents.TTS, Language: "ru", Voices: []agents.Voice{{ID: "voice"}}}, {ID: "llm", Kind: agents.LLM, Language: "ru"}}
+		calls := 0
+		svc.Classify = func(_ context.Context, model, instructions string, question dialogue.Question, text string) (dialogue.Intent, int, error) {
+			calls++
+			if model != "llm" || instructions != "Заказы" || text != "конечно" || !strings.Contains(question.Template, "заказ") {
+				t.Fatal(model, instructions, question, text)
+			}
+			return tc.reply, 12, tc.err
+		}
+		start, p, err := svc.StartSimulation(t.Context(), "", "org", q, map[string]string{"order_number": "001452"})
+		if err != nil || p != nil || start.ID == "" {
+			t.Fatal(start, p, err)
+		}
+		hint = "Другое"
+		e := application.SimulationEvent{ID: "one", Kind: "text", Text: "конечно"}
+		for range 2 {
+			state, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, e)
+			if err != nil || state.Text != tc.want || state.ModelFailed != tc.failed || state.Position != 1 || calls != 1 || tc.failed && state.Intent != "unknown" {
+				t.Fatal(state, err, calls)
+			}
+		}
+		for _, conflict := range []application.SimulationEvent{
+			{ID: "one", Kind: "text", Text: "другой ответ"},
+			{ID: "other", Kind: "text", Text: "конечно"},
+		} {
+			if _, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, conflict); !errors.Is(err, application.ErrEventConflict) || calls != 1 {
+				t.Fatal("conflicting answer", err, calls)
+			}
+		}
+		e = application.SimulationEvent{ID: "two", Position: 1, Kind: "text", Text: "нет"}
+		for range 2 {
+			end, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, e)
+			if err != nil || end.Outcome != "finish" || calls != 1 {
+				t.Fatal(end, err, calls)
+			}
+		}
 	}
 }

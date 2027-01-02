@@ -44,8 +44,9 @@ func (s *store) WithOrganization(_ context.Context, _, org string, _ bool, fn fu
 	return fn(role, view{s, org})
 }
 
-func (v view) List(context.Context, bool) ([]application.Summary, error) { return nil, nil }
-func (v view) AgentName(context.Context, string) (string, error)         { return "", nil }
+func (v view) ListPublished(context.Context) ([]application.Summary, error) { return nil, nil }
+func (v view) List(context.Context, bool) ([]application.Summary, error)    { return nil, nil }
+func (v view) AgentName(context.Context, string) (string, error)            { return "", nil }
 func (v view) Get(_ context.Context, id string) (application.Draft, error) {
 	if d, ok := v.store.drafts[v.org][id]; ok {
 		return d, nil

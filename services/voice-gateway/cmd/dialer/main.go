@@ -14,9 +14,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AntonUpro/voice-ai-platform/internal/llm"
 	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/audiosocket"
-	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/llm"
 	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/platform"
 	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/session"
 	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/speech"

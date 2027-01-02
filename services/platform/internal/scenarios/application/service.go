@@ -86,6 +86,7 @@ type Drafts interface {
 	Links
 	SetArchivedWithAudit(context.Context, string, bool) error
 	DeleteWithAudit(context.Context, string) error
+	ListPublished(context.Context) ([]Summary, error)
 	List(context.Context, bool) ([]Summary, error)
 	AgentName(context.Context, string) (string, error)
 	Get(context.Context, string) (Draft, error)
@@ -97,6 +98,7 @@ type Drafts interface {
 }
 
 type Service struct {
+	Classify   func(context.Context, string, string, dialogue.Question, string) (dialogue.Intent, int, error)
 	Repository Repository
 	Models     agents.Catalog
 }
@@ -206,7 +208,9 @@ func (s Service) List(ctx context.Context, token, org string, archived bool) (Li
 			return identity.ErrForbidden
 		}
 		if !role.Allows(roles.ViewDrafts) {
-			return nil
+			var err error
+			out.Scenarios, err = d.ListPublished(ctx)
+			return err
 		}
 		out.CanCreate = role.Allows(roles.EditAgentsAndScenarios)
 		var err error

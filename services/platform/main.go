@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AntonUpro/voice-ai-platform/internal/llm"
 	"github.com/AntonUpro/voice-ai-platform/internal/organization"
 	platformv1 "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1"
 	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/application"
@@ -111,6 +112,14 @@ func run(logger *slog.Logger) error {
 	if err := sessionRepo.Check(connectCtx); err != nil {
 		return err
 	}
+	classifier := llm.Compose()
+	if base := env("VOICE_MODEL_URL", "http://127.0.0.1:18091"); base != "http://llm:8080" {
+		client, err := llm.New(base, "rusmind")
+		if err != nil {
+			return err
+		}
+		classifier = client
+	}
 	models, err := loadCatalog(os.Getenv("MODEL_CATALOG_FILE"), env("VOICE_SAMPLE_DIR", "local-models/.cache/samples"))
 	if err != nil {
 		return err
@@ -148,7 +157,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	grpcServer := grpc.NewServer()
-	platformv1.RegisterScenarioServiceServer(grpcServer, &scenariogrpc.Server{Service: scenarios.Service{Repository: scenarioRepo, Models: models}})
+	platformv1.RegisterScenarioServiceServer(grpcServer, &scenariogrpc.Server{Service: scenarios.Service{Repository: scenarioRepo, Models: models, Classify: classifier.ClassifySimulation}})
 	platformv1.RegisterAgentServiceServer(grpcServer, &agentgrpc.Server{Service: agents.Service{Repository: agentRepo, Models: models, Synthesizer: silero.Client{URL: env("SPEECH_URL", "http://127.0.0.1:18089")}}})
 	platformv1.RegisterIdentityServiceServer(grpcServer, &identitygrpc.Server{Registration: registration, Sessions: sessions, Passwords: passwords, Staff: staff})
 	platformv1.RegisterSystemServiceServer(grpcServer, &systemServer{db: db})

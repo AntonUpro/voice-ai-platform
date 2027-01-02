@@ -452,6 +452,8 @@ message Simulation {
   string outcome = 3;
   string intent = 4;
   ScenarioResult result = 5;
+  uint32 position = 6;
+  bool model_failed = 7;
 }
 
 message SendSimulationEventRequest {
@@ -460,6 +462,9 @@ message SendSimulationEventRequest {
   // text, repeat or silence.
   string kind = 3;
   string text = 4;
+  // Reuse this ID and position when retrying an event.
+  string event_id = 5;
+  uint32 expected_position = 6;
 }
 
 message SendSimulationEventResponse {

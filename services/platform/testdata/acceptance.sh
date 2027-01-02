@@ -63,6 +63,7 @@ pids+=("$speech_pid")
 for _ in {1..100}; do [[ -s "$tmp/speech" ]] && break; sleep .05; done
 export SPEECH_URL
 SPEECH_URL=$(cat "$tmp/speech")
+export VOICE_MODEL_URL="$SPEECH_URL"
 cabinet="postgresql://postgres@/cabinet?host=$tmp&port=5432"
 sql "$cabinet" <<'SQL'
 CREATE FUNCTION seed_test_limit() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$
@@ -97,6 +98,8 @@ BEGIN
         AND purpose='voice_preview' AND model='silero-v5-6-ru' AND unit='character'
         GROUP BY organization_id) t) IS DISTINCT FROM ARRAY[5,24]::bigint[]
         OR EXISTS (SELECT FROM testing_model_usage WHERE reserved_until IS NOT NULL)
+        OR (SELECT sum(quantity) FROM testing_model_usage WHERE purpose='text_simulation'
+            AND model='rusmind-4.7' AND unit='token') IS DISTINCT FROM 37
         OR EXISTS (SELECT FROM voice_calls)
         OR EXISTS (SELECT FROM organization_events e WHERE e::text LIKE '%Оператор%')
     THEN RAISE EXCEPTION 'incorrect preview accounting, call or audit'; END IF;

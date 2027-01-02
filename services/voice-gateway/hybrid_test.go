@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
-	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/llm"
+	"github.com/AntonUpro/voice-ai-platform/internal/llm"
 )
 
 func TestHybridQuestions(t *testing.T) {

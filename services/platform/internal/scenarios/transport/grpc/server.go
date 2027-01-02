@@ -39,6 +39,8 @@ func rpcError(err error) error {
 		return status.Error(codes.PermissionDenied, "insufficient permissions")
 	case errors.Is(err, app.ErrState):
 		return status.Error(codes.FailedPrecondition, app.ErrState.Error())
+	case errors.Is(err, app.ErrEventConflict):
+		return status.Error(codes.Aborted, app.ErrEventConflict.Error())
 	case errors.Is(err, app.ErrConflict):
 		return status.Error(codes.Aborted, app.ErrConflict.Error())
 	case errors.Is(err, identity.ErrOrganizationNotFound), errors.Is(err, app.ErrNotFound):
@@ -176,7 +178,7 @@ func (s *Server) ListScenarios(ctx context.Context, r *pb.ListScenariosRequest) 
 	}
 	for _, item := range list.Scenarios {
 		row := summary(item)
-		if item.Version > 0 {
+		if item.Version > 0 && item.Revision > 0 {
 			row.HasUnpublishedChanges = &item.Changed
 		}
 		out.Scenarios = append(out.Scenarios, row)
@@ -305,7 +307,7 @@ func (s Server) CheckLaunch(ctx context.Context, r *pb.CheckLaunchRequest) (*pb.
 }
 
 func simulation(s app.SimulationState) *pb.Simulation {
-	out := &pb.Simulation{Id: s.ID, Text: s.Text, Outcome: s.Outcome, Intent: s.Intent}
+	out := &pb.Simulation{Id: s.ID, Text: s.Text, Outcome: s.Outcome, Intent: s.Intent, Position: s.Position, ModelFailed: s.ModelFailed}
 	if r := s.Result; r != nil {
 		out.Result = &pb.ScenarioResult{Code: r.Code, Name: r.Name}
 	}
@@ -324,7 +326,7 @@ func (s Server) StartSimulation(ctx context.Context, r *pb.StartSimulationReques
 }
 
 func (s Server) SendSimulationEvent(ctx context.Context, r *pb.SendSimulationEventRequest) (*pb.SendSimulationEventResponse, error) {
-	state, err := s.Service.SendSimulationEvent(ctx, token(ctx), r.OrganizationId, r.SimulationId, app.SimulationEvent{Kind: r.Kind, Text: r.Text})
+	state, err := s.Service.SendSimulationEvent(ctx, token(ctx), r.OrganizationId, r.SimulationId, app.SimulationEvent{Kind: r.Kind, Text: r.Text, ID: r.EventId, Position: r.ExpectedPosition})
 	if err != nil {
 		return nil, rpcError(err)
 	}

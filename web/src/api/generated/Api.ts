@@ -153,6 +153,10 @@ export interface ScenarioServiceSendSimulationEventBody {
   /** text, repeat or silence. */
   kind?: string;
   text?: string;
+  /** Reuse this ID and position when retrying an event. */
+  eventId?: string;
+  /** @format int64 */
+  expectedPosition?: number;
 }
 
 export interface ScenarioServiceSetScenarioArchivedBody {
@@ -733,6 +737,9 @@ export interface V1Simulation {
   outcome?: string;
   intent?: string;
   result?: V1ScenarioResult;
+  /** @format int64 */
+  position?: number;
+  modelFailed?: boolean;
 }
 
 export interface V1StartSimulationResponse {

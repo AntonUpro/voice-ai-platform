@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/AntonUpro/voice-ai-platform/services/voice-gateway/internal/llm"
+	"github.com/AntonUpro/voice-ai-platform/internal/llm"
 )
 
 func main() {

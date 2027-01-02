@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"reflect"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -153,6 +155,64 @@ func TestPostgresScenarioPublication(t *testing.T) {
 			t.Fatal(err)
 		}
 		q := scenarios.Selection{AgentID: a.ID, ScenarioID: shop.ID, AgentVersion: 1, ScenarioVersion: 1}
+		t.Run("hybrid replay", func(t *testing.T) {
+			chat := svc
+			var calls atomic.Int32
+			var id string
+			chat.Classify = func(ctx context.Context, model, hint string, question dialogue.Question, text string) (dialogue.Intent, int, error) {
+				calls.Add(1)
+				// A second transaction can lock this exact row during inference.
+				err := dbscope.Organization(ctx, db, org.ID, func(tx pgx.Tx) error {
+					// A duplicate may briefly hold the row while checking its receipt.
+					if _, err := tx.Exec(ctx, "SET LOCAL lock_timeout='2s'"); err != nil {
+						return err
+					}
+					var got string
+					return tx.QueryRow(ctx, "SELECT id::text FROM simulations WHERE organization_id=$1 AND id=$2 FOR UPDATE", org.ID, id).Scan(&got)
+				})
+				if err != nil {
+					t.Error(err)
+				}
+				return dialogue.Yes, 23, nil
+			}
+			for _, version := range []int32{1, 2} {
+				selection := q
+				selection.ScenarioVersion = version
+				start, p, err := chat.StartSimulation(ctx, token, org.ID, selection, nil)
+				if err != nil || p != nil || start.ID == "" {
+					t.Fatal(start, p, err)
+				}
+				id = start.ID
+				event := scenarios.SimulationEvent{ID: "answer", Kind: "text", Text: "заберу"}
+				var group sync.WaitGroup
+				var states [3]scenarios.SimulationState
+				for i := range states {
+					group.Go(func() {
+						result, err := chat.SendSimulationEvent(ctx, token, org.ID, id, event)
+						if err != nil {
+							t.Error(err)
+						}
+						states[i] = result
+					})
+				}
+				group.Wait()
+				for _, state := range states {
+					if !reflect.DeepEqual(state, states[0]) || state.Position != 1 || state.ModelFailed || (version == 2) != (state.Outcome == "finish") {
+						t.Fatal(states)
+					}
+				}
+				if calls.Load() != version-1 {
+					t.Fatal("classification count", calls.Load())
+				}
+			}
+			var tokens int
+			err := dbscope.Organization(ctx, db, org.ID, func(tx pgx.Tx) error {
+				return tx.QueryRow(ctx, "SELECT sum(quantity) FROM testing_model_usage WHERE organization_id=$1 AND purpose='text_simulation' AND unit='token' AND model=$2", org.ID, a.Speech.LLM).Scan(&tokens)
+			})
+			if err != nil || tokens != 23 {
+				t.Fatal(tokens, err)
+			}
+		})
 		for i, m := range models {
 			if m.ID == a.Speech.LLM {
 				models[i].UnavailableReason = "Профилактика"

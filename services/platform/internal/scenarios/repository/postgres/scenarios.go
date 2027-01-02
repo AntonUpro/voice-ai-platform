@@ -172,3 +172,15 @@ func (d drafts) DeleteWithAudit(ctx context.Context, id string) error {
  SELECT organization_id,$3,'delete_scenario','scenario',id,clock_timestamp(),true FROM removed`, d.org, id, d.user)
 	return err
 }
+
+// ListPublished reads only the current release, without joining drafts.
+func (d drafts) ListPublished(ctx context.Context) ([]app.Summary, error) {
+	rows, err := d.tx.Query(ctx, `SELECT s.id::text AS id,s.title,v.configuration->>'Mode' AS mode,s.published_number AS version
+ FROM scenarios s JOIN scenario_versions v
+ ON (v.organization_id,v.scenario_id,v.number)=(s.organization_id,s.id,s.published_number)
+ WHERE s.organization_id=$1 AND NOT s.archived ORDER BY s.title,s.id`, d.org)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByNameLax[app.Summary])
+}
