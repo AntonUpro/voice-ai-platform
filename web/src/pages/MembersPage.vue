@@ -183,6 +183,11 @@ function remove(member: Member) {
   .members select {
     margin: 0;
   }
+  @container (width < 720px) {
+    .members .remove {
+      padding-inline: 8px;
+    }
+  }
   @container (min-width: 720px) {
     .members :deep(th:nth-child(2)) {
       width: 240px;
