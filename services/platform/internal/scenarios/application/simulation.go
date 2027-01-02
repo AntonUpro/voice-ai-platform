@@ -18,6 +18,27 @@ import (
 
 var ErrEventConflict = errors.New("simulation event or position has changed")
 
+const (
+	sourceStart       = "start"
+	sourceRule        = "rule"
+	sourceModel       = "model"
+	sourceModelFailed = "model_failed"
+	sourceRepeat      = "repeat"
+	sourceSilence     = "silence"
+
+	issueModelFailed       = "model_failed"
+	issueNoResponse        = "no_response"
+	issueMaxClarifications = "max_clarifications"
+	issueMaxSteps          = "max_steps"
+)
+
+var issueMessages = map[string]string{
+	issueModelFailed:       "Сбой классификации модели. Намерение обработано как неопределённое.",
+	issueNoResponse:        "Абонент не ответил, перехода на молчание нет.",
+	issueMaxClarifications: "Исчерпан предел уточнений.",
+	issueMaxSteps:          "Превышен лимит шагов.",
+}
+
 // TestAgentName stands in for the agent when only scenario logic is tested.
 const TestAgentName = "Алиса"
 
@@ -156,7 +177,8 @@ func (s Service) StartSimulation(ctx context.Context, token, org string, q Selec
 		if err != nil {
 			return err
 		}
-		synthetic := !role.Allows(roles.ViewDrafts)
+		viewDebug := role.Allows(roles.ViewDrafts)
+		synthetic := !viewDebug
 		if synthetic && len(values) > 0 {
 			return identity.ErrForbidden
 		}
@@ -188,14 +210,14 @@ func (s Service) StartSimulation(ctx context.Context, token, org string, q Selec
 			return nil
 		}
 		step := scenario.Start()
-		entry := SimulationTrace{
-			Step: step.NodeID(), Outcome: string(step.Outcome), Source: "start",
-			Errors: outcomeErrors(step.Outcome), Duration: elapsed(s.now().Sub(started)),
-			Next: nextSteps(step),
-		}
-		progress := Progress{Position: step.Position(), Trace: []SimulationTrace{entry}}
+		progress := Progress{Position: step.Position()}
 		out = state(step)
-		if role.Allows(roles.ViewDrafts) {
+		if viewDebug {
+			progress.Trace = []SimulationTrace{{
+				Step: step.NodeID(), Outcome: string(step.Outcome), Source: sourceStart,
+				Errors: outcomeErrors(step.Outcome), Duration: elapsed(s.now().Sub(started)),
+				Next: nextSteps(step),
+			}}
 			out.Debug = debugState(snapshot, progress)
 		}
 		if !step.Done() {
@@ -226,6 +248,7 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 		var request *classification
 		var out SimulationState
 		wait := false
+		viewDebug := false
 		err := s.Repository.WithOrganization(ctx, token, org, false, func(role roles.Role, d Drafts) error {
 			if !role.Allows(roles.SimulateText) {
 				return identity.ErrForbidden
@@ -238,7 +261,7 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 				return err
 			}
 			snap, p := current.Snapshot, current.Progress
-			viewDebug := role.Allows(roles.ViewDrafts)
+			viewDebug = role.Allows(roles.ViewDrafts)
 			if !viewDebug && (snap.Drafts || !snap.Synthetic) {
 				return identity.ErrForbidden
 			}
@@ -247,9 +270,6 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 					return ErrEventConflict
 				}
 				out = receipt.State
-				if !viewDebug {
-					out.Debug = nil
-				}
 				return nil
 			}
 			if p.Finished {
@@ -267,11 +287,15 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 			}
 			step := scenario.Resume(p.Position)
 			intent := dialogue.Parse(e.Text)
-			display, source := string(intent), "rule"
+			display, source := string(intent), sourceRule
 			if e.Kind == "repeat" {
-				intent, display, source = dialogue.Repeat, string(dialogue.Repeat), "repeat"
+				intent, display, source = dialogue.Repeat, string(dialogue.Repeat), sourceRepeat
+				if !step.Question().Allows(dialogue.Repeat) {
+					// Without a repeat branch the dialogue treats it as unclear.
+					display, source = string(dialogue.Unknown), sourceRule
+				}
 			} else if e.Kind == "silence" {
-				display, source = "silence", "silence"
+				display, source = sourceSilence, sourceSilence
 			}
 			failed := false
 			if e.Kind == "text" && intent == dialogue.Unknown && snap.Model != "" {
@@ -293,9 +317,9 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 				}
 				intent, display = answer.intent, string(answer.intent)
 				failed = answer.failed
-				source = "model"
+				source = sourceModel
 				if failed {
-					source = "model_failed"
+					source = sourceModelFailed
 				}
 				if answer.tokens > 0 {
 					if err := d.RecordClassification(ctx, snap.Model, answer.tokens); err != nil {
@@ -306,17 +330,17 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 			} else if p.Pending != "" {
 				return ErrEventConflict
 			}
-			out, err = p.advance(ctx, d, id, e, key, step, snap, intent, display, source, failed, elapsed(s.now().Sub(started)))
-			if err != nil {
-				return err
-			}
-			if !viewDebug {
-				out.Debug = nil
-			}
-			return nil
+			out, err = p.advance(ctx, d, id, e, key, step, snap, simulationDecision{
+				intent: intent, display: display, source: source, failed: failed,
+				duration: elapsed(s.now().Sub(started)),
+			}, viewDebug)
+			return err
 		})
 		if err != nil {
 			return SimulationState{}, err
+		}
+		if !viewDebug {
+			out.Debug = nil
 		}
 		switch {
 		case request != nil:
@@ -340,16 +364,19 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 	}
 }
 
+type simulationDecision struct {
+	intent          dialogue.Intent
+	display, source string
+	failed          bool
+	duration        int64
+}
+
 // advance commits the graph transition and its receipt together with usage.
-func (p Progress) advance(ctx context.Context, d Simulations, id string, e SimulationEvent, key string, step dialogue.Step, snap SimulationSnapshot, intent dialogue.Intent, display, source string, failed bool, duration int64) (SimulationState, error) {
+func (p Progress) advance(ctx context.Context, d Simulations, id string, e SimulationEvent, key string, step dialogue.Step, snap SimulationSnapshot, decision simulationDecision, debug bool) (SimulationState, error) {
 	before := step.NodeID()
-	// Sessions created before diagnostics existed get a start entry.
-	if len(p.Trace) == 0 {
-		p.Trace = append(p.Trace, SimulationTrace{Step: before, Source: "start"})
-	}
 	switch e.Kind {
 	case "text":
-		step = step.Advance(intent)
+		step = step.Advance(decision.intent)
 	case "repeat":
 		step = step.Advance(dialogue.Repeat)
 	case "silence":
@@ -362,21 +389,30 @@ func (p Progress) advance(ctx context.Context, d Simulations, id string, e Simul
 	}
 	out := state(step)
 	if e.Kind == "text" {
-		out.Intent = string(intent)
+		out.Intent = string(decision.intent)
 	}
 	p.Number++
 	out.Position = p.Number
-	out.ModelFailed = failed
+	out.ModelFailed = decision.failed
 	p.Finished = step.Done()
-	issues := outcomeErrors(step.Outcome)
-	if failed {
-		issues = append([]string{"model_failed"}, issues...)
+	if debug {
+		// Sessions created before diagnostics existed get a start entry.
+		if len(p.Trace) == 0 {
+			p.Trace = append(p.Trace, SimulationTrace{Step: before, Source: sourceStart})
+		}
+		// Only the last entry needs the branches of its resulting step.
+		p.Trace[len(p.Trace)-1].Next = nil
+		issues := outcomeErrors(step.Outcome)
+		if decision.failed {
+			issues = append([]string{issueModelFailed}, issues...)
+		}
+		p.Trace = append(p.Trace, SimulationTrace{
+			Position: p.Number, From: before, Step: step.NodeID(), Outcome: string(step.Outcome),
+			Intent: decision.display, Source: decision.source, Errors: issues,
+			Duration: decision.duration, Next: nextSteps(step),
+		})
+		out.Debug = debugState(snap, p)
 	}
-	p.Trace = append(p.Trace, SimulationTrace{
-		Position: p.Number, From: before, Step: step.NodeID(), Outcome: string(step.Outcome),
-		Intent: display, Source: source, Errors: issues, Duration: duration, Next: nextSteps(step),
-	})
-	out.Debug = debugState(snap, p)
 	if !p.Finished {
 		out.ID = id
 		p.Position = step.Position()
@@ -474,29 +510,21 @@ func nextSteps(step dialogue.Step) []SimulationNextStep {
 func outcomeErrors(outcome dialogue.Outcome) []string {
 	switch outcome {
 	case dialogue.MaxStepsReached:
-		return []string{"max_steps"}
+		return []string{issueMaxSteps}
 	case dialogue.MaxClarificationsReached:
-		return []string{"max_clarifications"}
+		return []string{issueMaxClarifications}
 	case NoResponse:
-		return []string{"no_response"}
+		return []string{issueNoResponse}
 	default:
 		return nil
 	}
 }
 
 func issueMessage(code string) string {
-	switch code {
-	case "model_failed":
-		return "Сбой классификации модели. Намерение обработано как неопределённое."
-	case "no_response":
-		return "Абонент не ответил, перехода на молчание нет."
-	case "max_clarifications":
-		return "Исчерпан предел уточнений."
-	case "max_steps":
-		return "Превышен лимит шагов."
-	default:
-		return "Ошибка обработки шага."
+	if message, ok := issueMessages[code]; ok {
+		return message
 	}
+	return "Ошибка обработки шага."
 }
 
 // debugState includes only declared test variables and fixed issue texts.

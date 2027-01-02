@@ -160,6 +160,15 @@ func TestSimulationLimitsStopAndAccess(t *testing.T) {
 			t.Fatal("viewer received technical diagnostics on event or replay", next, err)
 		}
 	}
+	stored := db.simulations["viewer/"+viewerStart.ID].Progress
+	if len(stored.Trace) != 0 {
+		t.Fatal("viewer diagnostics were stored", stored.Trace)
+	}
+	for id, receipt := range stored.Events {
+		if receipt.State.Debug != nil {
+			t.Fatal("viewer receipt stored diagnostics", id, receipt.State.Debug)
+		}
+	}
 }
 
 func tickingService(db *store) application.Service {
@@ -320,6 +329,31 @@ func TestSimulationDebugDistinguishesFailureSilenceAndLimit(t *testing.T) {
 			t.Fatal(limited.Debug)
 		}
 	})
+}
+
+func TestSimulationDebugRepeatWithoutBranch(t *testing.T) {
+	db, q := simulationStore()
+	svc := tickingService(db)
+	start, _, err := svc.StartSimulation(t.Context(), "", "org", q, map[string]string{"order_number": "001452"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	when, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, application.SimulationEvent{ID: "yes", Kind: "text", Text: "да"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if when.Debug == nil || when.Debug.CurrentStep != "when" {
+		t.Fatal(when)
+	}
+	requested, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, application.SimulationEvent{ID: "repeat", Position: 1, Kind: "repeat"})
+	if err != nil || requested.Debug == nil {
+		t.Fatal(requested, err)
+	}
+	if requested.Debug.Intent != "unknown" || requested.Debug.Source != "rule" ||
+		requested.Debug.Path[len(requested.Debug.Path)-1].Intent != "unknown" ||
+		requested.Debug.Path[len(requested.Debug.Path)-1].Source != "rule" {
+		t.Fatal("repeat without branch must show the unknown fallback", requested.Debug)
+	}
 }
 
 func TestHybridChat(t *testing.T) {
