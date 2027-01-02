@@ -2,9 +2,11 @@
 
 Монорепозиторий для Go-сервисов, PostgreSQL и Vue 3. Контракты описаны в Protobuf. Сервисы общаются по gRPC, а API Gateway публикует REST/JSON API и спецификацию OpenAPI.
 
+[Руководство пользователя](docs/user-guide/README.md) описывает работу в кабинете от регистрации до публикации агента и сценария. Для локального запуска используйте в примерах `http://localhost:5173`.
+
 ## Полный локальный запуск
 
-Все команды выполняйте из корня репозитория. [Основной Compose](docker-compose.yml) поднимает шесть сервисов — Vue, API Gateway, Platform, PostgreSQL, Mailpit и Swagger UI. Для регистрации и работы в кабинете этого достаточно. [Голосовые сервисы](#голосовые-сервисы) запускайте отдельно, если хотите проверить диалог, распознавание речи или SIP.
+Все команды выполняйте из корня репозитория. [Основной Compose](docker-compose.yml) поднимает шесть сервисов — Vue, API Gateway, Platform, PostgreSQL, Mailpit и Swagger UI. Для регистрации и работы в кабинете этого достаточно. [Голосовые сервисы](#голосовые-сервисы) запускайте отдельно для автономного симулятора, распознавания речи или SIP.
 
 ### 1. Подготовьте окружение
 
@@ -71,6 +73,12 @@ curl -fsS http://127.0.0.1:8025/api/v1/messages -o /dev/null
 
 [Главная](http://localhost:5173/) и кабинет работают через один origin. Используйте именно `localhost` для кабинета. API Gateway проверяет `Origin` изменяющих запросов, а браузер передаёт сессию в cookie. [Swagger UI](http://localhost:8081) и [OpenAPI JSON](http://localhost:8080/openapi/openapi.swagger.json) служат для просмотра контракта. Правила ручных запросов описаны в [инструкции Platform](services/platform/README.md#вход-и-пользовательские-сессии).
 
+### 5. Проверьте первый диалог
+
+1. В настройках пустой организации нажмите **Начать мастер** и выберите **Подтверждение заказа**. Если вы пропустили [мастер](docs/user-guide/05-onboarding.md), создайте агента и сценарий из того же шаблона в обычных разделах и свяжите их в карточке.
+2. Оставьте режим **Scripted**, проверьте диалог в чате и опубликуйте агента и сценарий. Для текстовой симуляции в этом режиме достаточно основного Compose.
+3. В карточке агента откройте **Конфигурация запуска**, выберите обе опубликованные версии и нажмите **Проверить конфигурацию**. [Начните проверку](docs/user-guide/08-testing.md) и ответьте «да». Нажмите **Начать заново** и ответьте «нет». Для исходного шаблона ожидайте соответственно `customer_agreed` и `order_declined`.
+
 ### Диагностика и остановка
 
 ```sh
@@ -89,7 +97,7 @@ docker compose logs --tail=100 postgres platform api-gateway web mailpit
 
 ## Приёмка Identity
 
-Для автоматической проверки с двумя пользователями на Linux нужны также серверные утилиты PostgreSQL 16+, Bash и Chromium. После установки зависимостей на хосте выполните
+Для автоматической проверки Identity, агентов и сценариев на Linux нужны также серверные утилиты PostgreSQL 16+, Bash и Chromium. После установки зависимостей на хосте выполните
 
 ```sh
 mise exec -- web/node_modules/.bin/playwright install chromium
@@ -97,6 +105,8 @@ mise run identity-acceptance
 ```
 
 [Сценарий приёмки](docs/identity-acceptance.md) сам поднимает временный PostgreSQL, отдельный Mailpit, Platform, API Gateway и Vue. Освободите порты 5195, 18015 и 19015. Команда проверяет в том числе миграцию с историей, права в двух вкладках и отзыв сессии, затем останавливает тестовый стенд.
+
+В ту же команду входит [приёмка агентов и сценариев](docs/identity-acceptance.md#агенты-и-сценарии--этапы-5155). Chromium проходит мастер и обычные разделы, включая повторный вход и публикацию на узком экране. Стенд сравнивает ответы API с результатами `Session.Run` в памяти. Используются управляемые адаптеры и синтетические WAV. Веса моделей и телефония не требуются.
 
 ## Голосовые сервисы
 
@@ -140,7 +150,7 @@ api/openapi/             Сгенерированная OpenAPI-специфик
 proto/platform/v1/       Protobuf-источник контрактов
 proto/gen/go/            Сгенерированный Go/gRPC/gateway-код
 services/api-gateway/    Внешний HTTP/JSON gateway
-services/platform/       Identity, почтовая очередь и VoiceService
+services/platform/       Identity, агенты, сценарии, симуляции, почта и VoiceService
 services/voice-gateway/  Симулятор, аудиосессии и адаптеры речи
 vendor/                  Go-зависимости, необходимые для сборки
 web/                     Vue 3 + TypeScript frontend
@@ -162,7 +172,9 @@ REST-маршруты задаются `google.api.http`-аннотациями 
 | `mise run proto-breaking` | Проверить совместимость с веткой `main` |
 | `mise run format` | Отформатировать Go и frontend-код |
 | `mise run architecture` | Проверить зависимости Go-пакетов |
-| `mise run identity-acceptance` | [Проверить Identity с PostgreSQL, Mailpit и Chromium](docs/identity-acceptance.md) |
+| `mise run identity-acceptance` | [Проверить Identity, агентов и сценарии с PostgreSQL, Mailpit и Chromium](docs/identity-acceptance.md) |
+| `mise run voice-test` | Проверить Voice Gateway, движок диалогов и работу с LLM без внешних сервисов |
+| `mise run voice-race` | Проверить Voice Gateway и движок диалогов с детектором гонок |
 | `mise run lint` | Проверить архитектуру, запустить `go vet` и проверку типов frontend |
 | `mise run vendor` | Обновить закоммиченные Go-зависимости в `vendor/` |
 
