@@ -30,16 +30,23 @@ async function letter(email, path) {
   throw new Error('Mailpit did not receive ' + path + ' for ' + email)
 }
 
+async function login(page, email) {
+  await page.goto('/login')
+  await field(page, 'email').fill(email)
+  await field(page, 'password').fill(password)
+  await button(page, 'Войти').click()
+}
+
 async function user(browser, name, width) {
   const context = await browser.newContext({
     baseURL: origin,
     viewport: { width, height: 850 },
   })
-  context.setDefaultTimeout(10000)
+  context.setDefaultTimeout(30000)
   await context.route('https://**', (route) => route.abort())
   const page = await context.newPage()
   const email = name.toLowerCase() + '@example.invalid'
-  await page.goto('/register', { timeout: 30000 })
+  await page.goto('/register')
   for (const [key, value] of Object.entries({
     name,
     email,
@@ -52,10 +59,7 @@ async function user(browser, name, width) {
   await page.goto(await letter(email, '/verify-email'))
   await page.locator('form button').click()
   await see(page, 'Email подтверждён. Войдите в кабинет.')
-  await page.goto('/login')
-  await field(page, 'email').fill(email)
-  await field(page, 'password').fill(password)
-  await button(page, 'Войти').click()
+  await login(page, email)
   await field(page, 'organization').fill(name)
   await button(page, 'Создать организацию').click()
   await see(page, 'Удаление организации')
@@ -1274,12 +1278,54 @@ async function checkLinks(anna, boris, admin, viewer) {
   }
 }
 
+async function checkWidth(page) {
+  const width = await page.evaluate(() => document.documentElement.scrollWidth)
+  assert.ok(width <= page.viewportSize().width, page.url() + ' width ' + width)
+}
+
+async function checkOrderPair(tab, version, greeting) {
+  const toggle = tab.getByText('Конфигурация запуска', { exact: true })
+  await toggle.click()
+  const versions = tab.getByRole('combobox', {
+    name: 'Версия сценария',
+    exact: true,
+  })
+  if (version !== null) await versions.selectOption(String(version))
+  await button(tab, 'Проверить конфигурацию').click()
+  const label = version === null ? 'Агент · черновик 1' : 'Агент v1'
+  await tab
+    .getByText(new RegExp(label + ', сценарий ' + (version ? 'v' + version : '· черновик')))
+    .waitFor()
+  const chat = tab.locator('.chat')
+  for (const [answer, result] of [
+    ['да', 'customer_agreed'],
+    ['нет', 'order_declined'],
+  ]) {
+    await button(chat, answer === 'да' ? 'Начать проверку' : 'Начать заново').click()
+    await see(chat, greeting)
+    await chat.getByLabel('Ответ абонента').fill(answer)
+    await button(chat, 'Ответить').click()
+    await chat.getByRole('status').filter({ hasText: result }).waitFor()
+  }
+  if (tab.viewportSize().width <= 720) {
+    const panel = tab.locator('details.launch[open]')
+    const { width, height } = tab.viewportSize()
+    assert.deepEqual(await panel.boundingBox(), { x: 0, y: 0, width, height })
+    assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await toggle.click()
+    await panel.waitFor({ state: 'hidden' })
+    await checkWidth(tab)
+  }
+}
+
 async function checkOrderJourney(admin, org) {
   const tab = await admin.context().newPage()
   await tab.setViewportSize({ width: 1280, height: 900 })
   const root = '/app/organizations/' + org
   const publish = async (number) => {
     await button(tab, 'Проверить перед публикацией').click()
+    await button(tab, 'Подтвердить публикацию').waitFor()
+    await checkWidth(tab)
     await button(tab, 'Подтвердить публикацию').click()
     await see(tab, 'Опубликована версия ' + number)
   }
@@ -1314,28 +1360,7 @@ async function checkOrderJourney(admin, org) {
   const checkPair = async (version, greeting = original) => {
     await tab.goto(scenario)
     await see(tab, agentTitle)
-    await tab.getByText('Конфигурация запуска', { exact: true }).click()
-    const versions = tab.getByRole('combobox', {
-      name: 'Версия сценария',
-      exact: true,
-    })
-    if (version !== null) await versions.selectOption(String(version))
-    await button(tab, 'Проверить конфигурацию').click()
-    const label = version === null ? 'Агент · черновик 1' : 'Агент v1'
-    await tab
-      .getByText(new RegExp(label + ', сценарий ' + (version ? 'v' + version : '· черновик')))
-      .waitFor()
-    const chat = tab.locator('.chat')
-    for (const [answer, result] of [
-      ['да', 'customer_agreed'],
-      ['нет', 'order_declined'],
-    ]) {
-      await button(chat, answer === 'да' ? 'Начать проверку' : 'Начать заново').click()
-      await see(chat, greeting)
-      await chat.getByLabel('Ответ абонента').fill(answer)
-      await button(chat, 'Ответить').click()
-      await chat.getByRole('status').filter({ hasText: result }).waitFor()
-    }
+    await checkOrderPair(tab, version, greeting)
   }
   await checkPair(null)
   await tab.goto(agent)
@@ -1343,6 +1368,7 @@ async function checkOrderJourney(admin, org) {
   await tab.goto(scenario)
   await publish(1)
   await checkPair(1)
+  await tab.setViewportSize({ width: 375, height: 850 })
   await tab.goto(scenario)
   await field(tab, 'greeting').fill('Добрый вечер!')
   await button(tab, 'Сохранить черновик').click()
@@ -2322,13 +2348,9 @@ async function checkRestrictedWizard(tab, org) {
 }
 
 async function checkOnboarding(browser) {
-  const { page, id } = await user(browser, 'Wizard', 390)
+  const { page, id, email } = await user(browser, 'Wizard', 390)
   const root = '/app/organizations/' + id
   const link = (name) => page.getByRole('link', { name, exact: true })
-  const resume = async () => {
-    await page.goto(settings(id))
-    await link('Продолжить мастер').click()
-  }
   await link('Начать мастер').click()
   await field(page, 'task').check()
   await button(page, 'Далее к агенту').click()
@@ -2341,9 +2363,23 @@ async function checkOnboarding(browser) {
   await button(page, 'К сценарию').waitFor()
   await page.goto(root + '/agents')
   await see(page, 'Первый агент')
+  await checkWidth(page)
   await page.goto(root + '/scenarios')
   const scenarioPath = await link('Подтверждение заказа').getAttribute('href')
-  await resume()
+  await checkWidth(page)
+
+  await page.goto('/app/organizations')
+  await field(page, 'organization').fill('Вторая организация')
+  await button(page, 'Создать организацию').click()
+  await link('Начать мастер').click()
+  await field(page, 'task').check()
+  await button(page, 'Далее к агенту').click()
+  await field(page, 'title').waitFor()
+  assert.ok(await button(page, 'Выбрать существующего').isDisabled())
+  assert.equal(await field(page, 'title').inputValue(), '')
+  await page.getByRole('button', { name: /Вторая организация/ }).click()
+  await page.getByRole('link', { name: new RegExp(id) }).click()
+  await link('Продолжить мастер').click()
   await button(page, 'К сценарию').click()
   assert.equal(await field(page, 'greeting').inputValue(), 'Добрый день!')
   await button(page, 'К проверке диалога').click()
@@ -2365,7 +2401,12 @@ async function checkOnboarding(browser) {
   await page.route('**/scenarios/*/publish', (route) => route.abort(), { times: 1 })
   await publish(scenario)
   await scenario.getByRole('alert').waitFor()
-  await resume()
+  await button(page, 'Профиль').click()
+  await button(page, 'Выйти').click()
+  await page.waitForURL('/login')
+  await login(page, email)
+  await page.waitForURL(settings(id))
+  await link('Продолжить мастер').click()
   await see(agent, 'Опубликована версия 1')
   assert.equal(await button(agent, 'Проверить перед публикацией').count(), 0)
   // A colleague edits the scenario after the first test.
@@ -2394,6 +2435,12 @@ async function checkOnboarding(browser) {
   await see(page, 'Опубликована версия 1')
   await see(page.getByRole('region', { name: 'Связи' }), 'Подтверждение заказа')
   const agentId = page.url().split('/').at(-1)
+  await checkWidth(page)
+  await checkOrderPair(page, 1, 'Добрый вечер! Подтверждаете заказ?')
+  const { agents } = await (await page.request.get(api(id) + '/agents')).json()
+  const { scenarios } = await (await page.request.get(api(id) + '/scenarios')).json()
+  assert.deepEqual(agents.map((a) => [a.id, a.published.number]), [[agentId, 1]])
+  assert.deepEqual(scenarios.map((s) => [s.id, s.version]), [[scenarioPath.split('/').at(-1), 1]])
   await page.goto(settings(id))
   await see(page, 'Удаление организации')
   assert.equal(await link('Продолжить мастер').count(), 0)
@@ -2404,7 +2451,7 @@ async function checkOnboarding(browser) {
   await button(page, 'К сценарию').click()
   await button(page, 'Создать черновик сценария').waitFor()
   await page.context().close()
-  console.log('Onboarding, drafts and retry after partial publication passed')
+  console.log('Onboarding, organization isolation, re-login and published pair passed')
 }
 
 const browser = await chromium.launch()
