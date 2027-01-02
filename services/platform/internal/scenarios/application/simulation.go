@@ -51,6 +51,60 @@ type Progress struct {
 	Events       map[string]Receipt
 	Pending, Key string
 	Deadline     time.Time
+	Trace        []SimulationTrace
+}
+
+// SimulationTrace is one step of the diagnostic path. Duration is stored in
+// nanoseconds so total handling time does not lose short events.
+type SimulationTrace struct {
+	Position uint32               `json:"position,omitempty"`
+	From     string               `json:"from,omitempty"`
+	Step     string               `json:"step,omitempty"`
+	Outcome  string               `json:"outcome,omitempty"`
+	Intent   string               `json:"intent,omitempty"`
+	Source   string               `json:"source,omitempty"`
+	Errors   []string             `json:"errors,omitempty"`
+	Duration int64                `json:"duration,omitempty"`
+	Next     []SimulationNextStep `json:"next,omitempty"`
+}
+
+type SimulationNextStep struct {
+	Intent string `json:"intent,omitempty"`
+	Step   string `json:"step,omitempty"`
+}
+
+// SimulationDebugPathStep is one displayed transition. Step is empty when the
+// dialogue stopped outside the graph because of a limit.
+type SimulationDebugPathStep struct {
+	Position       uint32
+	From, Step     string
+	Outcome        string
+	Intent, Source string
+	Errors         []string
+	DurationMs     uint32
+}
+
+type SimulationDebugVariable struct {
+	Name, Value string
+}
+
+type SimulationDebugIssue struct {
+	Position uint32
+	Code     string
+	Message  string
+}
+
+// SimulationDebug explains decisions without exposing model instructions or
+// raw classifier errors. It is only attached for roles with draft access.
+type SimulationDebug struct {
+	Path        []SimulationDebugPathStep
+	CurrentStep string
+	NextSteps   []SimulationNextStep
+	Intent      string
+	Source      string
+	Variables   []SimulationDebugVariable
+	Errors      []SimulationDebugIssue
+	DurationMs  uint32
 }
 
 type Receipt struct {
@@ -60,7 +114,7 @@ type Receipt struct {
 
 // Simulations are visible only to their initiator in the current organization.
 type Simulations interface {
-	CreateSimulation(context.Context, SimulationSnapshot, dialogue.Position) (string, error)
+	CreateSimulation(context.Context, SimulationSnapshot, Progress) (string, error)
 	// LockSimulation serializes events of one test until the transaction ends.
 	LockSimulation(context.Context, string) (Simulation, error)
 	SaveSimulation(context.Context, string, Progress) error
@@ -76,6 +130,7 @@ type SimulationState struct {
 	ID, Text        string
 	Outcome, Intent string
 	Result          *dialogue.Result
+	Debug           *SimulationDebug
 }
 
 // SimulationEvent kinds: text, repeat and silence.
@@ -85,6 +140,7 @@ type SimulationEvent struct {
 }
 
 func (s Service) StartSimulation(ctx context.Context, token, org string, q Selection, values map[string]string) (SimulationState, *dialogue.Problem, error) {
+	started := s.now()
 	var out SimulationState
 	var problem *dialogue.Problem
 	if len(values) > dialogue.MaxVariables {
@@ -132,9 +188,18 @@ func (s Service) StartSimulation(ctx context.Context, token, org string, q Selec
 			return nil
 		}
 		step := scenario.Start()
+		entry := SimulationTrace{
+			Step: step.NodeID(), Outcome: string(step.Outcome), Source: "start",
+			Errors: outcomeErrors(step.Outcome), Duration: elapsed(s.now().Sub(started)),
+			Next: nextSteps(step),
+		}
+		progress := Progress{Position: step.Position(), Trace: []SimulationTrace{entry}}
 		out = state(step)
+		if role.Allows(roles.ViewDrafts) {
+			out.Debug = debugState(snapshot, progress)
+		}
 		if !step.Done() {
-			out.ID, err = d.CreateSimulation(ctx, snapshot, step.Position())
+			out.ID, err = d.CreateSimulation(ctx, snapshot, progress)
 		}
 		return err
 	})
@@ -145,6 +210,7 @@ func (s Service) StartSimulation(ctx context.Context, token, org string, q Selec
 }
 
 func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string, e SimulationEvent) (SimulationState, error) {
+	started := s.now()
 	switch {
 	case len(e.ID) > 128 || !transcript.ValidText(e.ID):
 		return SimulationState{}, ErrInvalid
@@ -172,7 +238,8 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 				return err
 			}
 			snap, p := current.Snapshot, current.Progress
-			if !role.Allows(roles.ViewDrafts) && (snap.Drafts || !snap.Synthetic) {
+			viewDebug := role.Allows(roles.ViewDrafts)
+			if !viewDebug && (snap.Drafts || !snap.Synthetic) {
 				return identity.ErrForbidden
 			}
 			if receipt, ok := p.Events[e.ID]; ok {
@@ -180,6 +247,9 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 					return ErrEventConflict
 				}
 				out = receipt.State
+				if !viewDebug {
+					out.Debug = nil
+				}
 				return nil
 			}
 			if p.Finished {
@@ -197,24 +267,36 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 			}
 			step := scenario.Resume(p.Position)
 			intent := dialogue.Parse(e.Text)
+			display, source := string(intent), "rule"
+			if e.Kind == "repeat" {
+				intent, display, source = dialogue.Repeat, string(dialogue.Repeat), "repeat"
+			} else if e.Kind == "silence" {
+				display, source = "silence", "silence"
+			}
+			failed := false
 			if e.Kind == "text" && intent == dialogue.Unknown && snap.Model != "" {
 				switch {
 				case p.Pending == "":
 					p.Pending = e.ID
 					p.Key = key
-					p.Deadline = time.Now().Add(time.Minute)
+					p.Deadline = s.now().Add(time.Minute)
 					request = &classification{model: snap.Model, instructions: snap.Instructions, question: step.Question()}
 					return d.SaveSimulation(ctx, id, p)
 				case p.Pending != e.ID || p.Key != key:
 					return ErrEventConflict
-				case answer == nil && time.Now().Before(p.Deadline):
+				case answer == nil && s.now().Before(p.Deadline):
 					wait = true
 					return nil
 				case answer == nil:
 					// A worker disappeared. Never submit the same request twice.
 					answer = &classification{intent: dialogue.Unknown, failed: true}
 				}
-				intent = answer.intent
+				intent, display = answer.intent, string(answer.intent)
+				failed = answer.failed
+				source = "model"
+				if failed {
+					source = "model_failed"
+				}
 				if answer.tokens > 0 {
 					if err := d.RecordClassification(ctx, snap.Model, answer.tokens); err != nil {
 						return err
@@ -224,8 +306,14 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 			} else if p.Pending != "" {
 				return ErrEventConflict
 			}
-			out, err = p.advance(ctx, d, id, e, key, step, intent, answer != nil && answer.failed)
-			return err
+			out, err = p.advance(ctx, d, id, e, key, step, snap, intent, display, source, failed, elapsed(s.now().Sub(started)))
+			if err != nil {
+				return err
+			}
+			if !viewDebug {
+				out.Debug = nil
+			}
+			return nil
 		})
 		if err != nil {
 			return SimulationState{}, err
@@ -253,7 +341,12 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 }
 
 // advance commits the graph transition and its receipt together with usage.
-func (p Progress) advance(ctx context.Context, d Simulations, id string, e SimulationEvent, key string, step dialogue.Step, intent dialogue.Intent, failed bool) (SimulationState, error) {
+func (p Progress) advance(ctx context.Context, d Simulations, id string, e SimulationEvent, key string, step dialogue.Step, snap SimulationSnapshot, intent dialogue.Intent, display, source string, failed bool, duration int64) (SimulationState, error) {
+	before := step.NodeID()
+	// Sessions created before diagnostics existed get a start entry.
+	if len(p.Trace) == 0 {
+		p.Trace = append(p.Trace, SimulationTrace{Step: before, Source: "start"})
+	}
 	switch e.Kind {
 	case "text":
 		step = step.Advance(intent)
@@ -275,6 +368,15 @@ func (p Progress) advance(ctx context.Context, d Simulations, id string, e Simul
 	out.Position = p.Number
 	out.ModelFailed = failed
 	p.Finished = step.Done()
+	issues := outcomeErrors(step.Outcome)
+	if failed {
+		issues = append([]string{"model_failed"}, issues...)
+	}
+	p.Trace = append(p.Trace, SimulationTrace{
+		Position: p.Number, From: before, Step: step.NodeID(), Outcome: string(step.Outcome),
+		Intent: display, Source: source, Errors: issues, Duration: duration, Next: nextSteps(step),
+	})
+	out.Debug = debugState(snap, p)
 	if !p.Finished {
 		out.ID = id
 		p.Position = step.Position()
@@ -341,4 +443,97 @@ func (s SimulationSnapshot) prepare() (*dialogue.Scenario, *dialogue.Problem) {
 
 func state(step dialogue.Step) SimulationState {
 	return SimulationState{Text: step.Text, Outcome: string(step.Outcome), Intent: string(step.Intent), Result: step.Result}
+}
+
+func elapsed(d time.Duration) int64 {
+	if d < 0 {
+		return 0
+	}
+	return int64(d)
+}
+
+func durationMs(ns int64) uint32 {
+	if ns <= 0 {
+		return 0
+	}
+	ms := (ns + int64(time.Millisecond) - 1) / int64(time.Millisecond)
+	if ms > 1<<32-1 {
+		return 1<<32 - 1
+	}
+	return uint32(ms)
+}
+
+func nextSteps(step dialogue.Step) []SimulationNextStep {
+	var out []SimulationNextStep
+	for _, next := range step.NextSteps() {
+		out = append(out, SimulationNextStep{Intent: string(next.Intent), Step: next.Step})
+	}
+	return out
+}
+
+func outcomeErrors(outcome dialogue.Outcome) []string {
+	switch outcome {
+	case dialogue.MaxStepsReached:
+		return []string{"max_steps"}
+	case dialogue.MaxClarificationsReached:
+		return []string{"max_clarifications"}
+	case NoResponse:
+		return []string{"no_response"}
+	default:
+		return nil
+	}
+}
+
+func issueMessage(code string) string {
+	switch code {
+	case "model_failed":
+		return "Сбой классификации модели. Намерение обработано как неопределённое."
+	case "no_response":
+		return "Абонент не ответил, перехода на молчание нет."
+	case "max_clarifications":
+		return "Исчерпан предел уточнений."
+	case "max_steps":
+		return "Превышен лимит шагов."
+	default:
+		return "Ошибка обработки шага."
+	}
+}
+
+// debugState includes only declared test variables and fixed issue texts.
+// Model instructions and raw classifier errors never enter diagnostics.
+func debugState(snap SimulationSnapshot, p Progress) *SimulationDebug {
+	d := &SimulationDebug{}
+	var total int64
+	for _, trace := range p.Trace {
+		total += trace.Duration
+		step := SimulationDebugPathStep{
+			Position: trace.Position, From: trace.From, Step: trace.Step, Outcome: trace.Outcome,
+			Intent: trace.Intent, Source: trace.Source, DurationMs: durationMs(trace.Duration),
+		}
+		if len(trace.Errors) > 0 {
+			step.Errors = append([]string(nil), trace.Errors...)
+		}
+		d.Path = append(d.Path, step)
+		for _, code := range trace.Errors {
+			d.Errors = append(d.Errors, SimulationDebugIssue{
+				Position: trace.Position, Code: code, Message: issueMessage(code),
+			})
+		}
+	}
+	if n := len(p.Trace); n > 0 {
+		last := p.Trace[n-1]
+		d.CurrentStep, d.Intent, d.Source = last.Step, last.Intent, last.Source
+		if len(last.Next) > 0 {
+			d.NextSteps = append([]SimulationNextStep(nil), last.Next...)
+		}
+	}
+	d.DurationMs = durationMs(total)
+	for _, variable := range snap.Variables {
+		value := snap.Values[variable.Name]
+		if strings.TrimSpace(value) == "" {
+			value = variable.DefaultValue
+		}
+		d.Variables = append(d.Variables, SimulationDebugVariable{Name: variable.Name, Value: value})
+	}
+	return d
 }

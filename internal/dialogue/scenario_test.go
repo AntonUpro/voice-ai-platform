@@ -1,6 +1,7 @@
 package dialogue_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -86,5 +87,29 @@ func TestResumeStoredPosition(t *testing.T) {
 	}
 	if end := resumed.Next("нет"); end.Outcome != dialogue.Finished || end.Intent != dialogue.No || end.Text != "Спасибо" {
 		t.Fatal(end)
+	}
+}
+
+func TestNextStepsExposeConfiguredBranches(t *testing.T) {
+	raw := `{"start_node":"ask","nodes":{
+ "ask":{"type":"question","text":"Заказ?","transitions":{"yes":"done","no":"other","unknown":"ask","silence":"ask"}},
+ "other":{"type":"finish","text":"Отказ"},
+ "done":{"type":"finish","text":"Спасибо"}}}`
+	g, err := dialogue.Load([]byte(raw), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := g.Start().NextSteps()
+	want := []dialogue.Transition{
+		{Intent: dialogue.Yes, Step: "done"},
+		{Intent: dialogue.No, Step: "other"},
+		{Intent: dialogue.Unknown, Step: "ask"},
+		{Intent: dialogue.Intent("silence"), Step: "ask"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatal(got)
+	}
+	if len(g.Start().Next("да").NextSteps()) != 0 {
+		t.Fatal("a finish step must not offer transitions")
 	}
 }

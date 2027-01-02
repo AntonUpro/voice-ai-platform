@@ -4,12 +4,11 @@ import (
 	"context"
 	"errors"
 
-	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
 	app "github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/application"
 	"github.com/jackc/pgx/v5"
 )
 
-func (d drafts) CreateSimulation(ctx context.Context, s app.SimulationSnapshot, p dialogue.Position) (string, error) {
+func (d drafts) CreateSimulation(ctx context.Context, s app.SimulationSnapshot, p app.Progress) (string, error) {
 	var id string
 	err := d.tx.QueryRow(ctx, `INSERT INTO simulations(organization_id,user_id,snapshot,position)
  VALUES ($1,$2,$3,$4) RETURNING id::text`, d.org, d.user, s, p).Scan(&id)

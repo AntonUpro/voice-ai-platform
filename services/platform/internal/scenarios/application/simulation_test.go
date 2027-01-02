@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
 	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
@@ -15,12 +16,12 @@ import (
 )
 
 // Simulations are keyed by organization and initiator like the table.
-func (v view) CreateSimulation(_ context.Context, s application.SimulationSnapshot, p dialogue.Position) (string, error) {
+func (v view) CreateSimulation(_ context.Context, s application.SimulationSnapshot, p application.Progress) (string, error) {
 	if v.store.simulations == nil {
 		v.store.simulations = map[string]application.Simulation{}
 	}
 	id := fmt.Sprintf("33333333-3333-4333-8333-%012d", len(v.store.simulations)+1)
-	v.store.simulations[v.org+"/"+id] = application.Simulation{Snapshot: s, Progress: application.Progress{Position: p}}
+	v.store.simulations[v.org+"/"+id] = application.Simulation{Snapshot: s, Progress: p}
 	return id, nil
 }
 
@@ -145,9 +146,180 @@ func TestSimulationLimitsStopAndAccess(t *testing.T) {
 	if _, _, err := svc.StartSimulation(t.Context(), "", "viewer", published, values); !errors.Is(err, identity.ErrForbidden) {
 		t.Fatal("viewer supplied custom data", err)
 	}
-	if s, _, err := svc.StartSimulation(t.Context(), "", "viewer", published, nil); err != nil || s.Text != "Алиса: заказ 001452?" {
-		t.Fatal("viewer needs synthetic examples", s, err)
+	viewerStart, _, err := svc.StartSimulation(t.Context(), "", "viewer", published, nil)
+	if err != nil || viewerStart.Text != "Алиса: заказ 001452?" {
+		t.Fatal("viewer needs synthetic examples", viewerStart, err)
 	}
+	if viewerStart.Debug != nil {
+		t.Fatal("viewer received technical diagnostics on start", viewerStart.Debug)
+	}
+	event := application.SimulationEvent{ID: "viewer-1", Kind: "silence"}
+	for range 2 {
+		next, err := svc.SendSimulationEvent(t.Context(), "", "viewer", viewerStart.ID, event)
+		if err != nil || next.Debug != nil {
+			t.Fatal("viewer received technical diagnostics on event or replay", next, err)
+		}
+	}
+}
+
+func tickingService(db *store) application.Service {
+	svc := db.Service()
+	start := time.Unix(100, 0)
+	var tick int64
+	svc.Now = func() time.Time {
+		tick++
+		return start.Add(time.Duration(tick) * 5 * time.Millisecond)
+	}
+	return svc
+}
+
+func TestSimulationDebugExplainsDeliveryResults(t *testing.T) {
+	values := map[string]string{"order_number": "001452"}
+	first, q := simulationStore()
+	svc := tickingService(first)
+	start, problem, err := svc.StartSimulation(t.Context(), "", "org", q, values)
+	if err != nil || problem != nil || start.Debug == nil {
+		t.Fatal(start, problem, err)
+	}
+	d := start.Debug
+	if d.CurrentStep != "ask" || d.Source != "start" || len(d.Path) != 1 || d.DurationMs == 0 {
+		t.Fatal(d)
+	}
+	if len(d.Variables) != 1 || d.Variables[0] != (application.SimulationDebugVariable{Name: "order_number", Value: "001452"}) {
+		t.Fatal("test variables are missing", d.Variables)
+	}
+	if len(d.NextSteps) != 5 || d.NextSteps[1] != (application.SimulationNextStep{Intent: "no", Step: "refused"}) {
+		t.Fatal("delivery branches are missing", d.NextSteps)
+	}
+	yes, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, application.SimulationEvent{ID: "yes", Kind: "text", Text: "да"})
+	if err != nil || yes.Text != "Удобно завтра?" || yes.Debug == nil {
+		t.Fatal(yes, err)
+	}
+	if yes.Debug.CurrentStep != "when" || yes.Debug.Intent != "yes" || yes.Debug.Source != "rule" ||
+		yes.Debug.Path[len(yes.Debug.Path)-1].From != "ask" || yes.Debug.Path[len(yes.Debug.Path)-1].Step != "when" {
+		t.Fatal(yes.Debug)
+	}
+	end, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, application.SimulationEvent{ID: "no", Position: 1, Kind: "text", Text: "нет"})
+	if err != nil || end.Result == nil || end.Result.Code != "moved" || end.Debug == nil {
+		t.Fatal(end, err)
+	}
+	if end.Debug.CurrentStep != "moved" || end.Debug.Intent != "no" || end.Debug.Source != "rule" ||
+		end.Debug.DurationMs == 0 || len(end.Debug.Errors) != 0 || len(end.Debug.NextSteps) != 0 {
+		t.Fatal(end.Debug)
+	}
+	steps := end.Debug.Path
+	if len(steps) != 3 || steps[0].Step != "ask" || steps[1].From != "ask" || steps[1].Step != "when" ||
+		steps[2].From != "when" || steps[2].Step != "moved" || steps[2].Outcome != "finish" {
+		t.Fatal("first path", steps)
+	}
+
+	// Same last answer without the delivery question gives a different result.
+	second, _ := simulationStore()
+	secondService := tickingService(second)
+	refused, problem, err := secondService.StartSimulation(t.Context(), "", "org", q, values)
+	if err != nil || problem != nil {
+		t.Fatal(refused, problem, err)
+	}
+	refusedEnd, err := secondService.SendSimulationEvent(t.Context(), "", "org", refused.ID, application.SimulationEvent{ID: "no", Kind: "text", Text: "нет"})
+	if err != nil || refusedEnd.Result == nil || refusedEnd.Result.Code != "refused" || refusedEnd.Debug == nil {
+		t.Fatal(refusedEnd, err)
+	}
+	if refusedEnd.Debug.Intent != "no" || refusedEnd.Debug.Source != "rule" ||
+		len(refusedEnd.Debug.Path) != 2 || refusedEnd.Debug.Path[1].From != "ask" || refusedEnd.Debug.Path[1].Step != "refused" {
+		t.Fatal("second path", refusedEnd.Debug)
+	}
+	if end.Result.Code == refusedEnd.Result.Code || end.Debug.Path[2].Step == refusedEnd.Debug.Path[1].Step {
+		t.Fatal("different paths must explain different results")
+	}
+}
+
+func TestSimulationDebugDistinguishesFailureSilenceAndLimit(t *testing.T) {
+	t.Run("model failure", func(t *testing.T) {
+		db, q := simulationStore()
+		q.AgentID = "11111111-1111-4111-8111-111111111111"
+		db.snapshot.Scenario.Mode = "hybrid"
+		db.snapshot.Agent.Name = "Анна"
+		secret := "Секретный контекст классификации"
+		db.snapshot.Agent.ClassificationContext = &secret
+		db.snapshot.Agent.Speech = &agents.Speech{Language: "ru", ASR: "asr", TTS: "tts", Voice: "voice", LLM: "llm"}
+		svc := tickingService(db)
+		svc.Models = agents.Catalog{
+			{ID: "asr", Kind: agents.ASR, Language: "ru"},
+			{ID: "tts", Kind: agents.TTS, Language: "ru", Voices: []agents.Voice{{ID: "voice"}}},
+			{ID: "llm", Kind: agents.LLM, Language: "ru"},
+		}
+		svc.Classify = func(context.Context, string, string, dialogue.Question, string) (dialogue.Intent, int, error) {
+			return dialogue.Unknown, 0, errors.New("raw upstream error " + secret)
+		}
+		start, problem, err := svc.StartSimulation(t.Context(), "", "org", q, map[string]string{"order_number": "001452"})
+		if err != nil || problem != nil {
+			t.Fatal(start, problem, err)
+		}
+		failed, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, application.SimulationEvent{ID: "f", Kind: "text", Text: "непонятно"})
+		if err != nil || !failed.ModelFailed || failed.Debug == nil {
+			t.Fatal(failed, err)
+		}
+		d := failed.Debug
+		if d.Source != "model_failed" || d.Intent != "unknown" || len(d.Errors) != 1 ||
+			d.Errors[0].Code != "model_failed" || d.Path[len(d.Path)-1].Source != "model_failed" {
+			t.Fatal(d)
+		}
+		raw, err := json.Marshal(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), secret) || strings.Contains(string(raw), "raw upstream") || strings.Contains(string(raw), "llm") {
+			t.Fatal("instructions or raw classifier error leaked into diagnostics", string(raw))
+		}
+	})
+
+	t.Run("silence", func(t *testing.T) {
+		db, q := simulationStore()
+		svc := tickingService(db)
+		start, _, err := svc.StartSimulation(t.Context(), "", "org", q, map[string]string{"order_number": "001452"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		when, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, application.SimulationEvent{ID: "yes", Kind: "text", Text: "да"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		silent, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, application.SimulationEvent{ID: "silence", Position: 1, Kind: "silence"})
+		if err != nil || silent.Outcome != string(application.NoResponse) || silent.Debug == nil {
+			t.Fatal(silent, err)
+		}
+		if silent.Debug.Source != "silence" || silent.Debug.Intent != "silence" ||
+			len(silent.Debug.Errors) != 1 || silent.Debug.Errors[0].Code != "no_response" ||
+			silent.Debug.CurrentStep != "" || silent.Debug.Path[len(silent.Debug.Path)-1].From != when.Debug.CurrentStep {
+			t.Fatal(silent.Debug)
+		}
+	})
+
+	t.Run("clarification limit", func(t *testing.T) {
+		db, q := simulationStore()
+		svc := tickingService(db)
+		start, _, err := svc.StartSimulation(t.Context(), "", "org", q, map[string]string{"order_number": "001452"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var limited application.SimulationState
+		for i := range 3 {
+			limited, err = svc.SendSimulationEvent(t.Context(), "", "org", start.ID, application.SimulationEvent{
+				ID: fmt.Sprintf("clarify-%d", i), Position: uint32(i), Kind: "text", Text: "не знаю",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if limited.Outcome != "max_clarifications" || limited.Result != nil || limited.Debug == nil {
+			t.Fatal(limited)
+		}
+		if limited.Debug.Source != "rule" || limited.Debug.Intent != "unknown" ||
+			len(limited.Debug.Errors) != 1 || limited.Debug.Errors[0].Code != "max_clarifications" ||
+			limited.Debug.Path[len(limited.Debug.Path)-1].Outcome != "max_clarifications" {
+			t.Fatal(limited.Debug)
+		}
+	})
 }
 
 func TestHybridChat(t *testing.T) {
@@ -189,6 +361,13 @@ func TestHybridChat(t *testing.T) {
 			state, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, e)
 			if err != nil || state.Text != tc.want || state.ModelFailed != tc.failed || state.Position != 1 || calls != 1 || tc.failed && state.Intent != "unknown" {
 				t.Fatal(state, err, calls)
+			}
+			wantSource := "model"
+			if tc.failed {
+				wantSource = "model_failed"
+			}
+			if state.Debug == nil || state.Debug.Source != wantSource {
+				t.Fatal("decision source", state.Debug)
 			}
 		}
 		for _, conflict := range []application.SimulationEvent{

@@ -311,6 +311,28 @@ func simulation(s app.SimulationState) *pb.Simulation {
 	if r := s.Result; r != nil {
 		out.Result = &pb.ScenarioResult{Code: r.Code, Name: r.Name}
 	}
+	if d := s.Debug; d != nil {
+		out.Debug = &pb.SimulationDebug{
+			CurrentStep: d.CurrentStep, Intent: d.Intent, DecisionSource: d.Source, DurationMs: d.DurationMs,
+		}
+		for _, step := range d.Path {
+			out.Debug.Path = append(out.Debug.Path, &pb.SimulationDebugStep{
+				Position: step.Position, FromStep: step.From, Step: step.Step, Outcome: step.Outcome,
+				Intent: step.Intent, DecisionSource: step.Source, Errors: step.Errors, DurationMs: step.DurationMs,
+			})
+		}
+		for _, next := range d.NextSteps {
+			out.Debug.NextSteps = append(out.Debug.NextSteps, &pb.SimulationDebugNext{Intent: next.Intent, Step: next.Step})
+		}
+		for _, variable := range d.Variables {
+			out.Debug.Variables = append(out.Debug.Variables, &pb.SimulationDebugVariable{Name: variable.Name, Value: variable.Value})
+		}
+		for _, issue := range d.Errors {
+			out.Debug.Errors = append(out.Debug.Errors, &pb.SimulationDebugIssue{
+				Position: issue.Position, Code: issue.Code, Message: issue.Message,
+			})
+		}
+	}
 	return out
 }
 

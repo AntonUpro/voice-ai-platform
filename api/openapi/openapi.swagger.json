@@ -4049,9 +4049,134 @@
         },
         "modelFailed": {
           "type": "boolean"
+        },
+        "debug": {
+          "$ref": "#/definitions/v1SimulationDebug",
+          "description": "Technical diagnostics without secrets. Omitted for viewers."
         }
       },
       "description": "The agent reply after an event. An empty id means the test has ended."
+    },
+    "v1SimulationDebug": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SimulationDebugStep"
+          },
+          "description": "Initial step followed by each accepted transition."
+        },
+        "currentStep": {
+          "type": "string"
+        },
+        "nextSteps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SimulationDebugNext"
+          }
+        },
+        "intent": {
+          "type": "string"
+        },
+        "decisionSource": {
+          "type": "string",
+          "description": "start, rule, model, model_failed, repeat or silence."
+        },
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SimulationDebugVariable"
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SimulationDebugIssue"
+          }
+        },
+        "durationMs": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "v1SimulationDebugIssue": {
+      "type": "object",
+      "properties": {
+        "position": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "code": {
+          "type": "string",
+          "description": "model_failed, no_response, max_clarifications or max_steps."
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "v1SimulationDebugNext": {
+      "type": "object",
+      "properties": {
+        "intent": {
+          "type": "string"
+        },
+        "step": {
+          "type": "string"
+        }
+      }
+    },
+    "v1SimulationDebugStep": {
+      "type": "object",
+      "properties": {
+        "position": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "fromStep": {
+          "type": "string"
+        },
+        "step": {
+          "type": "string",
+          "description": "Empty when a limit stopped the dialogue outside the graph."
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "intent": {
+          "type": "string"
+        },
+        "decisionSource": {
+          "type": "string"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "durationMs": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "v1SimulationDebugVariable": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      }
     },
     "v1StartSimulationResponse": {
       "type": "object",

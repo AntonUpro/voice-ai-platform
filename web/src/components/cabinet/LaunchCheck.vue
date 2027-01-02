@@ -161,6 +161,7 @@ async function check() {
       v-if="checked && pair"
       :org="org"
       :synthetic-only="!drafts"
+      :debug-available="drafts"
       :agent-id="pair.agentId"
       :scenario-id="pair.scenarioId!"
       :agent-version="agent"

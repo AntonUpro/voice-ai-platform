@@ -1180,6 +1180,17 @@ async function checkLinks(anna, boris, admin, viewer) {
   await tab.getByLabel('Ответ абонента').fill('Заберу обязательно')
   await button(tab, 'Ответить').click()
   await see(tab, 'Итог: Согласие абонента (customer_agreed)')
+  const hybridChat = tab.locator('.chat')
+  await hybridChat.getByLabel('Режим отладки').check()
+  const hybridDebug = hybridChat.getByRole('region', { name: 'Отладка' })
+  await hybridDebug.getByText('Модель классификации (model)').first().waitFor()
+  await hybridDebug.getByText('да (yes)', { exact: true }).first().waitFor()
+  await button(hybridChat, 'Начать заново').click()
+  await hybridChat.getByLabel('Ответ абонента').fill('Неожиданная фраза')
+  await button(hybridChat, 'Ответить').click()
+  await see(hybridChat, 'Уточните, пожалуйста, да или нет?')
+  await hybridDebug.getByText('Сбой модели (model_failed)').first().waitFor()
+  await hybridDebug.getByText(/Сбой классификации модели/).first().waitFor()
   await tab.getByText('Конфигурация запуска', { exact: true }).click()
   await tab.setViewportSize({ width: 1280, height: 900 })
   for (const archived of [true, false]) {
@@ -1269,7 +1280,41 @@ async function checkSimulation(anna, boris, admin, viewer) {
     data: { expectedRevision: custom.revision, source, variables },
   })
   assert.equal(saved.status(), 200)
+  const deliverySource = JSON.stringify({
+    start_node: 'ask',
+    max_clarifications: 2,
+    nodes: {
+      ask: {
+        type: 'question',
+        text: 'Заказ {{order_number}}?',
+        transitions: { yes: 'when', no: 'refused', unknown: 'ask', repeat: 'ask', silence: 'ask' },
+      },
+      when: {
+        type: 'question',
+        text: 'Удобно завтра?',
+        transitions: { yes: 'agreed', no: 'moved', unknown: 'when' },
+      },
+      agreed: {
+        type: 'finish',
+        text: 'До завтра',
+        result: { code: 'agreed', name: 'Согласие' },
+      },
+      moved: {
+        type: 'finish',
+        text: 'Перенесём',
+        result: { code: 'moved', name: 'Перенос' },
+      },
+      refused: { type: 'finish', text: 'Отменяем', result: { code: 'refused', name: 'Отказ' } },
+    },
+  })
+  const delivery = await create({ title: 'Доставка', templateId: 'custom', source: deliverySource })
+  const deliverySaved = await admin.request.put(base + '/scenarios/' + delivery.id + '/source', {
+    headers,
+    data: { expectedRevision: delivery.revision, source: deliverySource, variables },
+  })
+  assert.equal(deliverySaved.status(), 200)
 
+  await admin.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
   const tab = await admin.context().newPage()
   const chat = tab.locator('.chat')
   const open = async (id) => {
@@ -1314,16 +1359,126 @@ async function checkSimulation(anna, boris, admin, viewer) {
   await button(chat, 'Заполнить примерами').click()
   await button(chat, 'Начать проверку').click()
   await see(chat, 'Заказ 001452?')
+
+  let mutations = 0
+  let requests = 0
+  const countSimulationWrites = (request) => {
+    requests++
+    if (request.url().includes('/simulations') && request.method() !== 'GET') mutations++
+  }
+  tab.on('request', countSimulationWrites)
+  await open(delivery.id)
+  const debugToggle = chat.getByLabel('Режим отладки')
+  assert.equal(await debugToggle.count(), 1)
+  assert.equal(await chat.getByRole('region', { name: 'Отладка' }).count(), 0)
+  await button(chat, 'Заполнить примерами').click()
+  await button(chat, 'Начать проверку').click()
+  await see(chat, 'Заказ 001452?')
+  assert.equal(await chat.getByRole('region', { name: 'Отладка' }).count(), 0)
+  const beforeToggle = mutations
+  const requestsBeforeToggle = requests
+  const dialogBeforeToggle = await chat.getByRole('list', { name: 'Диалог' }).getByRole('listitem').allTextContents()
+  await debugToggle.check()
+  assert.equal(mutations, beforeToggle)
+  assert.equal(requests, requestsBeforeToggle)
+  assert.deepEqual(
+    await chat.getByRole('list', { name: 'Диалог' }).getByRole('listitem').allTextContents(),
+    dialogBeforeToggle,
+  )
+  const debug = chat.getByRole('region', { name: 'Отладка' })
+  await debug.getByText('Текущий шаг', { exact: true }).waitFor()
+  for (const label of [
+    'Путь разговора',
+    'Следующий шаг',
+    'Намерение',
+    'Источник решения',
+    'Тестовые переменные',
+    'Ошибки',
+    'Время обработки',
+  ]) {
+    await debug.getByText(label, { exact: true }).waitFor()
+  }
+  await debug.getByText(/order_number: 001452/).waitFor()
+  await debug.getByText(/да \(yes\) → when/).waitFor()
+  await debug.getByText(/Старт: ask/).waitFor()
+  await answer('да')
+  await see(chat, 'Удобно завтра?')
+  await debug.getByText('ask → when', { exact: true }).waitFor()
+  await debug.getByText('when', { exact: true }).waitFor()
+  await answer('нет')
+  await outcome('Итог: Перенос (moved)')
+  await debug.getByText('when → moved', { exact: true }).waitFor()
+  await debug.getByText('moved', { exact: true }).waitFor()
+  await debug.getByText('нет (no)', { exact: true }).waitFor()
+  await debug.getByText('Правило сценария (rule)', { exact: true }).waitFor()
+  await debug.getByText('Нет', { exact: true }).last().waitFor()
+  await button(chat, 'Скопировать диалог').click()
+  await outcome('Диалог скопирован')
+  const copied = await tab.evaluate(() => navigator.clipboard.readText())
+  assert.equal(
+    copied,
+    'Агент: Заказ 001452?\nАбонент: да\nАгент: Удобно завтра?\nАбонент: нет\nАгент: Перенесём',
+  )
+  assert.ok(!copied.includes('Текущий шаг') && !copied.includes('order_number'))
+  const afterAnswers = mutations
+  const requestsAfterAnswers = requests
+  assert.equal(afterAnswers, beforeToggle + 2)
+  assert.equal(
+    await chat.getByRole('list', { name: 'Диалог' }).getByRole('listitem').count(),
+    dialogBeforeToggle.length + 4,
+  )
+  await debugToggle.uncheck()
+  assert.equal(await chat.getByRole('region', { name: 'Отладка' }).count(), 0)
+  await debugToggle.check()
+  assert.equal(mutations, afterAnswers)
+  assert.equal(requests, requestsAfterAnswers)
+  assert.equal(await chat.getByRole('status').filter({ hasText: 'Итог: Перенос (moved)' }).count(), 1)
+  await debug.getByText('when → moved', { exact: true }).waitFor()
+
+  await button(chat, 'Начать заново').click()
+  await see(chat, 'Заказ 001452?')
+  await answer('нет')
+  await outcome('Итог: Отказ (refused)')
+  await debug.getByText('ask → refused', { exact: true }).waitFor()
+  await debug.getByText('refused', { exact: true }).waitFor()
+  await debug.getByText('нет (no)', { exact: true }).waitFor()
+
+  await button(chat, 'Начать заново').click()
+  await answer('да')
+  await see(chat, 'Удобно завтра?')
+  await button(chat, 'Молчание').click()
+  await outcome('Остановлено: абонент не ответил')
+  await debug.getByText('Молчание (silence)', { exact: true }).waitFor()
+  await debug.getByText(/Абонент не ответил, перехода на молчание нет\. \(no_response\)/).waitFor()
+  await debug.getByText('when → остановлено (no_response)', { exact: true }).waitFor()
+
+  await button(chat, 'Начать заново').click()
+  await see(chat, 'Заказ 001452?')
+  const dialog = chat.getByRole('list', { name: 'Диалог' })
+  for (let i = 0; i < 2; i++) {
+    await answer('не знаю')
+    await dialog.getByRole('listitem').nth(2 + i * 2).waitFor()
+  }
+  await answer('не знаю')
+  await outcome('Остановлено: исчерпан лимит уточнений')
+  await debug.getByText(/Исчерпан предел уточнений\. \(max_clarifications\)/).waitFor()
+  await debug.getByText('не определено (unknown)', { exact: true }).waitFor()
+  await debug.getByText('ask → остановлено (max_clarifications)', { exact: true }).waitFor()
+  tab.off('request', countSimulationWrites)
   await tab.close()
 
   const started = await post(admin, base + '/simulations', { scenarioId: order.id, testOnly: true })
   assert.equal(started.status(), 200)
   const { simulation } = await started.json()
+  assert.ok(simulation.debug?.path?.length)
   const event = (page, org = anna.id) =>
     post(page, api(org) + '/simulations/' + simulation.id + '/events', { kind: 'silence' })
   assert.equal((await event(anna.page)).status(), 404)
   assert.equal((await event(viewer, boris.id)).status(), 404)
-  assert.equal((await event(admin)).status(), 200)
+  const adminEvent = await event(admin)
+  assert.equal(adminEvent.status(), 200)
+  const adminState = (await adminEvent.json()).simulation
+  assert.ok(adminState.debug?.path?.length >= 2)
   const foreign = await create({ title: 'Чужой чат', templateId: 'order-confirmation' }, boris.id)
   const draftTest = () =>
     post(viewer, api(boris.id) + '/simulations', { scenarioId: foreign.id, testOnly: true })
@@ -1338,14 +1493,31 @@ async function checkSimulation(anna, boris, admin, viewer) {
     testOnly: true,
   })
   assert.equal(publishedTest.status(), 200)
-  assert.ok((await publishedTest.json()).simulation.text)
+  const viewerSimulation = (await publishedTest.json()).simulation
+  assert.ok(viewerSimulation.text)
+  assert.equal(viewerSimulation.debug, null)
+  const viewerEvent = (page, eventId = 'viewer-event') =>
+    post(page, api(boris.id) + '/simulations/' + viewerSimulation.id + '/events', {
+      eventId,
+      expectedPosition: 0,
+      kind: 'silence',
+    })
+  for (let i = 0; i < 2; i++) {
+    const response = await viewerEvent(viewer)
+    assert.equal(response.status(), 200)
+    const state = (await response.json()).simulation
+    assert.equal(state.debug, null)
+  }
+  assert.equal((await viewerEvent(viewer, 'viewer-conflict')).status(), 409)
   const reader = await viewer.context().newPage()
   await reader.goto('/app/organizations/' + boris.id + '/scenarios')
   await reader.getByRole('link', { name: 'Чужой чат' }).click()
   await reader.getByText('Конфигурация запуска', { exact: true }).click()
   await button(reader, 'Проверить конфигурацию').click()
+  assert.equal(await reader.locator('.chat').getByLabel('Режим отладки').count(), 0)
   await button(reader, 'Начать проверку').click()
   await see(reader, 'Здравствуйте! Подтверждаете заказ?')
+  assert.equal(await reader.locator('.chat').getByRole('region', { name: 'Отладка' }).count(), 0)
   await reader.close()
   console.log('Scripted chat: agreement, refusal, unclear answer, silence, repeat, stop and access passed')
   return async () => assert.equal((await draftTest()).status(), 200)

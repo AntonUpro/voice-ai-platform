@@ -740,6 +740,54 @@ export interface V1Simulation {
   /** @format int64 */
   position?: number;
   modelFailed?: boolean;
+  /** Technical diagnostics without secrets. Omitted for viewers. */
+  debug?: V1SimulationDebug;
+}
+
+export interface V1SimulationDebug {
+  /** Initial step followed by each accepted transition. */
+  path?: V1SimulationDebugStep[];
+  currentStep?: string;
+  nextSteps?: V1SimulationDebugNext[];
+  intent?: string;
+  /** start, rule, model, model_failed, repeat or silence. */
+  decisionSource?: string;
+  variables?: V1SimulationDebugVariable[];
+  errors?: V1SimulationDebugIssue[];
+  /** @format int64 */
+  durationMs?: number;
+}
+
+export interface V1SimulationDebugIssue {
+  /** @format int64 */
+  position?: number;
+  /** model_failed, no_response, max_clarifications or max_steps. */
+  code?: string;
+  message?: string;
+}
+
+export interface V1SimulationDebugNext {
+  intent?: string;
+  step?: string;
+}
+
+export interface V1SimulationDebugStep {
+  /** @format int64 */
+  position?: number;
+  fromStep?: string;
+  /** Empty when a limit stopped the dialogue outside the graph. */
+  step?: string;
+  outcome?: string;
+  intent?: string;
+  decisionSource?: string;
+  errors?: string[];
+  /** @format int64 */
+  durationMs?: number;
+}
+
+export interface V1SimulationDebugVariable {
+  name?: string;
+  value?: string;
 }
 
 export interface V1StartSimulationResponse {

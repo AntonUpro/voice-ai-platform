@@ -73,6 +73,31 @@ func (s Step) NodeID() string { return s.id }
 func (s Step) Done() bool     { return s.Outcome != "" }
 func (s Step) Hybrid() bool   { return s.scenario.g.Mode == "hybrid" }
 
+// Transition is one configured branch of a question step.
+type Transition struct {
+	Intent Intent
+	Step   string
+}
+
+// NextSteps returns the branches of the current question in stable order.
+// It is empty for finish and limit steps, so diagnostics never invent an edge.
+func (s Step) NextSteps() []Transition {
+	if s.Done() {
+		return nil
+	}
+	n, ok := s.scenario.g.Nodes[s.id]
+	if !ok || n.Type != "question" {
+		return nil
+	}
+	var out []Transition
+	for _, intent := range []Intent{Yes, No, Unknown, Repeat, silence} {
+		if to := n.Transitions[intent]; to != "" {
+			out = append(out, Transition{Intent: intent, Step: to})
+		}
+	}
+	return out
+}
+
 // Question exposes only the unrendered prompt and permitted model outputs.
 // A timeout is a session event, never a classifier result.
 type Question struct {
