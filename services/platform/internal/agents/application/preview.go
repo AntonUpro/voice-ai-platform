@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	ErrLimit   = errors.New("testing limit reached")
+	ErrLimit   = errors.New("Недостаточно символов для синтеза в лимите тестирования организации.")
 	ErrPreview = errors.New("voice synthesis unavailable")
 	ErrPhrase  = errors.New("expected 1 to 200 characters")
 )
@@ -22,13 +22,16 @@ type Synthesizer interface {
 	Synthesize(context.Context, agents.Speech, string) ([]byte, error)
 }
 
-func (s Service) PreviewVoice(ctx context.Context, token, org string, speech *agents.Speech, text string) ([]byte, error) {
+func (s Service) PreviewVoice(ctx context.Context, token, org string, speech *agents.Speech, text, requestID string) ([]byte, error) {
 	text = strings.TrimSpace(text)
 	quantity := agents.PreviewCharacters(text)
 	var id string
 	err := s.Repository.WithOrganization(ctx, token, org, true, func(role domain.Role, d Drafts) error {
 		if !role.Allows(domain.PreviewVoice) {
 			return identity.ErrForbidden
+		}
+		if len(requestID) > 128 || strings.ContainsRune(requestID, 0) {
+			return ErrInvalid
 		}
 		if quantity == 0 {
 			return ErrPhrase
@@ -44,7 +47,7 @@ func (s Service) PreviewVoice(ctx context.Context, token, org string, speech *ag
 			return ErrPreview
 		}
 		var err error
-		id, err = d.ReservePreview(ctx, model.ID, model.Unit, quantity)
+		id, err = d.ReservePreview(ctx, requestID, model.ID, model.Unit, quantity)
 		return err
 	})
 	if err != nil {

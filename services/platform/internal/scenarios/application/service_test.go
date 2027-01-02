@@ -18,6 +18,8 @@ import (
 
 // store keeps drafts per organization, so another organization sees none of them.
 type store struct {
+	limitErr    error
+	tokens      int
 	snapshot    application.LaunchSnapshot
 	simulations map[string]application.Simulation
 	pairs       []application.Link

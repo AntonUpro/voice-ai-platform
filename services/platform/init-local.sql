@@ -27,5 +27,6 @@
 \i /migrations/026_scenario_links.sql
 \i /migrations/027_simulations.sql
 \i /migrations/028_simulation_cleanup.sql
+\i /migrations/029_testing_usage.sql
 \getenv app_password VOICE_APP_PASSWORD
 ALTER ROLE voice_app PASSWORD :'app_password';

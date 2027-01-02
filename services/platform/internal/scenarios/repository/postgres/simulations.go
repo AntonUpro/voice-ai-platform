@@ -10,13 +10,13 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (d drafts) CreateSimulation(ctx context.Context, s app.Simulation, limit int) (string, error) {
+func (d drafts) CreateSimulation(ctx context.Context, s app.Simulation) (string, error) {
 	var id string
 	// Start holds the organization lock. A separate statement sees prior starts.
 	err := d.tx.QueryRow(ctx, `INSERT INTO simulations(organization_id,user_id,snapshot,position,updated_at)
  SELECT $1,$2,$3,$4,$5 WHERE (SELECT count(*) FROM simulations
- WHERE organization_id=$1 AND updated_at>$6 AND NOT coalesce((position->>'Finished')::boolean,false)) < $7
- RETURNING id::text`, d.org, d.user, s.Snapshot, s.Progress, s.UpdatedAt, s.UpdatedAt.Add(-app.SimulationIdleTimeout), limit).Scan(&id)
+ WHERE organization_id=$1 AND updated_at>$6 AND NOT coalesce((position->>'Finished')::boolean,false)) < testing_limit($1,'simulation')
+ RETURNING id::text`, d.org, d.user, s.Snapshot, s.Progress, s.UpdatedAt, s.UpdatedAt.Add(-app.SimulationIdleTimeout)).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", app.Incompatibility("Достигнут лимит одновременных проверок. Завершите одну из них.")
 	}
@@ -48,10 +48,42 @@ func (d drafts) DeleteSimulation(ctx context.Context, id string) error {
 	return err
 }
 
-func (d drafts) RecordClassification(ctx context.Context, model string, tokens int) error {
-	_, err := d.tx.Exec(ctx, `INSERT INTO testing_model_usage(organization_id,purpose,model,unit,quantity)
- VALUES ($1,'text_simulation',$2,'token',$3)`, d.org, model, tokens)
-	return err
+// The caller holds the organization lock. The model only reports tokens after
+// inference, so a metered organization admits one classification at a time.
+func (d drafts) ReserveClassification(ctx context.Context, model string) (string, error) {
+	var limit *int64
+	var used int64
+	var busy bool
+	err := d.tx.QueryRow(ctx, `SELECT testing_limit($1,'token'),
+ coalesce(sum(quantity) FILTER (WHERE reserved_until IS NULL),0),
+ count(*) FILTER (WHERE reserved_until>now())>0
+ FROM testing_model_usage WHERE organization_id=$1 AND unit='token'`, d.org).Scan(&limit, &used, &busy)
+	if err != nil {
+		return "", err
+	}
+	if limit != nil {
+		if used >= *limit {
+			return "", app.Incompatibility("Исчерпан лимит токенов для тестирования в организации.")
+		}
+		if busy {
+			return "", app.Incompatibility("Модель обрабатывает другой ответ организации. Повторите попытку позже.")
+		}
+	}
+	var id string
+	err = d.tx.QueryRow(ctx, `INSERT INTO testing_model_usage(organization_id,purpose,model,unit,quantity,reserved_until)
+ VALUES ($1,'text_simulation',$2,'token',1,clock_timestamp()+interval '1 minute') RETURNING id::text`, d.org, model).Scan(&id)
+	return id, err
+}
+
+func (r Repository) FinishClassification(ctx context.Context, org, id string, tokens int) error {
+	return dbscope.Organization(ctx, r.Sessions.DB, org, func(tx pgx.Tx) error {
+		if tokens <= 0 {
+			_, err := tx.Exec(ctx, `DELETE FROM testing_model_usage WHERE organization_id=$1 AND id=$2 AND reserved_until IS NOT NULL`, org, id)
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE testing_model_usage SET quantity=$3,reserved_until=NULL WHERE organization_id=$1 AND id=$2 AND reserved_until IS NOT NULL`, org, id, tokens)
+		return err
+	})
 }
 
 // DeleteExpired discovers only the next organization. Deletion runs as voice_app

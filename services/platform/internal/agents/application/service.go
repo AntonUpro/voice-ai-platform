@@ -39,7 +39,9 @@ type Repository interface {
 }
 
 type Drafts interface {
-	ReservePreview(ctx context.Context, model, unit string, quantity int) (string, error)
+	TestingUsage(context.Context) (TestingReport, error)
+	ReplaceLimits(context.Context, TestingLimits) error
+	ReservePreview(ctx context.Context, requestID, model, unit string, quantity int) (string, error)
 	SetArchivedWithAudit(context.Context, string, bool) error
 	DeleteWithAudit(context.Context, string) error
 	List(context.Context, bool) ([]Agent, error)

@@ -39,7 +39,8 @@ type drafts struct {
 
 func (d drafts) CreateWithAudit(ctx context.Context, a app.Draft) (app.Draft, error) {
 	err := d.tx.QueryRow(ctx, `WITH created AS (
- INSERT INTO scenarios(organization_id,title,template_id) VALUES ($1,$2,$3) RETURNING organization_id,id
+ INSERT INTO scenarios(organization_id,title,template_id) SELECT $1,$2,$3
+ WHERE (SELECT count(*) FROM scenarios WHERE organization_id=$1)<testing_limit($1,'scenario') RETURNING organization_id,id
  ), logged AS (
  INSERT INTO organization_events(organization_id,actor_id,action,object_type,object_id,occurred_at,success)
  SELECT organization_id,$4,'create_scenario','scenario',id,now(),true FROM created
@@ -47,6 +48,9 @@ func (d drafts) CreateWithAudit(ctx context.Context, a app.Draft) (app.Draft, er
  INSERT INTO scenario_drafts(organization_id,scenario_id,updated_by,graph,editor,source,variables)
  SELECT organization_id,id,$4,$5,$6,$7,$8 FROM created RETURNING scenario_id::text,revision,updated_at,coalesce((SELECT name FROM users WHERE id=updated_by),''),`+mode,
 		d.org, a.Title, a.TemplateID, d.user, a.Graph, a.Editor, a.Source, a.Variables).Scan(&a.ID, &a.Revision, &a.UpdatedAt, &a.UpdatedBy, &a.Mode)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return a, app.ErrScenarioLimit
+	}
 	return a, err
 }
 

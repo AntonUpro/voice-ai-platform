@@ -22,6 +22,8 @@ export interface AgentServiceCreateAgentBody {
 export interface AgentServicePreviewVoiceBody {
   speech?: V1AgentSpeech;
   text?: string;
+  /** Reuse on transport retries. A duplicate returns AlreadyExists without another synthesis. */
+  requestId?: string;
 }
 
 export interface AgentServicePublishAgentBody {
@@ -48,6 +50,10 @@ export interface AgentServiceUpdateAgentBody {
   speech?: V1AgentSpeech;
   /** Omitted fields keep their values on update and use platform defaults on creation. */
   behavior?: V1AgentBehavior;
+}
+
+export interface AgentServiceUpdateTestingLimitsBody {
+  limits?: V1TestingLimits;
 }
 
 export interface IdentityServiceAcceptInvitationBody {
@@ -388,6 +394,11 @@ export interface V1GetScenarioResponse {
 export interface V1GetScenarioVersionResponse {
   /** Immutable configuration fixed by one release. */
   version?: V1ScenarioVersion;
+}
+
+export interface V1GetTestingUsageResponse {
+  limits?: V1TestingLimits;
+  usage?: V1TestingUsage[];
 }
 
 export interface V1GetVoiceSampleResponse {
@@ -798,6 +809,32 @@ export interface V1StartSimulationResponse {
 
 export type V1StopSimulationResponse = object;
 
+export interface V1TestingLimits {
+  /** @format int32 */
+  agents?: number;
+  /** @format int32 */
+  scenarios?: number;
+  /** @format int32 */
+  simulations?: number;
+  /**
+   * Absent means unlimited. Zero disables the operation.
+   * @format int64
+   */
+  characters?: string;
+  /** @format int64 */
+  tokens?: string;
+}
+
+export interface V1TestingUsage {
+  purpose?: string;
+  model?: string;
+  unit?: string;
+  /** @format int64 */
+  quantity?: string;
+  /** Absent if any operation has no known cost. */
+  costRub?: string;
+}
+
 export interface V1UpdateAgentResponse {
   agent?: V1Agent;
 }
@@ -815,6 +852,8 @@ export type V1UpdateProfileResponse = object;
 export interface V1UpdateScenarioResponse {
   scenario?: V1Scenario;
 }
+
+export type V1UpdateTestingLimitsResponse = object;
 
 export interface V1UserSession {
   id?: string;
@@ -2421,6 +2460,45 @@ export class Api<
         method: "POST",
         body: body,
         type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
+     * @name AgentServiceUpdateTestingLimits
+     * @request PUT:/api/v1/organizations/{organizationId}/testing-limits
+     */
+    agentServiceUpdateTestingLimits: (
+      organizationId: string,
+      body: AgentServiceUpdateTestingLimitsBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1UpdateTestingLimitsResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/testing-limits`,
+        method: "PUT",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
+     * @name AgentServiceGetTestingUsage
+     * @request GET:/api/v1/organizations/{organizationId}/testing-usage
+     */
+    agentServiceGetTestingUsage: (
+      organizationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1GetTestingUsageResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/testing-usage`,
+        method: "GET",
         format: "json",
         ...params,
       }),

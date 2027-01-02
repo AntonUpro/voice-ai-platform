@@ -18,10 +18,11 @@ import (
 )
 
 var (
-	ErrInvalid  = errors.New("invalid scenario draft")
-	ErrNotFound = errors.New("scenario not found")
-	ErrState    = errors.New("operation unavailable in current scenario state")
-	ErrConflict = errors.New("scenario draft has changed")
+	ErrScenarioLimit = errors.New("Достигнут лимит сценариев организации.")
+	ErrInvalid       = errors.New("invalid scenario draft")
+	ErrNotFound      = errors.New("scenario not found")
+	ErrState         = errors.New("operation unavailable in current scenario state")
+	ErrConflict      = errors.New("scenario draft has changed")
 )
 
 type Summary struct {
@@ -77,6 +78,7 @@ func (d *Draft) setSource(text string) {
 }
 
 type Repository interface {
+	FinishClassification(context.Context, string, string, int) error
 	WithOrganization(context.Context, string, string, bool, func(roles.Role, Drafts) error) error
 }
 
@@ -98,10 +100,9 @@ type Drafts interface {
 }
 
 type Service struct {
-	SimulationLimit int
-	Classify        func(context.Context, string, string, dialogue.Question, string) (dialogue.Intent, int, error)
-	Repository      Repository
-	Models          agents.Catalog
+	Classify   func(context.Context, string, string, dialogue.Question, string) (dialogue.Intent, int, error)
+	Repository Repository
+	Models     agents.Catalog
 	// Now is optional so tests can control deadlines and durations.
 	Now func() time.Time
 }

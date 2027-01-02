@@ -122,6 +122,11 @@ func BenchmarkPostgres(b *testing.B) {
 					if err != nil {
 						b.Fatal(err)
 					}
+					agentService := agents.Service{Synthesizer: benchmarkSynthesizer{}, Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
+					capacity := int32(b.N + 100)
+					if err := agentService.UpdateTestingLimits(ctx, token, o.ID, agents.TestingLimits{Agents: capacity, Scenarios: capacity, Simulations: capacity}); err != nil {
+						b.Fatal(err)
+					}
 					if op == "VoiceSample" {
 						for _, m := range models {
 							if m.ID == "silero-v5-6-ru" {
@@ -132,10 +137,10 @@ func BenchmarkPostgres(b *testing.B) {
 					switch op {
 					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "StartSimulation", "SendSimulationEvent":
 						// Each iteration starts or consumes a fresh simulation.
-						svc := scenarios.Service{SimulationLimit: b.N + 2, Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
+						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
 						return scenarioOperation(b, svc, token, o.ID, op)
 					}
-					agentService := agents.Service{Synthesizer: benchmarkSynthesizer{}, Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
+
 					if op == "PrepareLaunch" || op == "ListLaunchOptions" || op == "ListScenarioLinks" || op == "ChangeScenarioLink" {
 						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}, Models: models}
 						a, err := agentService.Save(ctx, token, o.ID, agents.Agent{Title: "Shop", Speech: &agentdomain.Speech{Language: "ru", Voice: "aidar", TTS: "silero-v5-6-ru", ASR: "whisper-small", LLM: "rusmind-4.7"}})
@@ -237,7 +242,7 @@ func BenchmarkPostgres(b *testing.B) {
 						var err error
 						switch op {
 						case "PreviewVoice":
-							_, err = agentService.PreviewVoice(ctx, token, o.ID, &agentdomain.Speech{Language: "ru", TTS: "silero-v5-6-ru", Voice: "aidar"}, "Заказ")
+							_, err = agentService.PreviewVoice(ctx, token, o.ID, &agentdomain.Speech{Language: "ru", TTS: "silero-v5-6-ru", Voice: "aidar"}, "Заказ", "")
 						case "VoiceSample":
 							_, err = agentService.VoiceSample(ctx, token, o.ID, "silero-v5-6-ru", "eugene")
 						case "Catalog":

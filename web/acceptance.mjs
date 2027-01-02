@@ -928,10 +928,10 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
       403,
     )
   }
-  const preview = (page, org, text, settings = speech) =>
+  const preview = (page, org, text, settings = speech, requestId) =>
     page.request.post(api(org) + '/voice-preview', {
       headers,
-      data: { speech: settings, text },
+      data: { speech: settings, text, requestId },
     })
   assert.equal((await preview(viewer, boris.id, 'Заказ')).status(), 403)
   for (const settings of [{ tts: 'offline' }, { voice: 'test' }, { speedPercent: 126 }]) {
@@ -940,7 +940,8 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   for (const text of ['  ', 'я'.repeat(201), 'а\0б']) {
     assert.equal((await preview(admin, anna.id, text)).status(), 400)
   }
-  const spoken = await preview(admin, anna.id, 'Заказ')
+  const spoken = await preview(admin, anna.id, 'Заказ', speech, 'retry')
+  assert.equal((await preview(admin, anna.id, 'Заказ', speech, 'retry')).status(), 409)
   assert.equal(spoken.status(), 200)
   assert.equal(Buffer.from((await spoken.json()).wav, 'base64').toString('ascii', 0, 4), 'RIFF')
   assert.deepEqual(await list(viewer, otherAgents), [])
@@ -1187,6 +1188,28 @@ async function checkLinks(anna, boris, admin, viewer) {
   await hybridDebug.getByText('да (yes)', { exact: true }).first().waitFor()
   await button(hybridChat, 'Начать заново').click()
   await hybridChat.getByLabel('Ответ абонента').fill('Неожиданная фраза')
+  const report = await (await anna.page.request.get(base + '/testing-usage')).json()
+  assert.deepEqual(report.limits, { agents: 20, scenarios: 100, simulations: 5, characters: '24' })
+  assert.deepEqual(report.usage.map(u => [u.purpose, u.model, u.unit, u.quantity, u.costRub]), [
+    ['text_simulation', 'rusmind-4.7', 'token', '37', undefined],
+    ['voice_preview', 'silero-v5-6-ru', 'character', '5', undefined],
+  ])
+  const changeLimits = (page, org) => page.request.put(api(org) + '/testing-limits', {
+    headers, data: { limits: report.limits },
+  })
+  assert.equal((await changeLimits(viewer, boris.id)).status(), 403)
+  assert.equal((await changeLimits(admin, anna.id)).status(), 403)
+  assert.equal((await viewer.request.get(api(boris.id) + '/testing-usage')).status(), 403)
+  const owner = await anna.page.context().newPage()
+  await owner.goto(settings(anna.id))
+  await owner.getByText(/37 ток.*Стоимость неизвестна/).first().waitFor()
+  await owner.getByLabel('Токены языковых моделей').fill('37')
+  await button(owner, 'Сохранить лимиты').click()
+  await see(owner, 'Лимиты сохранены')
+  await owner.close()
+  await button(hybridChat, 'Ответить').click()
+  await see(hybridChat, 'Исчерпан лимит токенов для тестирования в организации.')
+  assert.equal((await changeLimits(anna.page, anna.id)).status(), 200)
   await button(hybridChat, 'Ответить').click()
   await see(hybridChat, 'Уточните, пожалуйста, да или нет?')
   await hybridDebug.getByText('Сбой модели (model_failed)').first().waitFor()

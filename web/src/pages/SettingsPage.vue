@@ -12,6 +12,7 @@ import {
   type Run,
 } from '../components/cabinet/cabinet'
 import OrganizationForm from '../components/cabinet/OrganizationForm.vue'
+import TestingUsage from '../components/cabinet/TestingUsage.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiField from '../components/ui/UiField.vue'
 import UiForm from '../components/ui/UiForm.vue'
@@ -64,6 +65,7 @@ function remove() {
       Часовой пояс · {{ organization.timezone }}</template
     >
   </section>
+  <TestingUsage v-if="role === 'owner'" :key="id" :org="id" />
   <section v-if="role === 'owner' || transfer" class="panel">
     <h2>Передача владения</h2>
     <template

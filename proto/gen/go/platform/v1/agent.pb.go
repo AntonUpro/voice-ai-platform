@@ -1419,8 +1419,10 @@ type PreviewVoiceRequest struct {
 	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
 	Speech         *AgentSpeech           `protobuf:"bytes,2,opt,name=speech,proto3" json:"speech,omitempty"`
 	Text           string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Reuse on transport retries. A duplicate returns AlreadyExists without another synthesis.
+	RequestId     string `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PreviewVoiceRequest) Reset() {
@@ -1470,6 +1472,13 @@ func (x *PreviewVoiceRequest) GetSpeech() *AgentSpeech {
 func (x *PreviewVoiceRequest) GetText() string {
 	if x != nil {
 		return x.Text
+	}
+	return ""
+}
+
+func (x *PreviewVoiceRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
 	}
 	return ""
 }
@@ -1927,6 +1936,344 @@ func (*DeleteAgentResponse) Descriptor() ([]byte, []int) {
 	return file_platform_v1_agent_proto_rawDescGZIP(), []int{30}
 }
 
+type TestingLimits struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Agents      *int32                 `protobuf:"varint,1,opt,name=agents,proto3,oneof" json:"agents,omitempty"`
+	Scenarios   *int32                 `protobuf:"varint,2,opt,name=scenarios,proto3,oneof" json:"scenarios,omitempty"`
+	Simulations *int32                 `protobuf:"varint,3,opt,name=simulations,proto3,oneof" json:"simulations,omitempty"`
+	// Absent means unlimited. Zero disables the operation.
+	Characters    *int64 `protobuf:"varint,4,opt,name=characters,proto3,oneof" json:"characters,omitempty"`
+	Tokens        *int64 `protobuf:"varint,5,opt,name=tokens,proto3,oneof" json:"tokens,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestingLimits) Reset() {
+	*x = TestingLimits{}
+	mi := &file_platform_v1_agent_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestingLimits) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestingLimits) ProtoMessage() {}
+
+func (x *TestingLimits) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestingLimits.ProtoReflect.Descriptor instead.
+func (*TestingLimits) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *TestingLimits) GetAgents() int32 {
+	if x != nil && x.Agents != nil {
+		return *x.Agents
+	}
+	return 0
+}
+
+func (x *TestingLimits) GetScenarios() int32 {
+	if x != nil && x.Scenarios != nil {
+		return *x.Scenarios
+	}
+	return 0
+}
+
+func (x *TestingLimits) GetSimulations() int32 {
+	if x != nil && x.Simulations != nil {
+		return *x.Simulations
+	}
+	return 0
+}
+
+func (x *TestingLimits) GetCharacters() int64 {
+	if x != nil && x.Characters != nil {
+		return *x.Characters
+	}
+	return 0
+}
+
+func (x *TestingLimits) GetTokens() int64 {
+	if x != nil && x.Tokens != nil {
+		return *x.Tokens
+	}
+	return 0
+}
+
+type TestingUsage struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Purpose  string                 `protobuf:"bytes,1,opt,name=purpose,proto3" json:"purpose,omitempty"`
+	Model    string                 `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
+	Unit     string                 `protobuf:"bytes,3,opt,name=unit,proto3" json:"unit,omitempty"`
+	Quantity int64                  `protobuf:"varint,4,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	// Absent if any operation has no known cost.
+	CostRub       *string `protobuf:"bytes,5,opt,name=cost_rub,json=costRub,proto3,oneof" json:"cost_rub,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestingUsage) Reset() {
+	*x = TestingUsage{}
+	mi := &file_platform_v1_agent_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestingUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestingUsage) ProtoMessage() {}
+
+func (x *TestingUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestingUsage.ProtoReflect.Descriptor instead.
+func (*TestingUsage) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *TestingUsage) GetPurpose() string {
+	if x != nil {
+		return x.Purpose
+	}
+	return ""
+}
+
+func (x *TestingUsage) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *TestingUsage) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *TestingUsage) GetQuantity() int64 {
+	if x != nil {
+		return x.Quantity
+	}
+	return 0
+}
+
+func (x *TestingUsage) GetCostRub() string {
+	if x != nil && x.CostRub != nil {
+		return *x.CostRub
+	}
+	return ""
+}
+
+type GetTestingUsageRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetTestingUsageRequest) Reset() {
+	*x = GetTestingUsageRequest{}
+	mi := &file_platform_v1_agent_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTestingUsageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTestingUsageRequest) ProtoMessage() {}
+
+func (x *GetTestingUsageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTestingUsageRequest.ProtoReflect.Descriptor instead.
+func (*GetTestingUsageRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *GetTestingUsageRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+type GetTestingUsageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limits        *TestingLimits         `protobuf:"bytes,1,opt,name=limits,proto3" json:"limits,omitempty"`
+	Usage         []*TestingUsage        `protobuf:"bytes,2,rep,name=usage,proto3" json:"usage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTestingUsageResponse) Reset() {
+	*x = GetTestingUsageResponse{}
+	mi := &file_platform_v1_agent_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTestingUsageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTestingUsageResponse) ProtoMessage() {}
+
+func (x *GetTestingUsageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTestingUsageResponse.ProtoReflect.Descriptor instead.
+func (*GetTestingUsageResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *GetTestingUsageResponse) GetLimits() *TestingLimits {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
+}
+
+func (x *GetTestingUsageResponse) GetUsage() []*TestingUsage {
+	if x != nil {
+		return x.Usage
+	}
+	return nil
+}
+
+type UpdateTestingLimitsRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	Limits         *TestingLimits         `protobuf:"bytes,2,opt,name=limits,proto3" json:"limits,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *UpdateTestingLimitsRequest) Reset() {
+	*x = UpdateTestingLimitsRequest{}
+	mi := &file_platform_v1_agent_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTestingLimitsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTestingLimitsRequest) ProtoMessage() {}
+
+func (x *UpdateTestingLimitsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTestingLimitsRequest.ProtoReflect.Descriptor instead.
+func (*UpdateTestingLimitsRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *UpdateTestingLimitsRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *UpdateTestingLimitsRequest) GetLimits() *TestingLimits {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
+}
+
+type UpdateTestingLimitsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTestingLimitsResponse) Reset() {
+	*x = UpdateTestingLimitsResponse{}
+	mi := &file_platform_v1_agent_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTestingLimitsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTestingLimitsResponse) ProtoMessage() {}
+
+func (x *UpdateTestingLimitsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTestingLimitsResponse.ProtoReflect.Descriptor instead.
+func (*UpdateTestingLimitsResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{36}
+}
+
 var File_platform_v1_agent_proto protoreflect.FileDescriptor
 
 const file_platform_v1_agent_proto_rawDesc = "" +
@@ -2046,11 +2393,13 @@ const file_platform_v1_agent_proto_rawDesc = "" +
 	"\x03tts\x18\x02 \x01(\tR\x03tts\x12\x14\n" +
 	"\x05voice\x18\x03 \x01(\tR\x05voice\"*\n" +
 	"\x16GetVoiceSampleResponse\x12\x10\n" +
-	"\x03wav\x18\x01 \x01(\fR\x03wav\"\x84\x01\n" +
+	"\x03wav\x18\x01 \x01(\fR\x03wav\"\xa3\x01\n" +
 	"\x13PreviewVoiceRequest\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x120\n" +
 	"\x06speech\x18\x02 \x01(\v2\x18.platform.v1.AgentSpeechR\x06speech\x12\x12\n" +
-	"\x04text\x18\x03 \x01(\tR\x04text\"(\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x04 \x01(\tR\trequestId\"(\n" +
 	"\x14PreviewVoiceResponse\x12\x10\n" +
 	"\x03wav\x18\x01 \x01(\fR\x03wav\"t\n" +
 	"\x16GetAgentVersionRequest\x12'\n" +
@@ -2076,8 +2425,40 @@ const file_platform_v1_agent_proto_rawDesc = "" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x19\n" +
 	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12+\n" +
 	"\x11expected_revision\x18\x03 \x01(\x05R\x10expectedRevision\"\x15\n" +
-	"\x13DeleteAgentResponse2\xa0\x0f\n" +
+	"\x13DeleteAgentResponse\"\xfb\x01\n" +
+	"\rTestingLimits\x12\x1b\n" +
+	"\x06agents\x18\x01 \x01(\x05H\x00R\x06agents\x88\x01\x01\x12!\n" +
+	"\tscenarios\x18\x02 \x01(\x05H\x01R\tscenarios\x88\x01\x01\x12%\n" +
+	"\vsimulations\x18\x03 \x01(\x05H\x02R\vsimulations\x88\x01\x01\x12#\n" +
+	"\n" +
+	"characters\x18\x04 \x01(\x03H\x03R\n" +
+	"characters\x88\x01\x01\x12\x1b\n" +
+	"\x06tokens\x18\x05 \x01(\x03H\x04R\x06tokens\x88\x01\x01B\t\n" +
+	"\a_agentsB\f\n" +
+	"\n" +
+	"_scenariosB\x0e\n" +
+	"\f_simulationsB\r\n" +
+	"\v_charactersB\t\n" +
+	"\a_tokens\"\x9b\x01\n" +
+	"\fTestingUsage\x12\x18\n" +
+	"\apurpose\x18\x01 \x01(\tR\apurpose\x12\x14\n" +
+	"\x05model\x18\x02 \x01(\tR\x05model\x12\x12\n" +
+	"\x04unit\x18\x03 \x01(\tR\x04unit\x12\x1a\n" +
+	"\bquantity\x18\x04 \x01(\x03R\bquantity\x12\x1e\n" +
+	"\bcost_rub\x18\x05 \x01(\tH\x00R\acostRub\x88\x01\x01B\v\n" +
+	"\t_cost_rub\"A\n" +
+	"\x16GetTestingUsageRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"~\n" +
+	"\x17GetTestingUsageResponse\x122\n" +
+	"\x06limits\x18\x01 \x01(\v2\x1a.platform.v1.TestingLimitsR\x06limits\x12/\n" +
+	"\x05usage\x18\x02 \x03(\v2\x19.platform.v1.TestingUsageR\x05usage\"y\n" +
+	"\x1aUpdateTestingLimitsRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x122\n" +
+	"\x06limits\x18\x02 \x01(\v2\x1a.platform.v1.TestingLimitsR\x06limits\"\x1d\n" +
+	"\x1bUpdateTestingLimitsResponse2\xec\x11\n" +
 	"\fAgentService\x12\x9b\x01\n" +
+	"\x0fGetTestingUsage\x12#.platform.v1.GetTestingUsageRequest\x1a$.platform.v1.GetTestingUsageResponse\"=\x82\xd3\xe4\x93\x027\x125/api/v1/organizations/{organization_id}/testing-usage\x12\xab\x01\n" +
+	"\x13UpdateTestingLimits\x12'.platform.v1.UpdateTestingLimitsRequest\x1a(.platform.v1.UpdateTestingLimitsResponse\"A\x82\xd3\xe4\x93\x02;:\x01*\x1a6/api/v1/organizations/{organization_id}/testing-limits\x12\x9b\x01\n" +
 	"\x0fGetModelCatalog\x12#.platform.v1.GetModelCatalogRequest\x1a$.platform.v1.GetModelCatalogResponse\"=\x82\xd3\xe4\x93\x027\x125/api/v1/organizations/{organization_id}/model-catalog\x12\xb4\x01\n" +
 	"\x0eGetVoiceSample\x12\".platform.v1.GetVoiceSampleRequest\x1a#.platform.v1.GetVoiceSampleResponse\"Y\x82\xd3\xe4\x93\x02S\x12Q/api/v1/organizations/{organization_id}/model-catalog/{tts}/voices/{voice}/sample\x12\x95\x01\n" +
 	"\fPreviewVoice\x12 .platform.v1.PreviewVoiceRequest\x1a!.platform.v1.PreviewVoiceResponse\"@\x82\xd3\xe4\x93\x02::\x01*\"5/api/v1/organizations/{organization_id}/voice-preview\x12\x8b\x01\n" +
@@ -2104,7 +2485,7 @@ func file_platform_v1_agent_proto_rawDescGZIP() []byte {
 	return file_platform_v1_agent_proto_rawDescData
 }
 
-var file_platform_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_platform_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_platform_v1_agent_proto_goTypes = []any{
 	(*Agent)(nil),                       // 0: platform.v1.Agent
 	(*AgentVersion)(nil),                // 1: platform.v1.AgentVersion
@@ -2137,16 +2518,22 @@ var file_platform_v1_agent_proto_goTypes = []any{
 	(*SetAgentArchivedResponse)(nil),    // 28: platform.v1.SetAgentArchivedResponse
 	(*DeleteAgentRequest)(nil),          // 29: platform.v1.DeleteAgentRequest
 	(*DeleteAgentResponse)(nil),         // 30: platform.v1.DeleteAgentResponse
-	(*timestamppb.Timestamp)(nil),       // 31: google.protobuf.Timestamp
+	(*TestingLimits)(nil),               // 31: platform.v1.TestingLimits
+	(*TestingUsage)(nil),                // 32: platform.v1.TestingUsage
+	(*GetTestingUsageRequest)(nil),      // 33: platform.v1.GetTestingUsageRequest
+	(*GetTestingUsageResponse)(nil),     // 34: platform.v1.GetTestingUsageResponse
+	(*UpdateTestingLimitsRequest)(nil),  // 35: platform.v1.UpdateTestingLimitsRequest
+	(*UpdateTestingLimitsResponse)(nil), // 36: platform.v1.UpdateTestingLimitsResponse
+	(*timestamppb.Timestamp)(nil),       // 37: google.protobuf.Timestamp
 }
 var file_platform_v1_agent_proto_depIdxs = []int32{
 	13, // 0: platform.v1.Agent.speech:type_name -> platform.v1.AgentSpeech
 	12, // 1: platform.v1.Agent.behavior:type_name -> platform.v1.AgentBehavior
-	31, // 2: platform.v1.Agent.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 2: platform.v1.Agent.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: platform.v1.Agent.published:type_name -> platform.v1.AgentVersion
 	13, // 4: platform.v1.AgentVersion.speech:type_name -> platform.v1.AgentSpeech
 	12, // 5: platform.v1.AgentVersion.behavior:type_name -> platform.v1.AgentBehavior
-	31, // 6: platform.v1.AgentVersion.published_at:type_name -> google.protobuf.Timestamp
+	37, // 6: platform.v1.AgentVersion.published_at:type_name -> google.protobuf.Timestamp
 	0,  // 7: platform.v1.PublishAgentResponse.agent:type_name -> platform.v1.Agent
 	13, // 8: platform.v1.CreateAgentRequest.speech:type_name -> platform.v1.AgentSpeech
 	12, // 9: platform.v1.CreateAgentRequest.behavior:type_name -> platform.v1.AgentBehavior
@@ -2163,35 +2550,42 @@ var file_platform_v1_agent_proto_depIdxs = []int32{
 	13, // 20: platform.v1.PreviewVoiceRequest.speech:type_name -> platform.v1.AgentSpeech
 	1,  // 21: platform.v1.GetAgentVersionResponse.version:type_name -> platform.v1.AgentVersion
 	0,  // 22: platform.v1.RestoreAgentVersionResponse.agent:type_name -> platform.v1.Agent
-	14, // 23: platform.v1.AgentService.GetModelCatalog:input_type -> platform.v1.GetModelCatalogRequest
-	19, // 24: platform.v1.AgentService.GetVoiceSample:input_type -> platform.v1.GetVoiceSampleRequest
-	21, // 25: platform.v1.AgentService.PreviewVoice:input_type -> platform.v1.PreviewVoiceRequest
-	4,  // 26: platform.v1.AgentService.CreateAgent:input_type -> platform.v1.CreateAgentRequest
-	6,  // 27: platform.v1.AgentService.GetAgent:input_type -> platform.v1.GetAgentRequest
-	8,  // 28: platform.v1.AgentService.ListAgents:input_type -> platform.v1.ListAgentsRequest
-	2,  // 29: platform.v1.AgentService.PublishAgent:input_type -> platform.v1.PublishAgentRequest
-	10, // 30: platform.v1.AgentService.UpdateAgent:input_type -> platform.v1.UpdateAgentRequest
-	23, // 31: platform.v1.AgentService.GetAgentVersion:input_type -> platform.v1.GetAgentVersionRequest
-	25, // 32: platform.v1.AgentService.RestoreAgentVersion:input_type -> platform.v1.RestoreAgentVersionRequest
-	27, // 33: platform.v1.AgentService.SetAgentArchived:input_type -> platform.v1.SetAgentArchivedRequest
-	29, // 34: platform.v1.AgentService.DeleteAgent:input_type -> platform.v1.DeleteAgentRequest
-	15, // 35: platform.v1.AgentService.GetModelCatalog:output_type -> platform.v1.GetModelCatalogResponse
-	20, // 36: platform.v1.AgentService.GetVoiceSample:output_type -> platform.v1.GetVoiceSampleResponse
-	22, // 37: platform.v1.AgentService.PreviewVoice:output_type -> platform.v1.PreviewVoiceResponse
-	5,  // 38: platform.v1.AgentService.CreateAgent:output_type -> platform.v1.CreateAgentResponse
-	7,  // 39: platform.v1.AgentService.GetAgent:output_type -> platform.v1.GetAgentResponse
-	9,  // 40: platform.v1.AgentService.ListAgents:output_type -> platform.v1.ListAgentsResponse
-	3,  // 41: platform.v1.AgentService.PublishAgent:output_type -> platform.v1.PublishAgentResponse
-	11, // 42: platform.v1.AgentService.UpdateAgent:output_type -> platform.v1.UpdateAgentResponse
-	24, // 43: platform.v1.AgentService.GetAgentVersion:output_type -> platform.v1.GetAgentVersionResponse
-	26, // 44: platform.v1.AgentService.RestoreAgentVersion:output_type -> platform.v1.RestoreAgentVersionResponse
-	28, // 45: platform.v1.AgentService.SetAgentArchived:output_type -> platform.v1.SetAgentArchivedResponse
-	30, // 46: platform.v1.AgentService.DeleteAgent:output_type -> platform.v1.DeleteAgentResponse
-	35, // [35:47] is the sub-list for method output_type
-	23, // [23:35] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	31, // 23: platform.v1.GetTestingUsageResponse.limits:type_name -> platform.v1.TestingLimits
+	32, // 24: platform.v1.GetTestingUsageResponse.usage:type_name -> platform.v1.TestingUsage
+	31, // 25: platform.v1.UpdateTestingLimitsRequest.limits:type_name -> platform.v1.TestingLimits
+	33, // 26: platform.v1.AgentService.GetTestingUsage:input_type -> platform.v1.GetTestingUsageRequest
+	35, // 27: platform.v1.AgentService.UpdateTestingLimits:input_type -> platform.v1.UpdateTestingLimitsRequest
+	14, // 28: platform.v1.AgentService.GetModelCatalog:input_type -> platform.v1.GetModelCatalogRequest
+	19, // 29: platform.v1.AgentService.GetVoiceSample:input_type -> platform.v1.GetVoiceSampleRequest
+	21, // 30: platform.v1.AgentService.PreviewVoice:input_type -> platform.v1.PreviewVoiceRequest
+	4,  // 31: platform.v1.AgentService.CreateAgent:input_type -> platform.v1.CreateAgentRequest
+	6,  // 32: platform.v1.AgentService.GetAgent:input_type -> platform.v1.GetAgentRequest
+	8,  // 33: platform.v1.AgentService.ListAgents:input_type -> platform.v1.ListAgentsRequest
+	2,  // 34: platform.v1.AgentService.PublishAgent:input_type -> platform.v1.PublishAgentRequest
+	10, // 35: platform.v1.AgentService.UpdateAgent:input_type -> platform.v1.UpdateAgentRequest
+	23, // 36: platform.v1.AgentService.GetAgentVersion:input_type -> platform.v1.GetAgentVersionRequest
+	25, // 37: platform.v1.AgentService.RestoreAgentVersion:input_type -> platform.v1.RestoreAgentVersionRequest
+	27, // 38: platform.v1.AgentService.SetAgentArchived:input_type -> platform.v1.SetAgentArchivedRequest
+	29, // 39: platform.v1.AgentService.DeleteAgent:input_type -> platform.v1.DeleteAgentRequest
+	34, // 40: platform.v1.AgentService.GetTestingUsage:output_type -> platform.v1.GetTestingUsageResponse
+	36, // 41: platform.v1.AgentService.UpdateTestingLimits:output_type -> platform.v1.UpdateTestingLimitsResponse
+	15, // 42: platform.v1.AgentService.GetModelCatalog:output_type -> platform.v1.GetModelCatalogResponse
+	20, // 43: platform.v1.AgentService.GetVoiceSample:output_type -> platform.v1.GetVoiceSampleResponse
+	22, // 44: platform.v1.AgentService.PreviewVoice:output_type -> platform.v1.PreviewVoiceResponse
+	5,  // 45: platform.v1.AgentService.CreateAgent:output_type -> platform.v1.CreateAgentResponse
+	7,  // 46: platform.v1.AgentService.GetAgent:output_type -> platform.v1.GetAgentResponse
+	9,  // 47: platform.v1.AgentService.ListAgents:output_type -> platform.v1.ListAgentsResponse
+	3,  // 48: platform.v1.AgentService.PublishAgent:output_type -> platform.v1.PublishAgentResponse
+	11, // 49: platform.v1.AgentService.UpdateAgent:output_type -> platform.v1.UpdateAgentResponse
+	24, // 50: platform.v1.AgentService.GetAgentVersion:output_type -> platform.v1.GetAgentVersionResponse
+	26, // 51: platform.v1.AgentService.RestoreAgentVersion:output_type -> platform.v1.RestoreAgentVersionResponse
+	28, // 52: platform.v1.AgentService.SetAgentArchived:output_type -> platform.v1.SetAgentArchivedResponse
+	30, // 53: platform.v1.AgentService.DeleteAgent:output_type -> platform.v1.DeleteAgentResponse
+	40, // [40:54] is the sub-list for method output_type
+	26, // [26:40] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_agent_proto_init() }
@@ -2203,13 +2597,15 @@ func file_platform_v1_agent_proto_init() {
 	file_platform_v1_agent_proto_msgTypes[12].OneofWrappers = []any{}
 	file_platform_v1_agent_proto_msgTypes[13].OneofWrappers = []any{}
 	file_platform_v1_agent_proto_msgTypes[27].OneofWrappers = []any{}
+	file_platform_v1_agent_proto_msgTypes[31].OneofWrappers = []any{}
+	file_platform_v1_agent_proto_msgTypes[32].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_agent_proto_rawDesc), len(file_platform_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   31,
+			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

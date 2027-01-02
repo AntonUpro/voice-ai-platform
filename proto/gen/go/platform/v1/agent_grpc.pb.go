@@ -19,6 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	AgentService_GetTestingUsage_FullMethodName     = "/platform.v1.AgentService/GetTestingUsage"
+	AgentService_UpdateTestingLimits_FullMethodName = "/platform.v1.AgentService/UpdateTestingLimits"
 	AgentService_GetModelCatalog_FullMethodName     = "/platform.v1.AgentService/GetModelCatalog"
 	AgentService_GetVoiceSample_FullMethodName      = "/platform.v1.AgentService/GetVoiceSample"
 	AgentService_PreviewVoice_FullMethodName        = "/platform.v1.AgentService/PreviewVoice"
@@ -37,6 +39,8 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type AgentServiceClient interface {
+	GetTestingUsage(ctx context.Context, in *GetTestingUsageRequest, opts ...grpc.CallOption) (*GetTestingUsageResponse, error)
+	UpdateTestingLimits(ctx context.Context, in *UpdateTestingLimitsRequest, opts ...grpc.CallOption) (*UpdateTestingLimitsResponse, error)
 	GetModelCatalog(ctx context.Context, in *GetModelCatalogRequest, opts ...grpc.CallOption) (*GetModelCatalogResponse, error)
 	GetVoiceSample(ctx context.Context, in *GetVoiceSampleRequest, opts ...grpc.CallOption) (*GetVoiceSampleResponse, error)
 	PreviewVoice(ctx context.Context, in *PreviewVoiceRequest, opts ...grpc.CallOption) (*PreviewVoiceResponse, error)
@@ -57,6 +61,26 @@ type agentServiceClient struct {
 
 func NewAgentServiceClient(cc grpc.ClientConnInterface) AgentServiceClient {
 	return &agentServiceClient{cc}
+}
+
+func (c *agentServiceClient) GetTestingUsage(ctx context.Context, in *GetTestingUsageRequest, opts ...grpc.CallOption) (*GetTestingUsageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTestingUsageResponse)
+	err := c.cc.Invoke(ctx, AgentService_GetTestingUsage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) UpdateTestingLimits(ctx context.Context, in *UpdateTestingLimitsRequest, opts ...grpc.CallOption) (*UpdateTestingLimitsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateTestingLimitsResponse)
+	err := c.cc.Invoke(ctx, AgentService_UpdateTestingLimits_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *agentServiceClient) GetModelCatalog(ctx context.Context, in *GetModelCatalogRequest, opts ...grpc.CallOption) (*GetModelCatalogResponse, error) {
@@ -183,6 +207,8 @@ func (c *agentServiceClient) DeleteAgent(ctx context.Context, in *DeleteAgentReq
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
 type AgentServiceServer interface {
+	GetTestingUsage(context.Context, *GetTestingUsageRequest) (*GetTestingUsageResponse, error)
+	UpdateTestingLimits(context.Context, *UpdateTestingLimitsRequest) (*UpdateTestingLimitsResponse, error)
 	GetModelCatalog(context.Context, *GetModelCatalogRequest) (*GetModelCatalogResponse, error)
 	GetVoiceSample(context.Context, *GetVoiceSampleRequest) (*GetVoiceSampleResponse, error)
 	PreviewVoice(context.Context, *PreviewVoiceRequest) (*PreviewVoiceResponse, error)
@@ -205,6 +231,12 @@ type AgentServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedAgentServiceServer struct{}
 
+func (UnimplementedAgentServiceServer) GetTestingUsage(context.Context, *GetTestingUsageRequest) (*GetTestingUsageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTestingUsage not implemented")
+}
+func (UnimplementedAgentServiceServer) UpdateTestingLimits(context.Context, *UpdateTestingLimitsRequest) (*UpdateTestingLimitsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateTestingLimits not implemented")
+}
 func (UnimplementedAgentServiceServer) GetModelCatalog(context.Context, *GetModelCatalogRequest) (*GetModelCatalogResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetModelCatalog not implemented")
 }
@@ -260,6 +292,42 @@ func RegisterAgentServiceServer(s grpc.ServiceRegistrar, srv AgentServiceServer)
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&AgentService_ServiceDesc, srv)
+}
+
+func _AgentService_GetTestingUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTestingUsageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GetTestingUsage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GetTestingUsage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GetTestingUsage(ctx, req.(*GetTestingUsageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_UpdateTestingLimits_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateTestingLimitsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).UpdateTestingLimits(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_UpdateTestingLimits_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).UpdateTestingLimits(ctx, req.(*UpdateTestingLimitsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _AgentService_GetModelCatalog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -485,6 +553,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "platform.v1.AgentService",
 	HandlerType: (*AgentServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "GetTestingUsage",
+			Handler:    _AgentService_GetTestingUsage_Handler,
+		},
+		{
+			MethodName: "UpdateTestingLimits",
+			Handler:    _AgentService_UpdateTestingLimits_Handler,
+		},
 		{
 			MethodName: "GetModelCatalog",
 			Handler:    _AgentService_GetModelCatalog_Handler,

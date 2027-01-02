@@ -21,11 +21,11 @@ type Repository struct {
 func (r Repository) Check(ctx context.Context) error {
 	var ready bool
 	err := r.Sessions.DB.QueryRow(ctx, `SELECT EXISTS (SELECT FROM pg_attribute WHERE attrelid='agents'::regclass AND attname='archived' AND NOT attisdropped) AND row_security_active('agent_versions') AND row_security_active('agents') AND row_security_active('agent_drafts')
- AND row_security_active('testing_limits') AND row_security_active('testing_model_usage')
+ AND to_regprocedure('testing_limit(uuid,text)') IS NOT NULL AND row_security_active('testing_limits') AND row_security_active('testing_model_usage')
  AND 5 = (SELECT count(*) FROM pg_attribute
  WHERE attrelid='agent_drafts'::regclass AND attname IN ('speech','allow_interruption','response_timeout_seconds','max_duration_minutes','classification_context') AND NOT attisdropped)`).Scan(&ready)
 	if err != nil || !ready {
-		return errors.New("agents require migration 025 and active row security")
+		return errors.New("agents require migration 029 and active row security")
 	}
 	return nil
 }
@@ -71,7 +71,8 @@ func (d drafts) Get(ctx context.Context, id string) (app.Agent, error) {
 
 func (d drafts) CreateWithAudit(ctx context.Context, a app.Agent) (app.Agent, error) {
 	err := d.tx.QueryRow(ctx, `WITH created AS (
- INSERT INTO agents(organization_id,title,description) VALUES ($1,$2,$3) RETURNING organization_id,id
+ INSERT INTO agents(organization_id,title,description) SELECT $1,$2,$3
+ WHERE (SELECT count(*) FROM agents WHERE organization_id=$1)<testing_limit($1,'agent') RETURNING organization_id,id
  ), logged AS (
  INSERT INTO organization_events(organization_id,actor_id,action,object_type,object_id,occurred_at,success)
  SELECT organization_id,$4,'create_agent','agent',id,now(),true FROM created
@@ -82,6 +83,9 @@ func (d drafts) CreateWithAudit(ctx context.Context, a app.Agent) (app.Agent, er
  FROM created RETURNING agent_id::text,revision,allow_interruption,response_timeout_seconds,max_duration_minutes,classification_context,updated_at,coalesce((SELECT name FROM users WHERE id=updated_by),'')`, d.org, a.Title, a.Description, d.user, a.Name, a.Speech,
 		a.AllowInterruption, a.ResponseTimeoutSeconds, a.MaxDurationMinutes, a.ClassificationContext).Scan(&a.ID, &a.Revision,
 		&a.AllowInterruption, &a.ResponseTimeoutSeconds, &a.MaxDurationMinutes, &a.ClassificationContext, &a.UpdatedAt, &a.UpdatedBy)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return a, app.ErrAgentLimit
+	}
 	return a, err
 }
 
@@ -130,15 +134,26 @@ func (d drafts) PublishWithAudit(ctx context.Context, a app.Agent, comment strin
 }
 
 // WithOrganization holds the organization row lock until the reservation commits.
-func (d drafts) ReservePreview(ctx context.Context, model, unit string, quantity int) (string, error) {
+func (d drafts) ReservePreview(ctx context.Context, requestID, model, unit string, quantity int) (string, error) {
+	if requestID != "" {
+		var exists bool
+		err := d.tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM testing_model_usage WHERE organization_id=$1 AND purpose='voice_preview' AND request_id=$2)`, d.org, d.user+"/"+requestID).Scan(&exists)
+		if err != nil {
+			return "", err
+		}
+		if exists {
+			return "", app.ErrDuplicatePreview
+		}
+		requestID = d.user + "/" + requestID
+	}
 	var id string
-	err := d.tx.QueryRow(ctx, `INSERT INTO testing_model_usage(organization_id,purpose,model,unit,quantity,reserved_until)
- SELECT $1,'voice_preview',$2,$3,$4,clock_timestamp()+interval '1 minute'
+	err := d.tx.QueryRow(ctx, `INSERT INTO testing_model_usage(organization_id,purpose,model,unit,quantity,reserved_until,request_id)
+ SELECT $1,'voice_preview',$2,$3,$4,clock_timestamp()+interval '1 minute',nullif($5,'')
  WHERE NOT EXISTS (
  SELECT FROM testing_limits l WHERE l.organization_id=$1 AND l.unit=$3
  AND l.max_units < $4::integer + (SELECT COALESCE(sum(quantity),0) FROM testing_model_usage
  WHERE organization_id=$1 AND unit=$3 AND (reserved_until IS NULL OR reserved_until>clock_timestamp())))
- RETURNING id::text`, d.org, model, unit, quantity).Scan(&id)
+ RETURNING id::text`, d.org, model, unit, quantity, requestID).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", app.ErrLimit
 	}

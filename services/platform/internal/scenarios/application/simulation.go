@@ -141,11 +141,11 @@ type Receipt struct {
 
 // Simulations are visible only to their initiator in the current organization.
 type Simulations interface {
-	CreateSimulation(context.Context, Simulation, int) (string, error)
+	CreateSimulation(context.Context, Simulation) (string, error)
 	// LockSimulation serializes events of one test until the transaction ends.
 	LockSimulation(context.Context, string) (Simulation, error)
 	SaveSimulation(context.Context, string, Progress, time.Time) error
-	RecordClassification(context.Context, string, int) error
+	ReserveClassification(context.Context, string) (string, error)
 	DeleteSimulation(context.Context, string) error
 }
 
@@ -227,11 +227,7 @@ func (s Service) StartSimulation(ctx context.Context, token, org string, q Selec
 			out.Debug = debugState(snapshot, progress)
 		}
 		if !step.Done() {
-			limit := s.SimulationLimit
-			if limit <= 0 {
-				limit = 5
-			}
-			out.ID, err = d.CreateSimulation(ctx, Simulation{Snapshot: snapshot, Progress: progress, UpdatedAt: s.now()}, limit)
+			out.ID, err = d.CreateSimulation(ctx, Simulation{Snapshot: snapshot, Progress: progress, UpdatedAt: s.now()})
 		}
 		return err
 	})
@@ -259,7 +255,7 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 		var out SimulationState
 		wait := false
 		viewDebug := false
-		err := s.Repository.WithOrganization(ctx, token, org, false, func(role roles.Role, d Drafts) error {
+		err := s.Repository.WithOrganization(ctx, token, org, true, func(role roles.Role, d Drafts) error {
 			current, err := s.lockSimulation(ctx, role, d, id)
 			if err != nil {
 				return err
@@ -304,10 +300,14 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 			if e.Kind == "text" && intent == dialogue.Unknown && snap.Model != "" {
 				switch {
 				case p.Pending == "":
+					reservation, err := d.ReserveClassification(ctx, snap.Model)
+					if err != nil {
+						return err
+					}
 					p.Pending = e.ID
 					p.Key = key
 					p.Deadline = s.now().Add(time.Minute)
-					request = &classification{model: snap.Model, instructions: snap.Instructions, question: step.Question()}
+					request = &classification{reservation: reservation, model: snap.Model, instructions: snap.Instructions, question: step.Question()}
 					return d.SaveSimulation(ctx, id, p, s.now())
 				case p.Pending != e.ID || p.Key != key:
 					return conflict()
@@ -323,11 +323,6 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 				source = sourceModel
 				if failed {
 					source = sourceModelFailed
-				}
-				if answer.tokens > 0 {
-					if err := d.RecordClassification(ctx, snap.Model, answer.tokens); err != nil {
-						return err
-					}
 				}
 				p.Pending, p.Key, p.Deadline = "", "", time.Time{}
 			} else if p.Pending != "" {
@@ -359,6 +354,10 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 			var cancel context.CancelFunc
 			ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			defer cancel()
+			// Charge actual usage even if the simulation was stopped or access revoked during inference.
+			if err := s.Repository.FinishClassification(ctx, org, answer.reservation, answer.tokens); err != nil {
+				return SimulationState{}, err
+			}
 		case wait:
 			select {
 			case <-ctx.Done():
@@ -379,7 +378,7 @@ type simulationDecision struct {
 	duration        int64
 }
 
-// advance commits the graph transition and its receipt together with usage.
+// advance commits the graph transition and its receipt together.
 func (p Progress) advance(ctx context.Context, d Simulations, id string, e SimulationEvent, key string, step dialogue.Step, snap SimulationSnapshot, decision simulationDecision, debug bool) (SimulationState, error) {
 	before := step.NodeID()
 	switch e.Kind {
@@ -440,6 +439,7 @@ func (p Progress) advance(ctx context.Context, d Simulations, id string, e Simul
 }
 
 type classification struct {
+	reservation         string
 	model, instructions string
 	question            dialogue.Question
 	intent              dialogue.Intent

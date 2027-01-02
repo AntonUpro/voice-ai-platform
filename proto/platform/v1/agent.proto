@@ -8,6 +8,15 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1";
 
 service AgentService {
+  rpc GetTestingUsage(GetTestingUsageRequest) returns (GetTestingUsageResponse) {
+    option (google.api.http) = {get: "/api/v1/organizations/{organization_id}/testing-usage"};
+  }
+  rpc UpdateTestingLimits(UpdateTestingLimitsRequest) returns (UpdateTestingLimitsResponse) {
+    option (google.api.http) = {
+      put: "/api/v1/organizations/{organization_id}/testing-limits"
+      body: "*"
+    };
+  }
   rpc GetModelCatalog(GetModelCatalogRequest) returns (GetModelCatalogResponse) {
     option (google.api.http) = {
       get: "/api/v1/organizations/{organization_id}/model-catalog"
@@ -221,6 +230,8 @@ message PreviewVoiceRequest {
   string organization_id = 1;
   AgentSpeech speech = 2;
   string text = 3;
+  // Reuse on transport retries. A duplicate returns AlreadyExists without another synthesis.
+  string request_id = 4;
 }
 
 message PreviewVoiceResponse {
@@ -264,3 +275,37 @@ message DeleteAgentRequest {
 }
 
 message DeleteAgentResponse {}
+
+message TestingLimits {
+  optional int32 agents = 1;
+  optional int32 scenarios = 2;
+  optional int32 simulations = 3;
+  // Absent means unlimited. Zero disables the operation.
+  optional int64 characters = 4;
+  optional int64 tokens = 5;
+}
+
+message TestingUsage {
+  string purpose = 1;
+  string model = 2;
+  string unit = 3;
+  int64 quantity = 4;
+  // Absent if any operation has no known cost.
+  optional string cost_rub = 5;
+}
+
+message GetTestingUsageRequest {
+  string organization_id = 1;
+}
+
+message GetTestingUsageResponse {
+  TestingLimits limits = 1;
+  repeated TestingUsage usage = 2;
+}
+
+message UpdateTestingLimitsRequest {
+  string organization_id = 1;
+  TestingLimits limits = 2;
+}
+
+message UpdateTestingLimitsResponse {}

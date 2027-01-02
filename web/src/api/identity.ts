@@ -7,8 +7,11 @@ export function requestError(error: unknown) {
   if (!(error instanceof Response))
     return 'Не удалось связаться с сервером. Проверьте подключение и повторите попытку.'
   switch (error.status) {
-    case 429:
+    case 429: {
+      const message = (error as HttpResponse<unknown, RpcStatus>).error?.message
+      if (message?.startsWith('Достигнут лимит')) return message
       return 'Слишком много запросов. Подождите и попробуйте ещё раз.'
+    }
     case 403:
       return 'Запрос отклонён. Откройте кабинет с основного адреса платформы.'
     default:

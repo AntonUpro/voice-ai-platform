@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/application"
+	agentpg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/repository/postgres"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/repository/postgres"
@@ -210,4 +212,56 @@ func TestPostgresSimulation(t *testing.T) {
 	if err := svc.StopSimulation(ctx, token, org.ID, fresh.ID); err != nil {
 		t.Fatal(err)
 	}
+
+	t.Run("organization limits", func(t *testing.T) {
+		limits := agents.Service{Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
+		cap := agents.TestingLimits{Agents: 1, Scenarios: 2, Simulations: 1}
+		if err := limits.UpdateTestingLimits(ctx, token, org.ID, cap); err != nil {
+			t.Fatal(err)
+		}
+		start()
+		if _, _, err := peer.StartSimulation(ctx, token, org.ID, q, nil); err == nil {
+			t.Fatal("ignored configured capacity")
+		}
+		for i, instance := range []scenarios.Service{svc, peer} {
+			wg.Go(func() {
+				if i == 0 {
+					_, results[i] = instance.Create(ctx, token, org.ID, domain.OrderTemplate, "Заказы", "")
+				} else {
+					_, results[i] = instance.Duplicate(ctx, token, org.ID, draft.ID, "Копия", nil)
+				}
+			})
+		}
+		wg.Wait()
+		if (results[0] == nil) == (results[1] == nil) || !errors.Is(errors.Join(results...), scenarios.ErrScenarioLimit) {
+			t.Fatal(results)
+		}
+		for i, r := range []postgres.Sessions{repo, {DB: second}} {
+			wg.Go(func() {
+				a := agents.Service{Repository: agentpg.Repository{Sessions: r, Now: time.Now}}
+				_, results[i] = a.Save(ctx, token, org.ID, agents.Agent{Title: "Агент"})
+			})
+		}
+		wg.Wait()
+		if (results[0] == nil) == (results[1] == nil) || !errors.Is(errors.Join(results...), agents.ErrAgentLimit) {
+			t.Fatal(results)
+		}
+		if err := dbscope.Organization(ctx, db, org.ID, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `INSERT INTO testing_model_usage(organization_id,purpose,model,unit,quantity,cost_rub,reserved_until) VALUES
+ ($1,'voice_preview','local','character',3,0,NULL),($1,'voice_preview','local','character',5,0,NULL),
+ ($1,'voice_preview','local','character',20,NULL,now()+interval '1 minute'),
+ ($1,'text_simulation','local','token',7,NULL,NULL)`, org.ID)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		report, err := limits.TestingUsage(ctx, token, org.ID)
+		if err != nil || report.Limits != cap || len(report.Usage) != 2 || report.Usage[0].CostRUB != nil || report.Usage[1].Quantity != 8 || report.Usage[1].CostRUB == nil || *report.Usage[1].CostRUB != "0" {
+			t.Fatal(report, err)
+		}
+		otherReport, err := limits.TestingUsage(ctx, otherToken, other.ID)
+		if err != nil || len(otherReport.Usage) != 0 || otherReport.Limits != (agents.TestingLimits{Agents: 20, Scenarios: 100, Simulations: 5}) {
+			t.Fatal(otherReport, err)
+		}
+	})
 }

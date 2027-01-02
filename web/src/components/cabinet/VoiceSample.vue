@@ -67,7 +67,7 @@ async function play(ownText: boolean) {
     const { data } = ownText
       ? await identity.agentServicePreviewVoice(
           props.org,
-          { speech: props.speech, text: text.value },
+          { speech: props.speech, text: text.value, requestId: crypto.randomUUID() },
           { signal },
         )
       : await identity.agentServiceGetVoiceSample(props.org, tts, voice, {

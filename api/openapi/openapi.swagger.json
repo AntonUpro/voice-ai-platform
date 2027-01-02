@@ -2402,6 +2402,74 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/testing-limits": {
+      "put": {
+        "operationId": "AgentService_UpdateTestingLimits",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateTestingLimitsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AgentServiceUpdateTestingLimitsBody"
+            }
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/testing-usage": {
+      "get": {
+        "operationId": "AgentService_GetTestingUsage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetTestingUsageResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/voice-preview": {
       "post": {
         "operationId": "AgentService_PreviewVoice",
@@ -2492,6 +2560,10 @@
         },
         "text": {
           "type": "string"
+        },
+        "requestId": {
+          "type": "string",
+          "description": "Reuse on transport retries. A duplicate returns AlreadyExists without another synthesis."
         }
       }
     },
@@ -2545,6 +2617,14 @@
         },
         "behavior": {
           "$ref": "#/definitions/v1AgentBehavior"
+        }
+      }
+    },
+    "AgentServiceUpdateTestingLimitsBody": {
+      "type": "object",
+      "properties": {
+        "limits": {
+          "$ref": "#/definitions/v1TestingLimits"
         }
       }
     },
@@ -3247,6 +3327,21 @@
       "properties": {
         "version": {
           "$ref": "#/definitions/v1ScenarioVersion"
+        }
+      }
+    },
+    "v1GetTestingUsageResponse": {
+      "type": "object",
+      "properties": {
+        "limits": {
+          "$ref": "#/definitions/v1TestingLimits"
+        },
+        "usage": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TestingUsage"
+          }
         }
       }
     },
@@ -4193,6 +4288,54 @@
     "v1StopSimulationResponse": {
       "type": "object"
     },
+    "v1TestingLimits": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "scenarios": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "simulations": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "characters": {
+          "type": "string",
+          "format": "int64",
+          "description": "Absent means unlimited. Zero disables the operation."
+        },
+        "tokens": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "v1TestingUsage": {
+      "type": "object",
+      "properties": {
+        "purpose": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "string",
+          "format": "int64"
+        },
+        "costRub": {
+          "type": "string",
+          "description": "Absent if any operation has no known cost."
+        }
+      }
+    },
     "v1UpdateAgentResponse": {
       "type": "object",
       "properties": {
@@ -4227,6 +4370,9 @@
           "$ref": "#/definitions/v1Scenario"
         }
       }
+    },
+    "v1UpdateTestingLimitsResponse": {
+      "type": "object"
     },
     "v1UserSession": {
       "type": "object",

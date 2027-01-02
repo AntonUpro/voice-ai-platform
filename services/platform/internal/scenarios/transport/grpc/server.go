@@ -31,6 +31,8 @@ func token(ctx context.Context) string {
 func rpcError(err error) error {
 	var reason app.Incompatibility
 	switch {
+	case errors.Is(err, app.ErrScenarioLimit):
+		return status.Error(codes.ResourceExhausted, app.ErrScenarioLimit.Error())
 	case errors.As(err, &reason):
 		return status.Error(codes.FailedPrecondition, reason.Error())
 	case errors.Is(err, identity.ErrUnauthorized):

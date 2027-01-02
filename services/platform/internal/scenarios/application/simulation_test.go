@@ -16,7 +16,7 @@ import (
 )
 
 // Simulations are keyed by organization and initiator like the table.
-func (v view) CreateSimulation(_ context.Context, s application.Simulation, limit int) (string, error) {
+func (v view) CreateSimulation(_ context.Context, s application.Simulation) (string, error) {
 	if v.store.simulations == nil {
 		v.store.simulations = map[string]application.Simulation{}
 	}
@@ -40,7 +40,13 @@ func (v view) SaveSimulation(_ context.Context, id string, p application.Progres
 	return nil
 }
 
-func (v view) RecordClassification(context.Context, string, int) error { return nil }
+func (v view) ReserveClassification(context.Context, string) (string, error) {
+	return "reservation", v.store.limitErr
+}
+func (s *store) FinishClassification(_ context.Context, _, _ string, n int) error {
+	s.tokens += n
+	return nil
+}
 
 func (v view) DeleteSimulation(_ context.Context, id string) error {
 	if _, ok := v.store.simulations[v.org+"/"+id]; !ok {
@@ -396,9 +402,14 @@ func TestHybridChat(t *testing.T) {
 		}
 		hint = "Другое"
 		e := application.SimulationEvent{ID: "one", Kind: "text", Text: "конечно"}
+		db.limitErr = application.Incompatibility("Лимит")
+		if _, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, e); err != db.limitErr || calls != 0 {
+			t.Fatal(err, calls)
+		}
+		db.limitErr = nil
 		for range 2 {
 			state, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, e)
-			if err != nil || state.Text != tc.want || state.ModelFailed != tc.failed || state.Position != 1 || calls != 1 || tc.failed && state.Intent != "unknown" {
+			if err != nil || state.Text != tc.want || state.ModelFailed != tc.failed || state.Position != 1 || calls != 1 || db.tokens != 12 || tc.failed && state.Intent != "unknown" {
 				t.Fatal(state, err, calls)
 			}
 			wantSource := "model"
