@@ -43,6 +43,8 @@ func rpcError(err error) error {
 		return status.Error(codes.InvalidArgument, app.ErrPhrase.Error())
 	case errors.Is(err, app.ErrSample):
 		return status.Error(codes.NotFound, app.ErrSample.Error())
+	case errors.Is(err, app.ErrState):
+		return status.Error(codes.FailedPrecondition, app.ErrState.Error())
 	case errors.Is(err, app.ErrConflict):
 		return status.Error(codes.Aborted, app.ErrConflict.Error())
 	case errors.Is(err, app.ErrSpeech):
@@ -76,6 +78,9 @@ func agent(a app.Agent) *pb.Agent {
 	}
 	if v := a.Published; v != nil {
 		out.Status = "published"
+		if a.Archived {
+			out.Status = "archived"
+		}
 		out.Published = version(v)
 		if a.Revision > 0 {
 			changed := a.HasUnpublishedChanges()
@@ -94,7 +99,7 @@ func (s *Server) PublishAgent(ctx context.Context, r *pb.PublishAgentRequest) (*
 }
 
 func (s *Server) ListAgents(ctx context.Context, r *pb.ListAgentsRequest) (*pb.ListAgentsResponse, error) {
-	agents, err := s.Service.List(ctx, token(ctx), r.OrganizationId)
+	agents, err := s.Service.List(ctx, token(ctx), r.OrganizationId, r.Archived)
 	if err != nil {
 		return nil, rpcError(err)
 	}
@@ -157,4 +162,21 @@ func (s *Server) RestoreAgentVersion(ctx context.Context, r *pb.RestoreAgentVers
 		return nil, rpcError(err)
 	}
 	return &pb.RestoreAgentVersionResponse{Agent: agent(draft)}, nil
+}
+
+func (s *Server) SetAgentArchived(ctx context.Context, r *pb.SetAgentArchivedRequest) (*pb.SetAgentArchivedResponse, error) {
+	if r.Archived == nil {
+		return nil, rpcError(app.ErrInvalid)
+	}
+	if err := s.Service.SetArchived(ctx, token(ctx), r.OrganizationId, r.AgentId, *r.Archived); err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.SetAgentArchivedResponse{}, nil
+}
+
+func (s *Server) DeleteAgent(ctx context.Context, r *pb.DeleteAgentRequest) (*pb.DeleteAgentResponse, error) {
+	if err := s.Service.Delete(ctx, token(ctx), r.OrganizationId, r.AgentId, r.ExpectedRevision); err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.DeleteAgentResponse{}, nil
 }

@@ -129,6 +129,31 @@ func TestPostgresScenarioPublication(t *testing.T) {
 	if pg, ok := err.(*pgconn.PgError); !ok || pg.Code != "42501" {
 		t.Fatal("versions must stay append-only:", err)
 	}
+	for _, archived := range []bool{true, false} {
+		var attempts sync.WaitGroup
+		for range 3 {
+			attempts.Go(func() {
+				if err := svc.SetArchived(ctx, token, org.ID, shop.ID, archived); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		attempts.Wait()
+		action := "unarchive_scenario"
+		if archived {
+			action = "archive_scenario"
+		}
+		events := scenarioEvents(t, ctx, sessions, token, org.ID, shop.ID, action)
+		if len(events) != 1 || events[0] != 2 {
+			t.Fatal("concurrent archive requests must produce one event", action, events)
+		}
+		if err := svc.Delete(ctx, token, org.ID, shop.ID, second.Revision); err != scenarios.ErrState {
+			t.Fatal("published scenario must survive deletion", err)
+		}
+		if pinned := opened(t, ctx, db, org.ID, oldAdmission); string(pinned.Graph) != v1 || pinned.Version != shop.Published.GraphID {
+			t.Fatal("archive transition broke the call's v1 reference")
+		}
+	}
 	again, _ := call(org.ID, shop.Published.GraphID)
 	if string(again.Graph) != v1 {
 		t.Fatal("v1 cannot be opened after v2")
@@ -219,14 +244,19 @@ func opened(t *testing.T, ctx context.Context, db *pgxpool.Pool, org string, adm
 }
 
 // publications lists the version numbers in publish_scenario events of one scenario.
-func publications(t *testing.T, ctx context.Context, sessions identity.Sessions, token, org, id string) (numbers []int32) {
+func publications(t *testing.T, ctx context.Context, sessions identity.Sessions, token, org, id string) []int32 {
+	t.Helper()
+	return scenarioEvents(t, ctx, sessions, token, org, id, "publish_scenario")
+}
+
+func scenarioEvents(t *testing.T, ctx context.Context, sessions identity.Sessions, token, org, id, action string) (numbers []int32) {
 	t.Helper()
 	page, err := sessions.ListAuditEvents(ctx, token, org, 100, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range page.Events {
-		if e.Action == "publish_scenario" && e.ObjectID == id && e.ObjectType == "scenario" && e.ObjectVersion != nil {
+		if e.Action == action && e.ObjectID == id && e.ObjectType == "scenario" && e.ObjectVersion != nil {
 			numbers = append(numbers, *e.ObjectVersion)
 		}
 	}

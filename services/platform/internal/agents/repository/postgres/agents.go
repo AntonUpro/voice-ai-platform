@@ -20,12 +20,12 @@ type Repository struct {
 
 func (r Repository) Check(ctx context.Context) error {
 	var ready bool
-	err := r.Sessions.DB.QueryRow(ctx, `SELECT row_security_active('agent_versions') AND row_security_active('agents') AND row_security_active('agent_drafts')
+	err := r.Sessions.DB.QueryRow(ctx, `SELECT EXISTS (SELECT FROM pg_attribute WHERE attrelid='agents'::regclass AND attname='archived' AND NOT attisdropped) AND row_security_active('agent_versions') AND row_security_active('agents') AND row_security_active('agent_drafts')
  AND row_security_active('testing_limits') AND row_security_active('testing_model_usage')
  AND 5 = (SELECT count(*) FROM pg_attribute
  WHERE attrelid='agent_drafts'::regclass AND attname IN ('speech','allow_interruption','response_timeout_seconds','max_duration_minutes','classification_context') AND NOT attisdropped)`).Scan(&ready)
 	if err != nil || !ready {
-		return errors.New("agents require migration 023 and active row security")
+		return errors.New("agents require migration 025 and active row security")
 	}
 	return nil
 }
@@ -43,14 +43,14 @@ type drafts struct {
 
 const selectAgents = `SELECT a.id::text,a.title,d.name,a.description,d.revision,d.speech,
  d.allow_interruption,d.response_timeout_seconds,d.max_duration_minutes,d.classification_context,d.updated_at,coalesce(author.name,''),
- v.configuration || jsonb_build_object('Number',v.number,'Comment',v.comment,'PublishedAt',v.published_at,'Author',v.author_name)
+ v.configuration || jsonb_build_object('Number',v.number,'Comment',v.comment,'PublishedAt',v.published_at,'Author',v.author_name),a.archived
  FROM agents a JOIN agent_drafts d ON (d.organization_id,d.agent_id)=(a.organization_id,a.id)
  LEFT JOIN organization_members() author ON author.user_id=d.updated_by
  LEFT JOIN agent_versions v ON (v.organization_id,v.agent_id,v.number)=(a.organization_id,a.id,a.published_number)
  WHERE a.organization_id=$1`
 
-func (d drafts) List(ctx context.Context) ([]app.Agent, error) {
-	rows, err := d.tx.Query(ctx, selectAgents+" ORDER BY a.title,a.id", d.org)
+func (d drafts) List(ctx context.Context, archived bool) ([]app.Agent, error) {
+	rows, err := d.tx.Query(ctx, selectAgents+" AND a.archived=$2 ORDER BY a.title,a.id", d.org, archived)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func (d drafts) List(ctx context.Context) ([]app.Agent, error) {
 func (d drafts) Get(ctx context.Context, id string) (app.Agent, error) {
 	var a app.Agent
 	err := d.tx.QueryRow(ctx, selectAgents+" AND a.id=$2", d.org, id).Scan(&a.ID, &a.Title, &a.Name, &a.Description, &a.Revision, &a.Speech,
-		&a.AllowInterruption, &a.ResponseTimeoutSeconds, &a.MaxDurationMinutes, &a.ClassificationContext, &a.UpdatedAt, &a.UpdatedBy, &a.Published)
+		&a.AllowInterruption, &a.ResponseTimeoutSeconds, &a.MaxDurationMinutes, &a.ClassificationContext, &a.UpdatedAt, &a.UpdatedBy, &a.Published, &a.Archived)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, app.ErrNotFound
 	}
@@ -90,12 +90,16 @@ func (d drafts) Update(ctx context.Context, a app.Agent) (app.Agent, error) {
  updated_by=$4,updated_at=clock_timestamp(),revision=revision+1
  WHERE organization_id=$1 AND agent_id=$2 AND revision=$5 RETURNING revision)
  UPDATE agents SET title=$11,description=$12 FROM saved
- WHERE organization_id=$1 AND id=$2 RETURNING saved.revision`,
+ WHERE organization_id=$1 AND id=$2 AND NOT archived RETURNING saved.revision`,
 		d.org, a.ID, a.Name, d.user, a.Revision, a.Speech,
 		a.AllowInterruption, a.ResponseTimeoutSeconds, a.MaxDurationMinutes, a.ClassificationContext, a.Title, a.Description).Scan(&a.Revision)
 	if errors.Is(err, pgx.ErrNoRows) {
-		if _, err = d.Get(ctx, a.ID); err != nil {
+		current, err := d.Get(ctx, a.ID)
+		if err != nil {
 			return a, err
+		}
+		if current.Archived {
+			return a, app.ErrState
 		}
 		return a, app.ErrConflict
 	}
@@ -172,4 +176,25 @@ func (d drafts) RestoreWithAudit(ctx context.Context, draft app.Agent, number in
 	_, err = d.tx.Exec(ctx, `INSERT INTO organization_events(organization_id,actor_id,action,object_type,object_id,object_version,occurred_at,success)
  VALUES ($1,$2,'restore_agent_version','agent',$3,$4,clock_timestamp(),true)`, d.org, d.user, draft.ID, number)
 	return saved, err
+}
+
+func (d drafts) SetArchivedWithAudit(ctx context.Context, id string, archived bool) error {
+	action := "unarchive_agent"
+	if archived {
+		action = "archive_agent"
+	}
+	_, err := d.tx.Exec(ctx, `WITH changed AS (
+ UPDATE agents SET archived=$3 WHERE organization_id=$1 AND id=$2 AND published_number IS NOT NULL AND archived<>$3
+ RETURNING organization_id,id,published_number)
+ INSERT INTO organization_events(organization_id,actor_id,action,object_type,object_id,object_version,occurred_at,success)
+ SELECT organization_id,$4,$5,'agent',id,published_number,clock_timestamp(),true FROM changed`, d.org, id, archived, d.user, action)
+	return err
+}
+
+func (d drafts) DeleteWithAudit(ctx context.Context, id string) error {
+	_, err := d.tx.Exec(ctx, `WITH removed AS (
+ DELETE FROM agents WHERE organization_id=$1 AND id=$2 AND published_number IS NULL RETURNING organization_id,id)
+ INSERT INTO organization_events(organization_id,actor_id,action,object_type,object_id,occurred_at,success)
+ SELECT organization_id,$3,'delete_agent','agent',id,clock_timestamp(),true FROM removed`, d.org, id, d.user)
+	return err
 }

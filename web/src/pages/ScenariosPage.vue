@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ArchiveActions from '../components/cabinet/ArchiveActions.vue'
 import DraftStatus from '../components/cabinet/DraftStatus.vue'
 import { copyTitle, useDraft } from '../components/cabinet/useDraft'
 import { computed, ref } from 'vue'
@@ -30,7 +31,8 @@ const props = defineProps<{
 const { id, role } = props.organization
 const base = '/app/organizations/' + id + '/scenarios'
 const page = String(useRoute().params.scenarioId ?? '')
-const editable = canManage(role)
+const archive = page === 'archive'
+const editable = canManage(role) && props.scenario?.status !== 'archived'
 const title = ref(props.scenario?.title ?? props.list.templates?.[0]?.title ?? '')
 const texts = ref<V1ScenarioTexts>({ ...props.scenario?.texts })
 const endings = ['agreement', 'refusal', 'undecided'] as const
@@ -211,12 +213,17 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
 </script>
 
 <template>
-  <template v-if="!page">
+  <template v-if="!page || archive">
     <div class="row">
-      <h1>Сценарии</h1>
-      <RouterLink v-if="editable" :to="base + '/templates'">Шаблоны</RouterLink>
+      <h1>{{ archive ? 'Архив сценариев' : 'Сценарии' }}</h1>
+      <RouterLink v-if="canManage(role)" :to="archive ? base : base + '/archive'">{{
+        archive ? 'Все сценарии' : 'Архив'
+      }}</RouterLink>
+      <RouterLink v-if="editable && !archive" :to="base + '/templates'">Шаблоны</RouterLink>
     </div>
-    <p v-if="!list.scenarios?.length" role="status">Сценариев пока нет.</p>
+    <p v-if="!list.scenarios?.length" role="status">
+      {{ archive ? 'Архив пуст.' : 'Сценариев пока нет.' }}
+    </p>
     <div v-else class="panel table-wrap">
       <table>
         <thead>
@@ -244,8 +251,8 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
                   ? 'Черновик'
                   : item.status === 'published'
                     ? 'Опубликован'
-                    : item.status
-              }}
+                    : 'В архиве'
+              }}{{ item.hasUnpublishedChanges ? ' · Есть неопубликованные изменения' : '' }}
             </td>
           </tr>
         </tbody>
@@ -300,7 +307,10 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
     </template>
     <template v-else-if="scenario">
       <h1>{{ editable ? title : scenario.title }}</h1>
-      <small>Черновик · Редакция {{ editable ? revision : scenario.revision }}</small>
+      <small
+        >{{ scenario?.status === 'archived' ? 'В архиве' : 'Черновик' }} · Редакция
+        {{ editable ? revision : scenario.revision }}</small
+      >
       <div v-if="editable" class="row" role="group" aria-label="Режим редактора">
         <UiButton
           :primary="view === 'form'"
@@ -482,7 +492,16 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
         @published="last = $event"
         @restore="restore"
       />
+      <ArchiveActions
+        v-if="scenario && canManage(role)"
+        :org="id"
+        kind="scenario"
+        :item="last ?? scenario"
+        :disabled="dirty || saving || conflict !== undefined"
+        :run="run"
+      />
       <ScenarioPreview
+        v-if="scenario.status !== 'archived'"
         :custom="!formAvailable"
         :organization="id"
         :scenario="page"

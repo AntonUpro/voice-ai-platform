@@ -596,6 +596,7 @@ func (x *GetAgentResponse) GetCompatible() bool {
 type ListAgentsRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	Archived       bool                   `protobuf:"varint,2,opt,name=archived,proto3" json:"archived,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -635,6 +636,13 @@ func (x *ListAgentsRequest) GetOrganizationId() string {
 		return x.OrganizationId
 	}
 	return ""
+}
+
+func (x *ListAgentsRequest) GetArchived() bool {
+	if x != nil {
+		return x.Archived
+	}
+	return false
 }
 
 type ListAgentsResponse struct {
@@ -1718,6 +1726,199 @@ func (x *RestoreAgentVersionResponse) GetAgent() *Agent {
 	return nil
 }
 
+type SetAgentArchivedRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	AgentId        string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Archived       *bool                  `protobuf:"varint,3,opt,name=archived,proto3,oneof" json:"archived,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SetAgentArchivedRequest) Reset() {
+	*x = SetAgentArchivedRequest{}
+	mi := &file_platform_v1_agent_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAgentArchivedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAgentArchivedRequest) ProtoMessage() {}
+
+func (x *SetAgentArchivedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAgentArchivedRequest.ProtoReflect.Descriptor instead.
+func (*SetAgentArchivedRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *SetAgentArchivedRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *SetAgentArchivedRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *SetAgentArchivedRequest) GetArchived() bool {
+	if x != nil && x.Archived != nil {
+		return *x.Archived
+	}
+	return false
+}
+
+type SetAgentArchivedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAgentArchivedResponse) Reset() {
+	*x = SetAgentArchivedResponse{}
+	mi := &file_platform_v1_agent_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAgentArchivedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAgentArchivedResponse) ProtoMessage() {}
+
+func (x *SetAgentArchivedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAgentArchivedResponse.ProtoReflect.Descriptor instead.
+func (*SetAgentArchivedResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{28}
+}
+
+type DeleteAgentRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	AgentId        string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	// Revision of the draft confirmed for permanent deletion.
+	ExpectedRevision int32 `protobuf:"varint,3,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *DeleteAgentRequest) Reset() {
+	*x = DeleteAgentRequest{}
+	mi := &file_platform_v1_agent_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAgentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAgentRequest) ProtoMessage() {}
+
+func (x *DeleteAgentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAgentRequest.ProtoReflect.Descriptor instead.
+func (*DeleteAgentRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *DeleteAgentRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *DeleteAgentRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *DeleteAgentRequest) GetExpectedRevision() int32 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+type DeleteAgentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAgentResponse) Reset() {
+	*x = DeleteAgentResponse{}
+	mi := &file_platform_v1_agent_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAgentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAgentResponse) ProtoMessage() {}
+
+func (x *DeleteAgentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_agent_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAgentResponse.ProtoReflect.Descriptor instead.
+func (*DeleteAgentResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_agent_proto_rawDescGZIP(), []int{30}
+}
+
 var File_platform_v1_agent_proto protoreflect.FileDescriptor
 
 const file_platform_v1_agent_proto_rawDesc = "" +
@@ -1771,9 +1972,10 @@ const file_platform_v1_agent_proto_rawDesc = "" +
 	"\x05agent\x18\x01 \x01(\v2\x12.platform.v1.AgentR\x05agent\x12\x1e\n" +
 	"\n" +
 	"compatible\x18\x02 \x01(\bR\n" +
-	"compatible\"<\n" +
+	"compatible\"X\n" +
 	"\x11ListAgentsRequest\x12'\n" +
-	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"@\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x1a\n" +
+	"\barchived\x18\x02 \x01(\bR\barchived\"@\n" +
 	"\x12ListAgentsResponse\x12*\n" +
 	"\x06agents\x18\x01 \x03(\v2\x12.platform.v1.AgentR\x06agents\"\xbb\x02\n" +
 	"\x12UpdateAgentRequest\x12'\n" +
@@ -1854,7 +2056,18 @@ const file_platform_v1_agent_proto_rawDesc = "" +
 	"\x06number\x18\x03 \x01(\x05R\x06number\x12+\n" +
 	"\x11expected_revision\x18\x04 \x01(\x05R\x10expectedRevision\"G\n" +
 	"\x1bRestoreAgentVersionResponse\x12(\n" +
-	"\x05agent\x18\x01 \x01(\v2\x12.platform.v1.AgentR\x05agent2\xda\f\n" +
+	"\x05agent\x18\x01 \x01(\v2\x12.platform.v1.AgentR\x05agent\"\x8b\x01\n" +
+	"\x17SetAgentArchivedRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x19\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12\x1f\n" +
+	"\barchived\x18\x03 \x01(\bH\x00R\barchived\x88\x01\x01B\v\n" +
+	"\t_archived\"\x1a\n" +
+	"\x18SetAgentArchivedResponse\"\x85\x01\n" +
+	"\x12DeleteAgentRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x19\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12+\n" +
+	"\x11expected_revision\x18\x03 \x01(\x05R\x10expectedRevision\"\x15\n" +
+	"\x13DeleteAgentResponse2\xa0\x0f\n" +
 	"\fAgentService\x12\x9b\x01\n" +
 	"\x0fGetModelCatalog\x12#.platform.v1.GetModelCatalogRequest\x1a$.platform.v1.GetModelCatalogResponse\"=\x82\xd3\xe4\x93\x027\x125/api/v1/organizations/{organization_id}/model-catalog\x12\xb4\x01\n" +
 	"\x0eGetVoiceSample\x12\".platform.v1.GetVoiceSampleRequest\x1a#.platform.v1.GetVoiceSampleResponse\"Y\x82\xd3\xe4\x93\x02S\x12Q/api/v1/organizations/{organization_id}/model-catalog/{tts}/voices/{voice}/sample\x12\x95\x01\n" +
@@ -1866,7 +2079,9 @@ const file_platform_v1_agent_proto_rawDesc = "" +
 	"\fPublishAgent\x12 .platform.v1.PublishAgentRequest\x1a!.platform.v1.PublishAgentResponse\"L\x82\xd3\xe4\x93\x02F:\x01*\"A/api/v1/organizations/{organization_id}/agents/{agent_id}/publish\x12\x96\x01\n" +
 	"\vUpdateAgent\x12\x1f.platform.v1.UpdateAgentRequest\x1a .platform.v1.UpdateAgentResponse\"D\x82\xd3\xe4\x93\x02>:\x01*\x1a9/api/v1/organizations/{organization_id}/agents/{agent_id}\x12\xb1\x01\n" +
 	"\x0fGetAgentVersion\x12#.platform.v1.GetAgentVersionRequest\x1a$.platform.v1.GetAgentVersionResponse\"S\x82\xd3\xe4\x93\x02M\x12K/api/v1/organizations/{organization_id}/agents/{agent_id}/versions/{number}\x12\xc8\x01\n" +
-	"\x13RestoreAgentVersion\x12'.platform.v1.RestoreAgentVersionRequest\x1a(.platform.v1.RestoreAgentVersionResponse\"^\x82\xd3\xe4\x93\x02X:\x01*\"S/api/v1/organizations/{organization_id}/agents/{agent_id}/versions/{number}/restoreBLZJgithub.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1b\x06proto3"
+	"\x13RestoreAgentVersion\x12'.platform.v1.RestoreAgentVersionRequest\x1a(.platform.v1.RestoreAgentVersionResponse\"^\x82\xd3\xe4\x93\x02X:\x01*\"S/api/v1/organizations/{organization_id}/agents/{agent_id}/versions/{number}/restore\x12\xad\x01\n" +
+	"\x10SetAgentArchived\x12$.platform.v1.SetAgentArchivedRequest\x1a%.platform.v1.SetAgentArchivedResponse\"L\x82\xd3\xe4\x93\x02F:\x01*\"A/api/v1/organizations/{organization_id}/agents/{agent_id}/archive\x12\x93\x01\n" +
+	"\vDeleteAgent\x12\x1f.platform.v1.DeleteAgentRequest\x1a .platform.v1.DeleteAgentResponse\"A\x82\xd3\xe4\x93\x02;*9/api/v1/organizations/{organization_id}/agents/{agent_id}BLZJgithub.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1b\x06proto3"
 
 var (
 	file_platform_v1_agent_proto_rawDescOnce sync.Once
@@ -1880,7 +2095,7 @@ func file_platform_v1_agent_proto_rawDescGZIP() []byte {
 	return file_platform_v1_agent_proto_rawDescData
 }
 
-var file_platform_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_platform_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_platform_v1_agent_proto_goTypes = []any{
 	(*Agent)(nil),                       // 0: platform.v1.Agent
 	(*AgentVersion)(nil),                // 1: platform.v1.AgentVersion
@@ -1909,16 +2124,20 @@ var file_platform_v1_agent_proto_goTypes = []any{
 	(*GetAgentVersionResponse)(nil),     // 24: platform.v1.GetAgentVersionResponse
 	(*RestoreAgentVersionRequest)(nil),  // 25: platform.v1.RestoreAgentVersionRequest
 	(*RestoreAgentVersionResponse)(nil), // 26: platform.v1.RestoreAgentVersionResponse
-	(*timestamppb.Timestamp)(nil),       // 27: google.protobuf.Timestamp
+	(*SetAgentArchivedRequest)(nil),     // 27: platform.v1.SetAgentArchivedRequest
+	(*SetAgentArchivedResponse)(nil),    // 28: platform.v1.SetAgentArchivedResponse
+	(*DeleteAgentRequest)(nil),          // 29: platform.v1.DeleteAgentRequest
+	(*DeleteAgentResponse)(nil),         // 30: platform.v1.DeleteAgentResponse
+	(*timestamppb.Timestamp)(nil),       // 31: google.protobuf.Timestamp
 }
 var file_platform_v1_agent_proto_depIdxs = []int32{
 	13, // 0: platform.v1.Agent.speech:type_name -> platform.v1.AgentSpeech
 	12, // 1: platform.v1.Agent.behavior:type_name -> platform.v1.AgentBehavior
-	27, // 2: platform.v1.Agent.updated_at:type_name -> google.protobuf.Timestamp
+	31, // 2: platform.v1.Agent.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: platform.v1.Agent.published:type_name -> platform.v1.AgentVersion
 	13, // 4: platform.v1.AgentVersion.speech:type_name -> platform.v1.AgentSpeech
 	12, // 5: platform.v1.AgentVersion.behavior:type_name -> platform.v1.AgentBehavior
-	27, // 6: platform.v1.AgentVersion.published_at:type_name -> google.protobuf.Timestamp
+	31, // 6: platform.v1.AgentVersion.published_at:type_name -> google.protobuf.Timestamp
 	0,  // 7: platform.v1.PublishAgentResponse.agent:type_name -> platform.v1.Agent
 	13, // 8: platform.v1.CreateAgentRequest.speech:type_name -> platform.v1.AgentSpeech
 	12, // 9: platform.v1.CreateAgentRequest.behavior:type_name -> platform.v1.AgentBehavior
@@ -1945,18 +2164,22 @@ var file_platform_v1_agent_proto_depIdxs = []int32{
 	10, // 30: platform.v1.AgentService.UpdateAgent:input_type -> platform.v1.UpdateAgentRequest
 	23, // 31: platform.v1.AgentService.GetAgentVersion:input_type -> platform.v1.GetAgentVersionRequest
 	25, // 32: platform.v1.AgentService.RestoreAgentVersion:input_type -> platform.v1.RestoreAgentVersionRequest
-	15, // 33: platform.v1.AgentService.GetModelCatalog:output_type -> platform.v1.GetModelCatalogResponse
-	20, // 34: platform.v1.AgentService.GetVoiceSample:output_type -> platform.v1.GetVoiceSampleResponse
-	22, // 35: platform.v1.AgentService.PreviewVoice:output_type -> platform.v1.PreviewVoiceResponse
-	5,  // 36: platform.v1.AgentService.CreateAgent:output_type -> platform.v1.CreateAgentResponse
-	7,  // 37: platform.v1.AgentService.GetAgent:output_type -> platform.v1.GetAgentResponse
-	9,  // 38: platform.v1.AgentService.ListAgents:output_type -> platform.v1.ListAgentsResponse
-	3,  // 39: platform.v1.AgentService.PublishAgent:output_type -> platform.v1.PublishAgentResponse
-	11, // 40: platform.v1.AgentService.UpdateAgent:output_type -> platform.v1.UpdateAgentResponse
-	24, // 41: platform.v1.AgentService.GetAgentVersion:output_type -> platform.v1.GetAgentVersionResponse
-	26, // 42: platform.v1.AgentService.RestoreAgentVersion:output_type -> platform.v1.RestoreAgentVersionResponse
-	33, // [33:43] is the sub-list for method output_type
-	23, // [23:33] is the sub-list for method input_type
+	27, // 33: platform.v1.AgentService.SetAgentArchived:input_type -> platform.v1.SetAgentArchivedRequest
+	29, // 34: platform.v1.AgentService.DeleteAgent:input_type -> platform.v1.DeleteAgentRequest
+	15, // 35: platform.v1.AgentService.GetModelCatalog:output_type -> platform.v1.GetModelCatalogResponse
+	20, // 36: platform.v1.AgentService.GetVoiceSample:output_type -> platform.v1.GetVoiceSampleResponse
+	22, // 37: platform.v1.AgentService.PreviewVoice:output_type -> platform.v1.PreviewVoiceResponse
+	5,  // 38: platform.v1.AgentService.CreateAgent:output_type -> platform.v1.CreateAgentResponse
+	7,  // 39: platform.v1.AgentService.GetAgent:output_type -> platform.v1.GetAgentResponse
+	9,  // 40: platform.v1.AgentService.ListAgents:output_type -> platform.v1.ListAgentsResponse
+	3,  // 41: platform.v1.AgentService.PublishAgent:output_type -> platform.v1.PublishAgentResponse
+	11, // 42: platform.v1.AgentService.UpdateAgent:output_type -> platform.v1.UpdateAgentResponse
+	24, // 43: platform.v1.AgentService.GetAgentVersion:output_type -> platform.v1.GetAgentVersionResponse
+	26, // 44: platform.v1.AgentService.RestoreAgentVersion:output_type -> platform.v1.RestoreAgentVersionResponse
+	28, // 45: platform.v1.AgentService.SetAgentArchived:output_type -> platform.v1.SetAgentArchivedResponse
+	30, // 46: platform.v1.AgentService.DeleteAgent:output_type -> platform.v1.DeleteAgentResponse
+	35, // [35:47] is the sub-list for method output_type
+	23, // [23:35] is the sub-list for method input_type
 	23, // [23:23] is the sub-list for extension type_name
 	23, // [23:23] is the sub-list for extension extendee
 	0,  // [0:23] is the sub-list for field type_name
@@ -1970,13 +2193,14 @@ func file_platform_v1_agent_proto_init() {
 	file_platform_v1_agent_proto_msgTypes[0].OneofWrappers = []any{}
 	file_platform_v1_agent_proto_msgTypes[12].OneofWrappers = []any{}
 	file_platform_v1_agent_proto_msgTypes[13].OneofWrappers = []any{}
+	file_platform_v1_agent_proto_msgTypes[27].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_agent_proto_rawDesc), len(file_platform_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   27,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

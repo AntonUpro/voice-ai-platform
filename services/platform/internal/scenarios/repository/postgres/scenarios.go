@@ -19,9 +19,9 @@ type Repository struct {
 
 func (r Repository) Check(ctx context.Context) error {
 	var ready bool
-	err := r.Sessions.DB.QueryRow(ctx, `SELECT row_security_active('scenarios') AND row_security_active('scenario_drafts') AND row_security_active('scenario_versions') AND (SELECT count(*) FROM pg_attribute WHERE attrelid='scenario_drafts'::regclass AND attname IN ('variables','source','editor'))=3`).Scan(&ready)
+	err := r.Sessions.DB.QueryRow(ctx, `SELECT EXISTS (SELECT FROM pg_attribute WHERE attrelid='scenarios'::regclass AND attname='archived' AND NOT attisdropped) AND row_security_active('scenarios') AND row_security_active('scenario_drafts') AND row_security_active('scenario_versions') AND (SELECT count(*) FROM pg_attribute WHERE attrelid='scenario_drafts'::regclass AND attname IN ('variables','source','editor'))=3`).Scan(&ready)
 	if err != nil || !ready {
-		return errors.New("scenarios require migration 024 and active row security")
+		return errors.New("scenarios require migration 025 and active row security")
 	}
 	return nil
 }
@@ -59,8 +59,12 @@ const selectScenarios = ` FROM scenarios s JOIN scenario_drafts d
 const publishedVersion = `coalesce(s.published_number,0),(SELECT v.configuration || jsonb_build_object('Number',v.number,'GraphID',v.graph_id,'Comment',v.comment,'PublishedAt',v.published_at,'Author',v.author_name)
  FROM scenario_versions v WHERE (v.organization_id,v.scenario_id,v.number)=(s.organization_id,s.id,s.published_number))`
 
-func (d drafts) List(ctx context.Context) ([]app.Summary, error) {
-	rows, err := d.tx.Query(ctx, `SELECT s.id::text,s.title,s.template_id,coalesce(d.graph->>'mode','scripted'),d.revision,coalesce(s.published_number,0)`+selectScenarios+" ORDER BY s.title,s.id", d.org)
+func (d drafts) List(ctx context.Context, archived bool) ([]app.Summary, error) {
+	rows, err := d.tx.Query(ctx, `SELECT s.id::text,s.title,s.template_id,coalesce(d.graph->>'mode','scripted'),d.revision,coalesce(s.published_number,0),s.archived,
+ EXISTS (SELECT FROM scenario_versions v
+ WHERE (v.organization_id,v.scenario_id,v.number)=(s.organization_id,s.id,s.published_number)
+ AND (d.source IS NOT NULL OR d.graph IS DISTINCT FROM v.configuration->'Graph'
+ OR d.variables IS DISTINCT FROM v.configuration->'Variables'))`+selectScenarios+" AND s.archived=$2 ORDER BY s.title,s.id", d.org, archived)
 	if err != nil {
 		return nil, err
 	}
@@ -69,8 +73,8 @@ func (d drafts) List(ctx context.Context) ([]app.Summary, error) {
 
 func (d drafts) Get(ctx context.Context, id string) (app.Draft, error) {
 	var a app.Draft
-	err := d.tx.QueryRow(ctx, `SELECT s.id::text,s.title,s.template_id,d.revision,d.updated_at,coalesce((SELECT name FROM organization_members() WHERE user_id=d.updated_by),''),d.graph,d.editor,d.source,d.variables,coalesce(d.graph->>'mode','scripted'),`+publishedVersion+selectScenarios+" AND s.id=$2", d.org, id).
-		Scan(&a.ID, &a.Title, &a.TemplateID, &a.Revision, &a.UpdatedAt, &a.UpdatedBy, &a.Graph, &a.Editor, &a.Source, &a.Variables, &a.Mode, &a.Version, &a.Published)
+	err := d.tx.QueryRow(ctx, `SELECT s.id::text,s.title,s.template_id,d.revision,d.updated_at,coalesce((SELECT name FROM organization_members() WHERE user_id=d.updated_by),''),d.graph,d.editor,d.source,d.variables,coalesce(d.graph->>'mode','scripted'),`+publishedVersion+",s.archived"+selectScenarios+" AND s.id=$2", d.org, id).
+		Scan(&a.ID, &a.Title, &a.TemplateID, &a.Revision, &a.UpdatedAt, &a.UpdatedBy, &a.Graph, &a.Editor, &a.Source, &a.Variables, &a.Mode, &a.Version, &a.Published, &a.Archived)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, app.ErrNotFound
 	}
@@ -117,7 +121,7 @@ func (d drafts) PublishWithAudit(ctx context.Context, a app.Draft, c app.Configu
 
 func (d drafts) AgentName(ctx context.Context, id string) (string, error) {
 	var name string
-	err := d.tx.QueryRow(ctx, `SELECT name FROM agent_drafts WHERE organization_id=$1 AND agent_id=$2`, d.org, id).Scan(&name)
+	err := d.tx.QueryRow(ctx, `SELECT d.name FROM agent_drafts d JOIN agents a ON (a.organization_id,a.id)=(d.organization_id,d.agent_id) WHERE a.organization_id=$1 AND a.id=$2 AND NOT a.archived`, d.org, id).Scan(&name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", app.ErrNotFound
 	}
@@ -143,4 +147,25 @@ func (d drafts) RestoreWithAudit(ctx context.Context, draft app.Draft, number in
 	_, err = d.tx.Exec(ctx, `INSERT INTO organization_events(organization_id,actor_id,action,object_type,object_id,object_version,occurred_at,success)
  VALUES ($1,$2,'restore_scenario_version','scenario',$3,$4,clock_timestamp(),true)`, d.org, d.user, draft.ID, number)
 	return saved, err
+}
+
+func (d drafts) SetArchivedWithAudit(ctx context.Context, id string, archived bool) error {
+	action := "unarchive_scenario"
+	if archived {
+		action = "archive_scenario"
+	}
+	_, err := d.tx.Exec(ctx, `WITH changed AS (
+ UPDATE scenarios SET archived=$3 WHERE organization_id=$1 AND id=$2 AND published_number IS NOT NULL AND archived<>$3
+ RETURNING organization_id,id,published_number)
+ INSERT INTO organization_events(organization_id,actor_id,action,object_type,object_id,object_version,occurred_at,success)
+ SELECT organization_id,$4,$5,'scenario',id,published_number,clock_timestamp(),true FROM changed`, d.org, id, archived, d.user, action)
+	return err
+}
+
+func (d drafts) DeleteWithAudit(ctx context.Context, id string) error {
+	_, err := d.tx.Exec(ctx, `WITH removed AS (
+ DELETE FROM scenarios WHERE organization_id=$1 AND id=$2 AND published_number IS NULL RETURNING organization_id,id)
+ INSERT INTO organization_events(organization_id,actor_id,action,object_type,object_id,occurred_at,success)
+ SELECT organization_id,$3,'delete_scenario','scenario',id,clock_timestamp(),true FROM removed`, d.org, id, d.user)
+	return err
 }

@@ -19,6 +19,7 @@ import (
 var (
 	ErrInvalid  = errors.New("invalid scenario draft")
 	ErrNotFound = errors.New("scenario not found")
+	ErrState    = errors.New("operation unavailable in current scenario state")
 	ErrConflict = errors.New("scenario draft has changed")
 )
 
@@ -26,7 +27,9 @@ type Summary struct {
 	ID, Title, TemplateID, Mode string
 	Revision                    int32
 	// Version is the published number, zero before the first publication.
-	Version int32
+	Version  int32
+	Archived bool
+	Changed  bool
 }
 
 // Draft keeps the graph as stored. Source is set while the editor text is not a
@@ -76,7 +79,9 @@ type Repository interface {
 }
 
 type Drafts interface {
-	List(context.Context) ([]Summary, error)
+	SetArchivedWithAudit(context.Context, string, bool) error
+	DeleteWithAudit(context.Context, string) error
+	List(context.Context, bool) ([]Summary, error)
 	AgentName(context.Context, string) (string, error)
 	Get(context.Context, string) (Draft, error)
 	Update(context.Context, Draft) (Draft, error)
@@ -173,6 +178,7 @@ func (s Service) Duplicate(ctx context.Context, token, org, id, title string, sn
 			}
 		}
 		copy.ID, copy.Title = "", title
+		copy.Version, copy.Published, copy.Archived, copy.Changed = 0, nil, false, false
 		out, err = d.CreateWithAudit(ctx, copy)
 		return err
 	})
@@ -184,15 +190,18 @@ type List struct {
 	CanCreate bool
 }
 
-func (s Service) List(ctx context.Context, token, org string) (List, error) {
+func (s Service) List(ctx context.Context, token, org string, archived bool) (List, error) {
 	var out List
 	err := s.Repository.WithOrganization(ctx, token, org, false, func(role roles.Role, d Drafts) error {
+		if archived && !role.Allows(roles.EditAgentsAndScenarios) {
+			return identity.ErrForbidden
+		}
 		if !role.Allows(roles.ViewDrafts) {
 			return nil
 		}
 		out.CanCreate = role.Allows(roles.EditAgentsAndScenarios)
 		var err error
-		out.Scenarios, err = d.List(ctx)
+		out.Scenarios, err = d.List(ctx, archived)
 		return err
 	})
 	return out, err
@@ -212,6 +221,9 @@ func (s Service) read(ctx context.Context, token, org, id, agentID string) (Draf
 		}
 		var err error
 		out, err = d.Get(ctx, id)
+		if out.Archived && !role.Allows(roles.EditAgentsAndScenarios) {
+			return ErrNotFound
+		}
 		if err != nil || agentID == "" {
 			return err
 		}
@@ -249,6 +261,9 @@ func (s Service) Update(ctx context.Context, token, org string, e Edit) (Draft, 
 		current, err := d.Get(ctx, e.ID)
 		if err != nil {
 			return err
+		}
+		if current.Archived {
+			return ErrState
 		}
 		if current.Revision != e.ExpectedRevision {
 			return ErrConflict
@@ -334,6 +349,9 @@ func (s Service) SaveSource(ctx context.Context, token, org string, e SourceEdit
 		if err != nil {
 			return err
 		}
+		if current.Archived {
+			return ErrState
+		}
 		if current.Revision != e.ExpectedRevision {
 			return ErrConflict
 		}
@@ -375,6 +393,9 @@ func (s Service) Preview(ctx context.Context, token, org string, input PreviewIn
 	if err != nil {
 		return Preview{}, err
 	}
+	if draft.Archived {
+		return Preview{}, ErrState
+	}
 	if draft.Revision != input.ExpectedRevision {
 		return Preview{}, ErrConflict
 	}
@@ -412,4 +433,52 @@ func (d Draft) Validate() (*dialogue.Template, []dialogue.Problem, *dialogue.Pro
 	}
 	// There is no recorded simulation for draft revisions yet.
 	return t, append(warnings, dialogue.Problem{Field: "revision", Message: "После изменений сценарий не проверяли в симуляции"}), nil
+}
+
+// WithOrganization serializes both decisions with saves and publication.
+func (s Service) SetArchived(ctx context.Context, token, org, id string, archived bool) error {
+	return s.Repository.WithOrganization(ctx, token, org, true, func(role roles.Role, d Drafts) error {
+		if !role.Allows(roles.EditAgentsAndScenarios) {
+			return identity.ErrForbidden
+		}
+		if !organization.ValidID(id) {
+			return ErrNotFound
+		}
+		current, err := d.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if current.Published == nil {
+			return ErrState
+		}
+		if current.Archived == archived {
+			return nil
+		}
+		return d.SetArchivedWithAudit(ctx, id, archived)
+	})
+}
+
+func (s Service) Delete(ctx context.Context, token, org, id string, revision int32) error {
+	return s.Repository.WithOrganization(ctx, token, org, true, func(role roles.Role, d Drafts) error {
+		if !role.Allows(roles.EditAgentsAndScenarios) {
+			return identity.ErrForbidden
+		}
+		if !organization.ValidID(id) {
+			return ErrNotFound
+		}
+		current, err := d.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if current.Published != nil {
+			return ErrState
+		}
+		if revision < 1 {
+			return ErrInvalid
+		}
+		if current.Revision != revision {
+			return ErrConflict
+		}
+		return d.DeleteWithAudit(ctx, id)
+	})
 }

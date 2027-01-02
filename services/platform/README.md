@@ -31,6 +31,7 @@ psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/021_call_results
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/022_scenario_source.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/023_agent_versions.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/024_scenario_versions.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/025_archive.sql
 psql "$MIGRATION_DATABASE_URL" -c '\password voice_app'
 ```
 
@@ -82,7 +83,7 @@ FROM organizations o JOIN memberships m ON m.organization_id = o.id
 JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' ORDER BY o.name;
 ```
 
-7. На базе после 004 остановите Platform, примените 005–024 и настройте подключение приложения по разделу выше. Для существующего тома без таблиц выполните весь блок подготовки. Проверьте через `psql "$DATABASE_URL"` на хосте с доступом к БД, что `SELECT current_user, row_security_active('voice_calls'), count(*) FROM voice_calls;` возвращает `voice_app`, `t` и ноль.
+7. На базе после 004 остановите Platform, примените 005–025 и настройте подключение приложения по разделу выше. Для существующего тома без таблиц выполните весь блок подготовки. Проверьте через `psql "$DATABASE_URL"` на хосте с доступом к БД, что `SELECT current_user, row_security_active('voice_calls'), count(*) FROM voice_calls;` возвращает `voice_app`, `t` и ноль.
 8. Обновите инициатора звонков, Platform и dialer. Укажите соответствующий UUID в обоих процессах, запустите Platform, затем dialer и возобновите выдачу допусков. При необходимости возврата к текстовым ключам восстановите резервную копию и прежнюю конфигурацию до возобновления записи.
 
 ## Вход и пользовательские сессии
@@ -258,6 +259,14 @@ POST на `/{scenario_id}/publish` принимает проверенную р�
 
 Внутреннее название и описание сохраняются. Восстановление сценария заменяет также незавершённый текст редактора и сбрасывает разметку прежнего графа. Текущая публикация остаётся в силе до отдельной проверки и выпуска черновика.
 
+### Архив и удаление
+
+После [миграции 025](../../migrations/025_archive.sql) обычные списки агентов и сценариев содержат только рабочие объекты. Владелец и администратор могут добавить к GET списка `?archived=true`, чтобы увидеть только архив. Поле `status` принимает значения `draft`, `published` и `archived`. У опубликованных и архивных объектов признак `hasUnpublishedChanges` показывает изменения черновика.
+
+К пути объекта в API добавьте `/archive` и отправьте POST с `{"archived":true}` для архивирования или `{"archived":false}` для возврата. Оба действия доступны после первой публикации. Повтор запроса не дублирует событие аудита. Архив сохраняет черновик, версии и ссылки звонков на графы. Чтобы изменить настройки или проверить сценарий, сначала верните объект в работу.
+
+До первой публикации владелец или администратор может подтвердить удаление черновика. Кабинет отправляет DELETE на путь объекта с параметром `expectedRevision`. При устаревшей редакции API возвращает HTTP 409, при наличии публикации — HTTP 400. При отмене кабинет не отправляет запрос.
+
 ### Поведение агента
 
 В POST и PUT передайте объект `behavior`. Пропущенные поля при создании получают значения по умолчанию, при обновлении сохраняют прежние значения. При выходе за границы сервер возвращает HTTP 400 без изменения редакции.
@@ -290,7 +299,7 @@ docker compose -f local-models/compose.yaml run --rm --no-deps -T -v "$PWD/local
 
 ## Системные письма
 
-Если база уже на версии 005, перед запуском обновлённой Platform выполните от владельца таблиц [миграцию 006](../../migrations/006_mail.sql), [007](../../migrations/007_registration.sql), [008](../../migrations/008_sessions.sql), [009](../../migrations/009_passwords.sql), [010](../../migrations/010_organizations.sql), [011](../../migrations/011_invitations.sql), [012](../../migrations/012_ownership.sql), [013](../../migrations/013_audit.sql), [014](../../migrations/014_restorable_organizations.sql), [015](../../migrations/015_agents.sql), [016](../../migrations/016_agent_speech.sql), [017](../../migrations/017_agent_behavior.sql), [018](../../migrations/018_voice_preview.sql), [019](../../migrations/019_scenarios.sql), [020](../../migrations/020_scenario_variables.sql), [021](../../migrations/021_call_results.sql), [022](../../migrations/022_scenario_source.sql), [023](../../migrations/023_agent_versions.sql) и [024](../../migrations/024_scenario_versions.sql). Пропустите уже применённые миграции.
+Если база уже на версии 005, перед запуском обновлённой Platform выполните от владельца таблиц [миграцию 006](../../migrations/006_mail.sql), [007](../../migrations/007_registration.sql), [008](../../migrations/008_sessions.sql), [009](../../migrations/009_passwords.sql), [010](../../migrations/010_organizations.sql), [011](../../migrations/011_invitations.sql), [012](../../migrations/012_ownership.sql), [013](../../migrations/013_audit.sql), [014](../../migrations/014_restorable_organizations.sql), [015](../../migrations/015_agents.sql), [016](../../migrations/016_agent_speech.sql), [017](../../migrations/017_agent_behavior.sql), [018](../../migrations/018_voice_preview.sql), [019](../../migrations/019_scenarios.sql), [020](../../migrations/020_scenario_variables.sql), [021](../../migrations/021_call_results.sql), [022](../../migrations/022_scenario_source.sql), [023](../../migrations/023_agent_versions.sql), [024](../../migrations/024_scenario_versions.sql) и [025](../../migrations/025_archive.sql). Пропустите уже применённые миграции.
 
 ```sh
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/006_mail.sql
@@ -312,6 +321,7 @@ psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/021_call_results
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/022_scenario_source.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/023_agent_versions.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/024_scenario_versions.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/025_archive.sql
 ```
 
 [Queue.Enqueue](internal/mail/application/queue.go) принимает [postgres.InTx(tx)](internal/mail/repository/postgres/outbox.go), где `tx` — открытая транзакция прикладной операции. Репозиторий одной SQL-командой резервирует лимит и добавляет письмо. При любой ошибке вызывающий код откатывает изменение вместе с заданием и лимитом. Повторный запрос того же действия для того же email без учёта регистра возвращает `domain.ErrRateLimited` до истечения интервала. Подтверждение адреса, сброс пароля, приглашение и передача владения имеют отдельные лимиты.

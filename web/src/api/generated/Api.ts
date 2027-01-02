@@ -35,6 +35,10 @@ export interface AgentServiceRestoreAgentVersionBody {
   expectedRevision?: number;
 }
 
+export interface AgentServiceSetAgentArchivedBody {
+  archived?: boolean;
+}
+
 export interface AgentServiceUpdateAgentBody {
   title?: string;
   name?: string;
@@ -122,6 +126,10 @@ export interface ScenarioServiceSaveScenarioSourceBody {
   /** Optional accompanying changes from the same editor. */
   title?: string;
   variables?: V1ScenarioVariables;
+}
+
+export interface ScenarioServiceSetScenarioArchivedBody {
+  archived?: boolean;
 }
 
 export interface ScenarioServiceUpdateScenarioBody {
@@ -278,6 +286,10 @@ export interface V1DeleteAccountRequest {
 }
 
 export type V1DeleteAccountResponse = object;
+
+export type V1DeleteAgentResponse = object;
+
+export type V1DeleteScenarioResponse = object;
 
 export interface V1DuplicateScenarioResponse {
   scenario?: V1Scenario;
@@ -617,6 +629,10 @@ export interface V1ScenarioVersion {
   publishedAt?: string;
   comment?: string;
 }
+
+export type V1SetAgentArchivedResponse = object;
+
+export type V1SetScenarioArchivedResponse = object;
 
 export interface V1UpdateAgentResponse {
   agent?: V1Agent;
@@ -1266,11 +1282,15 @@ export class Api<
      */
     agentServiceListAgents: (
       organizationId: string,
+      query?: {
+        archived?: boolean;
+      },
       params: RequestParams = {},
     ) =>
       this.request<V1ListAgentsResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/agents`,
         method: "GET",
+        query: query,
         format: "json",
         ...params,
       }),
@@ -1319,6 +1339,33 @@ export class Api<
      * No description
      *
      * @tags AgentService
+     * @name AgentServiceDeleteAgent
+     * @request DELETE:/api/v1/organizations/{organizationId}/agents/{agentId}
+     */
+    agentServiceDeleteAgent: (
+      organizationId: string,
+      agentId: string,
+      query?: {
+        /**
+         * Revision of the draft confirmed for permanent deletion.
+         * @format int32
+         */
+        expectedRevision?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<V1DeleteAgentResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/agents/${agentId}`,
+        method: "DELETE",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
      * @name AgentServiceUpdateAgent
      * @request PUT:/api/v1/organizations/{organizationId}/agents/{agentId}
      */
@@ -1331,6 +1378,28 @@ export class Api<
       this.request<V1UpdateAgentResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/agents/${agentId}`,
         method: "PUT",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AgentService
+     * @name AgentServiceSetAgentArchived
+     * @request POST:/api/v1/organizations/{organizationId}/agents/{agentId}/archive
+     */
+    agentServiceSetAgentArchived: (
+      organizationId: string,
+      agentId: string,
+      body: AgentServiceSetAgentArchivedBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1SetAgentArchivedResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/agents/${agentId}/archive`,
+        method: "POST",
         body: body,
         type: ContentType.Json,
         format: "json",
@@ -1786,11 +1855,15 @@ export class Api<
      */
     scenarioServiceListScenarios: (
       organizationId: string,
+      query?: {
+        archived?: boolean;
+      },
       params: RequestParams = {},
     ) =>
       this.request<V1ListScenariosResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/scenarios`,
         method: "GET",
+        query: query,
         format: "json",
         ...params,
       }),
@@ -1839,6 +1912,33 @@ export class Api<
      * No description
      *
      * @tags ScenarioService
+     * @name ScenarioServiceDeleteScenario
+     * @request DELETE:/api/v1/organizations/{organizationId}/scenarios/{scenarioId}
+     */
+    scenarioServiceDeleteScenario: (
+      organizationId: string,
+      scenarioId: string,
+      query?: {
+        /**
+         * Revision of the draft confirmed for permanent deletion.
+         * @format int32
+         */
+        expectedRevision?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<V1DeleteScenarioResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}`,
+        method: "DELETE",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
      * @name ScenarioServiceUpdateScenario
      * @request PUT:/api/v1/organizations/{organizationId}/scenarios/{scenarioId}
      */
@@ -1851,6 +1951,28 @@ export class Api<
       this.request<V1UpdateScenarioResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}`,
         method: "PUT",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceSetScenarioArchived
+     * @request POST:/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/archive
+     */
+    scenarioServiceSetScenarioArchived: (
+      organizationId: string,
+      scenarioId: string,
+      body: ScenarioServiceSetScenarioArchivedBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1SetScenarioArchivedResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}/archive`,
+        method: "POST",
         body: body,
         type: ContentType.Json,
         format: "json",

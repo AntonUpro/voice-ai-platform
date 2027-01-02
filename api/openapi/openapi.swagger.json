@@ -593,6 +593,12 @@
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "tags": [
@@ -671,6 +677,48 @@
           "AgentService"
         ]
       },
+      "delete": {
+        "operationId": "AgentService_DeleteAgent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteAgentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "expectedRevision",
+            "description": "Revision of the draft confirmed for permanent deletion.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      },
       "put": {
         "operationId": "AgentService_UpdateAgent",
         "responses": {
@@ -706,6 +754,50 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/AgentServiceUpdateAgentBody"
+            }
+          }
+        ],
+        "tags": [
+          "AgentService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/agents/{agentId}/archive": {
+      "post": {
+        "operationId": "AgentService_SetAgentArchived",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SetAgentArchivedResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AgentServiceSetAgentArchivedBody"
             }
           }
         ],
@@ -1550,6 +1642,12 @@
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "tags": [
@@ -1628,6 +1726,48 @@
           "ScenarioService"
         ]
       },
+      "delete": {
+        "operationId": "ScenarioService_DeleteScenario",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteScenarioResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "scenarioId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "expectedRevision",
+            "description": "Revision of the draft confirmed for permanent deletion.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      },
       "put": {
         "operationId": "ScenarioService_UpdateScenario",
         "responses": {
@@ -1663,6 +1803,50 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/ScenarioServiceUpdateScenarioBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/scenarios/{scenarioId}/archive": {
+      "post": {
+        "operationId": "ScenarioService_SetScenarioArchived",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SetScenarioArchivedResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "scenarioId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScenarioServiceSetScenarioArchivedBody"
             }
           }
         ],
@@ -2055,6 +2239,14 @@
         }
       }
     },
+    "AgentServiceSetAgentArchivedBody": {
+      "type": "object",
+      "properties": {
+        "archived": {
+          "type": "boolean"
+        }
+      }
+    },
     "AgentServiceUpdateAgentBody": {
       "type": "object",
       "properties": {
@@ -2229,6 +2421,14 @@
         },
         "variables": {
           "$ref": "#/definitions/v1ScenarioVariables"
+        }
+      }
+    },
+    "ScenarioServiceSetScenarioArchivedBody": {
+      "type": "object",
+      "properties": {
+        "archived": {
+          "type": "boolean"
         }
       }
     },
@@ -2562,6 +2762,12 @@
       }
     },
     "v1DeleteAccountResponse": {
+      "type": "object"
+    },
+    "v1DeleteAgentResponse": {
+      "type": "object"
+    },
+    "v1DeleteScenarioResponse": {
       "type": "object"
     },
     "v1DuplicateScenarioResponse": {
@@ -3325,6 +3531,12 @@
         }
       },
       "description": "Immutable configuration fixed by one release."
+    },
+    "v1SetAgentArchivedResponse": {
+      "type": "object"
+    },
+    "v1SetScenarioArchivedResponse": {
+      "type": "object"
     },
     "v1UpdateAgentResponse": {
       "type": "object",

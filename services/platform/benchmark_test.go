@@ -110,7 +110,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "PublishAgent", "GetAgentVersion", "RestoreAgentVersion", "Catalog", "VoiceSample", "PreviewVoice"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "ArchiveAgent", "DeleteAgent", "PublishAgent", "GetAgentVersion", "RestoreAgentVersion", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					token := signedInUser(b, ctx, db, repo)
@@ -130,12 +130,12 @@ func BenchmarkPostgres(b *testing.B) {
 						}
 					}
 					switch op {
-					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion":
+					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion":
 						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
 						return scenarioOperation(b, svc, token, o.ID, op)
 					}
 					agentService := agents.Service{Synthesizer: benchmarkSynthesizer{}, Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
-					if op == "PublishAgent" || op == "GetAgentVersion" || op == "RestoreAgentVersion" {
+					if op == "ArchiveAgent" || op == "DeleteAgent" || op == "PublishAgent" || op == "GetAgentVersion" || op == "RestoreAgentVersion" {
 						// Include a warmup and allow any worker to take all iterations.
 						// Prepare each draft and any required publication outside the timed section.
 						ids := make([]string, b.N+1)
@@ -145,7 +145,7 @@ func BenchmarkPostgres(b *testing.B) {
 							if err != nil {
 								b.Fatal(err)
 							}
-							if op != "PublishAgent" {
+							if op != "PublishAgent" && op != "DeleteAgent" {
 								if _, err := agentService.Publish(ctx, token, o.ID, a.ID, 1, ""); err != nil {
 									b.Fatal(err)
 								}
@@ -156,6 +156,10 @@ func BenchmarkPostgres(b *testing.B) {
 							id := ids[0]
 							ids = ids[1:]
 							switch op {
+							case "ArchiveAgent":
+								return agentService.SetArchived(ctx, token, o.ID, id, true)
+							case "DeleteAgent":
+								return agentService.Delete(ctx, token, o.ID, id, 1)
 							case "GetAgentVersion":
 								_, err := agentService.Version(ctx, token, o.ID, id, 1)
 								return err
@@ -191,7 +195,7 @@ func BenchmarkPostgres(b *testing.B) {
 						case "UpdateAgent":
 							agent, err = agentService.Save(ctx, token, o.ID, agent)
 						case "ListAgents":
-							_, err = agentService.List(ctx, token, o.ID)
+							_, err = agentService.List(ctx, token, o.ID, false)
 						case "Create":
 							_, err = sessions.CreateOrganization(ctx, token, "Shop", "")
 						case "List":
@@ -339,7 +343,7 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 		}
 	}
 	switch op {
-	case "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion":
+	case "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion":
 		// Include a warmup and allow any worker to take all iterations.
 		ids := make([]string, b.N+1)
 		for i := range ids {
@@ -347,7 +351,7 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 			if err != nil {
 				b.Fatal(err)
 			}
-			if op != "PublishScenario" {
+			if op != "PublishScenario" && op != "DeleteScenario" {
 				if _, err := svc.Publish(ctx, token, org, d.ID, 1, ""); err != nil {
 					b.Fatal(err)
 				}
@@ -358,6 +362,10 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 			id := ids[0]
 			ids = ids[1:]
 			switch op {
+			case "ArchiveScenario":
+				return svc.SetArchived(ctx, token, org, id, true)
+			case "DeleteScenario":
+				return svc.Delete(ctx, token, org, id, 1)
 			case "GetScenarioVersion":
 				_, err := svc.Version(ctx, token, org, id, 1)
 				return err
@@ -370,7 +378,7 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 		}
 	case "ListScenarios":
 		return func() error {
-			list, err := svc.List(ctx, token, org)
+			list, err := svc.List(ctx, token, org, false)
 			if err == nil && len(list.Scenarios) != count {
 				return errors.New("incomplete scenario list")
 			}

@@ -1047,6 +1047,7 @@ func (x *ScenarioTemplate) GetTitle() string {
 type ListScenariosRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	Archived       bool                   `protobuf:"varint,2,opt,name=archived,proto3" json:"archived,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1086,6 +1087,13 @@ func (x *ListScenariosRequest) GetOrganizationId() string {
 		return x.OrganizationId
 	}
 	return ""
+}
+
+func (x *ListScenariosRequest) GetArchived() bool {
+	if x != nil {
+		return x.Archived
+	}
+	return false
 }
 
 type ListScenariosResponse struct {
@@ -2051,6 +2059,199 @@ func (x *RestoreScenarioVersionResponse) GetScenario() *Scenario {
 	return nil
 }
 
+type SetScenarioArchivedRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	ScenarioId     string                 `protobuf:"bytes,2,opt,name=scenario_id,json=scenarioId,proto3" json:"scenario_id,omitempty"`
+	Archived       *bool                  `protobuf:"varint,3,opt,name=archived,proto3,oneof" json:"archived,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SetScenarioArchivedRequest) Reset() {
+	*x = SetScenarioArchivedRequest{}
+	mi := &file_platform_v1_scenario_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetScenarioArchivedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetScenarioArchivedRequest) ProtoMessage() {}
+
+func (x *SetScenarioArchivedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_scenario_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetScenarioArchivedRequest.ProtoReflect.Descriptor instead.
+func (*SetScenarioArchivedRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *SetScenarioArchivedRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *SetScenarioArchivedRequest) GetScenarioId() string {
+	if x != nil {
+		return x.ScenarioId
+	}
+	return ""
+}
+
+func (x *SetScenarioArchivedRequest) GetArchived() bool {
+	if x != nil && x.Archived != nil {
+		return *x.Archived
+	}
+	return false
+}
+
+type SetScenarioArchivedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetScenarioArchivedResponse) Reset() {
+	*x = SetScenarioArchivedResponse{}
+	mi := &file_platform_v1_scenario_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetScenarioArchivedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetScenarioArchivedResponse) ProtoMessage() {}
+
+func (x *SetScenarioArchivedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_scenario_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetScenarioArchivedResponse.ProtoReflect.Descriptor instead.
+func (*SetScenarioArchivedResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{31}
+}
+
+type DeleteScenarioRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	ScenarioId     string                 `protobuf:"bytes,2,opt,name=scenario_id,json=scenarioId,proto3" json:"scenario_id,omitempty"`
+	// Revision of the draft confirmed for permanent deletion.
+	ExpectedRevision int32 `protobuf:"varint,3,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *DeleteScenarioRequest) Reset() {
+	*x = DeleteScenarioRequest{}
+	mi := &file_platform_v1_scenario_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteScenarioRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteScenarioRequest) ProtoMessage() {}
+
+func (x *DeleteScenarioRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_scenario_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteScenarioRequest.ProtoReflect.Descriptor instead.
+func (*DeleteScenarioRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *DeleteScenarioRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *DeleteScenarioRequest) GetScenarioId() string {
+	if x != nil {
+		return x.ScenarioId
+	}
+	return ""
+}
+
+func (x *DeleteScenarioRequest) GetExpectedRevision() int32 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+type DeleteScenarioResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteScenarioResponse) Reset() {
+	*x = DeleteScenarioResponse{}
+	mi := &file_platform_v1_scenario_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteScenarioResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteScenarioResponse) ProtoMessage() {}
+
+func (x *DeleteScenarioResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_scenario_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteScenarioResponse.ProtoReflect.Descriptor instead.
+func (*DeleteScenarioResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_scenario_proto_rawDescGZIP(), []int{33}
+}
+
 var File_platform_v1_scenario_proto protoreflect.FileDescriptor
 
 const file_platform_v1_scenario_proto_rawDesc = "" +
@@ -2159,9 +2360,10 @@ const file_platform_v1_scenario_proto_rawDesc = "" +
 	"\bscenario\x18\x01 \x01(\v2\x15.platform.v1.ScenarioR\bscenario\"8\n" +
 	"\x10ScenarioTemplate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\"?\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\"[\n" +
 	"\x14ListScenariosRequest\x12'\n" +
-	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\"\x89\x01\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x1a\n" +
+	"\barchived\x18\x02 \x01(\bR\barchived\"\x89\x01\n" +
 	"\x15ListScenariosResponse\x123\n" +
 	"\tscenarios\x18\x01 \x03(\v2\x15.platform.v1.ScenarioR\tscenarios\x12;\n" +
 	"\ttemplates\x18\x02 \x03(\v2\x1d.platform.v1.ScenarioTemplateR\ttemplates\"\x8f\x01\n" +
@@ -2238,7 +2440,20 @@ const file_platform_v1_scenario_proto_rawDesc = "" +
 	"\x06number\x18\x03 \x01(\x05R\x06number\x12+\n" +
 	"\x11expected_revision\x18\x04 \x01(\x05R\x10expectedRevision\"S\n" +
 	"\x1eRestoreScenarioVersionResponse\x121\n" +
-	"\bscenario\x18\x01 \x01(\v2\x15.platform.v1.ScenarioR\bscenario2\xfc\r\n" +
+	"\bscenario\x18\x01 \x01(\v2\x15.platform.v1.ScenarioR\bscenario\"\x94\x01\n" +
+	"\x1aSetScenarioArchivedRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x1f\n" +
+	"\vscenario_id\x18\x02 \x01(\tR\n" +
+	"scenarioId\x12\x1f\n" +
+	"\barchived\x18\x03 \x01(\bH\x00R\barchived\x88\x01\x01B\v\n" +
+	"\t_archived\"\x1d\n" +
+	"\x1bSetScenarioArchivedResponse\"\x8e\x01\n" +
+	"\x15DeleteScenarioRequest\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x1f\n" +
+	"\vscenario_id\x18\x02 \x01(\tR\n" +
+	"scenarioId\x12+\n" +
+	"\x11expected_revision\x18\x03 \x01(\x05R\x10expectedRevision\"\x18\n" +
+	"\x16DeleteScenarioResponse2\xe0\x10\n" +
 	"\x0fScenarioService\x12\x91\x01\n" +
 	"\rListScenarios\x12!.platform.v1.ListScenariosRequest\x1a\".platform.v1.ListScenariosResponse\"9\x82\xd3\xe4\x93\x023\x121/api/v1/organizations/{organization_id}/scenarios\x12\x97\x01\n" +
 	"\x0eCreateScenario\x12\".platform.v1.CreateScenarioRequest\x1a#.platform.v1.CreateScenarioResponse\"<\x82\xd3\xe4\x93\x026:\x01*\"1/api/v1/organizations/{organization_id}/scenarios\x12\x99\x01\n" +
@@ -2249,7 +2464,9 @@ const file_platform_v1_scenario_proto_rawDesc = "" +
 	"\x0fPublishScenario\x12#.platform.v1.PublishScenarioRequest\x1a$.platform.v1.PublishScenarioResponse\"R\x82\xd3\xe4\x93\x02L:\x01*\"G/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/publish\x12\xb0\x01\n" +
 	"\x0fPreviewScenario\x12#.platform.v1.PreviewScenarioRequest\x1a$.platform.v1.PreviewScenarioResponse\"R\x82\xd3\xe4\x93\x02L:\x01*\"G/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/preview\x12\xc0\x01\n" +
 	"\x12GetScenarioVersion\x12&.platform.v1.GetScenarioVersionRequest\x1a'.platform.v1.GetScenarioVersionResponse\"Y\x82\xd3\xe4\x93\x02S\x12Q/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/versions/{number}\x12\xd7\x01\n" +
-	"\x16RestoreScenarioVersion\x12*.platform.v1.RestoreScenarioVersionRequest\x1a+.platform.v1.RestoreScenarioVersionResponse\"d\x82\xd3\xe4\x93\x02^:\x01*\"Y/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/versions/{number}/restoreBLZJgithub.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1b\x06proto3"
+	"\x16RestoreScenarioVersion\x12*.platform.v1.RestoreScenarioVersionRequest\x1a+.platform.v1.RestoreScenarioVersionResponse\"d\x82\xd3\xe4\x93\x02^:\x01*\"Y/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/versions/{number}/restore\x12\xbc\x01\n" +
+	"\x13SetScenarioArchived\x12'.platform.v1.SetScenarioArchivedRequest\x1a(.platform.v1.SetScenarioArchivedResponse\"R\x82\xd3\xe4\x93\x02L:\x01*\"G/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/archive\x12\xa2\x01\n" +
+	"\x0eDeleteScenario\x12\".platform.v1.DeleteScenarioRequest\x1a#.platform.v1.DeleteScenarioResponse\"G\x82\xd3\xe4\x93\x02A*?/api/v1/organizations/{organization_id}/scenarios/{scenario_id}BLZJgithub.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1b\x06proto3"
 
 var (
 	file_platform_v1_scenario_proto_rawDescOnce sync.Once
@@ -2263,7 +2480,7 @@ func file_platform_v1_scenario_proto_rawDescGZIP() []byte {
 	return file_platform_v1_scenario_proto_rawDescData
 }
 
-var file_platform_v1_scenario_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_platform_v1_scenario_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
 var file_platform_v1_scenario_proto_goTypes = []any{
 	(*ScenarioVariable)(nil),               // 0: platform.v1.ScenarioVariable
 	(*ScenarioVariables)(nil),              // 1: platform.v1.ScenarioVariables
@@ -2295,30 +2512,34 @@ var file_platform_v1_scenario_proto_goTypes = []any{
 	(*GetScenarioVersionResponse)(nil),     // 27: platform.v1.GetScenarioVersionResponse
 	(*RestoreScenarioVersionRequest)(nil),  // 28: platform.v1.RestoreScenarioVersionRequest
 	(*RestoreScenarioVersionResponse)(nil), // 29: platform.v1.RestoreScenarioVersionResponse
-	nil,                                    // 30: platform.v1.PreviewScenarioRequest.ValuesEntry
-	nil,                                    // 31: platform.v1.PreviewScenarioResponse.RepliesEntry
-	nil,                                    // 32: platform.v1.Scenario.ResultsEntry
-	nil,                                    // 33: platform.v1.ScenarioVersion.ResultsEntry
-	nil,                                    // 34: platform.v1.UpdateScenarioRequest.ResultsEntry
-	nil,                                    // 35: platform.v1.ScenarioSnapshot.ResultsEntry
-	(*timestamppb.Timestamp)(nil),          // 36: google.protobuf.Timestamp
+	(*SetScenarioArchivedRequest)(nil),     // 30: platform.v1.SetScenarioArchivedRequest
+	(*SetScenarioArchivedResponse)(nil),    // 31: platform.v1.SetScenarioArchivedResponse
+	(*DeleteScenarioRequest)(nil),          // 32: platform.v1.DeleteScenarioRequest
+	(*DeleteScenarioResponse)(nil),         // 33: platform.v1.DeleteScenarioResponse
+	nil,                                    // 34: platform.v1.PreviewScenarioRequest.ValuesEntry
+	nil,                                    // 35: platform.v1.PreviewScenarioResponse.RepliesEntry
+	nil,                                    // 36: platform.v1.Scenario.ResultsEntry
+	nil,                                    // 37: platform.v1.ScenarioVersion.ResultsEntry
+	nil,                                    // 38: platform.v1.UpdateScenarioRequest.ResultsEntry
+	nil,                                    // 39: platform.v1.ScenarioSnapshot.ResultsEntry
+	(*timestamppb.Timestamp)(nil),          // 40: google.protobuf.Timestamp
 }
 var file_platform_v1_scenario_proto_depIdxs = []int32{
 	0,  // 0: platform.v1.ScenarioVariables.items:type_name -> platform.v1.ScenarioVariable
-	30, // 1: platform.v1.PreviewScenarioRequest.values:type_name -> platform.v1.PreviewScenarioRequest.ValuesEntry
-	31, // 2: platform.v1.PreviewScenarioResponse.replies:type_name -> platform.v1.PreviewScenarioResponse.RepliesEntry
+	34, // 1: platform.v1.PreviewScenarioRequest.values:type_name -> platform.v1.PreviewScenarioRequest.ValuesEntry
+	35, // 2: platform.v1.PreviewScenarioResponse.replies:type_name -> platform.v1.PreviewScenarioResponse.RepliesEntry
 	6,  // 3: platform.v1.PreviewScenarioResponse.warnings:type_name -> platform.v1.ScenarioDiagnostic
 	6,  // 4: platform.v1.ScenarioValidation.error:type_name -> platform.v1.ScenarioDiagnostic
 	6,  // 5: platform.v1.ScenarioValidation.warnings:type_name -> platform.v1.ScenarioDiagnostic
 	5,  // 6: platform.v1.Scenario.texts:type_name -> platform.v1.ScenarioTexts
 	1,  // 7: platform.v1.Scenario.variables:type_name -> platform.v1.ScenarioVariables
-	32, // 8: platform.v1.Scenario.results:type_name -> platform.v1.Scenario.ResultsEntry
+	36, // 8: platform.v1.Scenario.results:type_name -> platform.v1.Scenario.ResultsEntry
 	7,  // 9: platform.v1.Scenario.validation:type_name -> platform.v1.ScenarioValidation
-	36, // 10: platform.v1.Scenario.updated_at:type_name -> google.protobuf.Timestamp
+	40, // 10: platform.v1.Scenario.updated_at:type_name -> google.protobuf.Timestamp
 	9,  // 11: platform.v1.Scenario.published:type_name -> platform.v1.ScenarioVersion
 	1,  // 12: platform.v1.ScenarioVersion.variables:type_name -> platform.v1.ScenarioVariables
-	33, // 13: platform.v1.ScenarioVersion.results:type_name -> platform.v1.ScenarioVersion.ResultsEntry
-	36, // 14: platform.v1.ScenarioVersion.published_at:type_name -> google.protobuf.Timestamp
+	37, // 13: platform.v1.ScenarioVersion.results:type_name -> platform.v1.ScenarioVersion.ResultsEntry
+	40, // 14: platform.v1.ScenarioVersion.published_at:type_name -> google.protobuf.Timestamp
 	8,  // 15: platform.v1.PublishScenarioResponse.scenario:type_name -> platform.v1.Scenario
 	8,  // 16: platform.v1.ListScenariosResponse.scenarios:type_name -> platform.v1.Scenario
 	12, // 17: platform.v1.ListScenariosResponse.templates:type_name -> platform.v1.ScenarioTemplate
@@ -2326,11 +2547,11 @@ var file_platform_v1_scenario_proto_depIdxs = []int32{
 	8,  // 19: platform.v1.GetScenarioResponse.scenario:type_name -> platform.v1.Scenario
 	5,  // 20: platform.v1.UpdateScenarioRequest.texts:type_name -> platform.v1.ScenarioTexts
 	1,  // 21: platform.v1.UpdateScenarioRequest.variables:type_name -> platform.v1.ScenarioVariables
-	34, // 22: platform.v1.UpdateScenarioRequest.results:type_name -> platform.v1.UpdateScenarioRequest.ResultsEntry
+	38, // 22: platform.v1.UpdateScenarioRequest.results:type_name -> platform.v1.UpdateScenarioRequest.ResultsEntry
 	8,  // 23: platform.v1.UpdateScenarioResponse.scenario:type_name -> platform.v1.Scenario
 	1,  // 24: platform.v1.ScenarioSnapshot.variables:type_name -> platform.v1.ScenarioVariables
 	5,  // 25: platform.v1.ScenarioSnapshot.texts:type_name -> platform.v1.ScenarioTexts
-	35, // 26: platform.v1.ScenarioSnapshot.results:type_name -> platform.v1.ScenarioSnapshot.ResultsEntry
+	39, // 26: platform.v1.ScenarioSnapshot.results:type_name -> platform.v1.ScenarioSnapshot.ResultsEntry
 	21, // 27: platform.v1.DuplicateScenarioRequest.snapshot:type_name -> platform.v1.ScenarioSnapshot
 	8,  // 28: platform.v1.DuplicateScenarioResponse.scenario:type_name -> platform.v1.Scenario
 	1,  // 29: platform.v1.SaveScenarioSourceRequest.variables:type_name -> platform.v1.ScenarioVariables
@@ -2351,18 +2572,22 @@ var file_platform_v1_scenario_proto_depIdxs = []int32{
 	2,  // 44: platform.v1.ScenarioService.PreviewScenario:input_type -> platform.v1.PreviewScenarioRequest
 	26, // 45: platform.v1.ScenarioService.GetScenarioVersion:input_type -> platform.v1.GetScenarioVersionRequest
 	28, // 46: platform.v1.ScenarioService.RestoreScenarioVersion:input_type -> platform.v1.RestoreScenarioVersionRequest
-	14, // 47: platform.v1.ScenarioService.ListScenarios:output_type -> platform.v1.ListScenariosResponse
-	16, // 48: platform.v1.ScenarioService.CreateScenario:output_type -> platform.v1.CreateScenarioResponse
-	18, // 49: platform.v1.ScenarioService.GetScenario:output_type -> platform.v1.GetScenarioResponse
-	20, // 50: platform.v1.ScenarioService.UpdateScenario:output_type -> platform.v1.UpdateScenarioResponse
-	23, // 51: platform.v1.ScenarioService.DuplicateScenario:output_type -> platform.v1.DuplicateScenarioResponse
-	25, // 52: platform.v1.ScenarioService.SaveScenarioSource:output_type -> platform.v1.SaveScenarioSourceResponse
-	11, // 53: platform.v1.ScenarioService.PublishScenario:output_type -> platform.v1.PublishScenarioResponse
-	3,  // 54: platform.v1.ScenarioService.PreviewScenario:output_type -> platform.v1.PreviewScenarioResponse
-	27, // 55: platform.v1.ScenarioService.GetScenarioVersion:output_type -> platform.v1.GetScenarioVersionResponse
-	29, // 56: platform.v1.ScenarioService.RestoreScenarioVersion:output_type -> platform.v1.RestoreScenarioVersionResponse
-	47, // [47:57] is the sub-list for method output_type
-	37, // [37:47] is the sub-list for method input_type
+	30, // 47: platform.v1.ScenarioService.SetScenarioArchived:input_type -> platform.v1.SetScenarioArchivedRequest
+	32, // 48: platform.v1.ScenarioService.DeleteScenario:input_type -> platform.v1.DeleteScenarioRequest
+	14, // 49: platform.v1.ScenarioService.ListScenarios:output_type -> platform.v1.ListScenariosResponse
+	16, // 50: platform.v1.ScenarioService.CreateScenario:output_type -> platform.v1.CreateScenarioResponse
+	18, // 51: platform.v1.ScenarioService.GetScenario:output_type -> platform.v1.GetScenarioResponse
+	20, // 52: platform.v1.ScenarioService.UpdateScenario:output_type -> platform.v1.UpdateScenarioResponse
+	23, // 53: platform.v1.ScenarioService.DuplicateScenario:output_type -> platform.v1.DuplicateScenarioResponse
+	25, // 54: platform.v1.ScenarioService.SaveScenarioSource:output_type -> platform.v1.SaveScenarioSourceResponse
+	11, // 55: platform.v1.ScenarioService.PublishScenario:output_type -> platform.v1.PublishScenarioResponse
+	3,  // 56: platform.v1.ScenarioService.PreviewScenario:output_type -> platform.v1.PreviewScenarioResponse
+	27, // 57: platform.v1.ScenarioService.GetScenarioVersion:output_type -> platform.v1.GetScenarioVersionResponse
+	29, // 58: platform.v1.ScenarioService.RestoreScenarioVersion:output_type -> platform.v1.RestoreScenarioVersionResponse
+	31, // 59: platform.v1.ScenarioService.SetScenarioArchived:output_type -> platform.v1.SetScenarioArchivedResponse
+	33, // 60: platform.v1.ScenarioService.DeleteScenario:output_type -> platform.v1.DeleteScenarioResponse
+	49, // [49:61] is the sub-list for method output_type
+	37, // [37:49] is the sub-list for method input_type
 	37, // [37:37] is the sub-list for extension type_name
 	37, // [37:37] is the sub-list for extension extendee
 	0,  // [0:37] is the sub-list for field type_name
@@ -2375,13 +2600,14 @@ func file_platform_v1_scenario_proto_init() {
 	}
 	file_platform_v1_scenario_proto_msgTypes[8].OneofWrappers = []any{}
 	file_platform_v1_scenario_proto_msgTypes[24].OneofWrappers = []any{}
+	file_platform_v1_scenario_proto_msgTypes[30].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_scenario_proto_rawDesc), len(file_platform_v1_scenario_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   36,
+			NumMessages:   40,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

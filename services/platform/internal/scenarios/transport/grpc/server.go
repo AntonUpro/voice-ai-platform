@@ -34,6 +34,8 @@ func rpcError(err error) error {
 		return status.Error(codes.Unauthenticated, "authentication required")
 	case errors.Is(err, identity.ErrForbidden):
 		return status.Error(codes.PermissionDenied, "insufficient permissions")
+	case errors.Is(err, app.ErrState):
+		return status.Error(codes.FailedPrecondition, app.ErrState.Error())
 	case errors.Is(err, app.ErrConflict):
 		return status.Error(codes.Aborted, app.ErrConflict.Error())
 	case errors.Is(err, identity.ErrOrganizationNotFound), errors.Is(err, app.ErrNotFound):
@@ -49,6 +51,9 @@ func summary(a app.Summary) *pb.Scenario {
 	status := "draft"
 	if a.Version > 0 {
 		status = "published"
+	}
+	if a.Archived {
+		status = "archived"
 	}
 	return &pb.Scenario{Id: a.ID, Title: a.Title, TemplateId: a.TemplateID, Mode: a.Mode, Revision: a.Revision, Version: a.Version, Status: status}
 }
@@ -158,16 +163,20 @@ func (s *Server) PublishScenario(ctx context.Context, r *pb.PublishScenarioReque
 }
 
 func (s *Server) ListScenarios(ctx context.Context, r *pb.ListScenariosRequest) (*pb.ListScenariosResponse, error) {
-	list, err := s.Service.List(ctx, token(ctx), r.OrganizationId)
+	list, err := s.Service.List(ctx, token(ctx), r.OrganizationId, r.Archived)
 	if err != nil {
 		return nil, rpcError(err)
 	}
 	out := &pb.ListScenariosResponse{}
-	if list.CanCreate {
+	if list.CanCreate && !r.Archived {
 		out.Templates = []*pb.ScenarioTemplate{{Id: domain.OrderTemplate, Title: "Подтверждение заказа"}}
 	}
 	for _, item := range list.Scenarios {
-		out.Scenarios = append(out.Scenarios, summary(item))
+		row := summary(item)
+		if item.Version > 0 {
+			row.HasUnpublishedChanges = &item.Changed
+		}
+		out.Scenarios = append(out.Scenarios, row)
 	}
 	return out, nil
 }
@@ -233,4 +242,21 @@ func (s *Server) RestoreScenarioVersion(ctx context.Context, r *pb.RestoreScenar
 	draft, err := s.Service.Restore(ctx, token(ctx), r.OrganizationId, r.ScenarioId, r.Number, r.ExpectedRevision)
 	out, err := one(draft, err)
 	return &pb.RestoreScenarioVersionResponse{Scenario: out}, err
+}
+
+func (s *Server) SetScenarioArchived(ctx context.Context, r *pb.SetScenarioArchivedRequest) (*pb.SetScenarioArchivedResponse, error) {
+	if r.Archived == nil {
+		return nil, rpcError(app.ErrInvalid)
+	}
+	if err := s.Service.SetArchived(ctx, token(ctx), r.OrganizationId, r.ScenarioId, *r.Archived); err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.SetScenarioArchivedResponse{}, nil
+}
+
+func (s *Server) DeleteScenario(ctx context.Context, r *pb.DeleteScenarioRequest) (*pb.DeleteScenarioResponse, error) {
+	if err := s.Service.Delete(ctx, token(ctx), r.OrganizationId, r.ScenarioId, r.ExpectedRevision); err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.DeleteScenarioResponse{}, nil
 }

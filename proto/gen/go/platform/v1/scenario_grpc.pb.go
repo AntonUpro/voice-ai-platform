@@ -29,6 +29,8 @@ const (
 	ScenarioService_PreviewScenario_FullMethodName        = "/platform.v1.ScenarioService/PreviewScenario"
 	ScenarioService_GetScenarioVersion_FullMethodName     = "/platform.v1.ScenarioService/GetScenarioVersion"
 	ScenarioService_RestoreScenarioVersion_FullMethodName = "/platform.v1.ScenarioService/RestoreScenarioVersion"
+	ScenarioService_SetScenarioArchived_FullMethodName    = "/platform.v1.ScenarioService/SetScenarioArchived"
+	ScenarioService_DeleteScenario_FullMethodName         = "/platform.v1.ScenarioService/DeleteScenario"
 )
 
 // ScenarioServiceClient is the client API for ScenarioService service.
@@ -45,6 +47,8 @@ type ScenarioServiceClient interface {
 	PreviewScenario(ctx context.Context, in *PreviewScenarioRequest, opts ...grpc.CallOption) (*PreviewScenarioResponse, error)
 	GetScenarioVersion(ctx context.Context, in *GetScenarioVersionRequest, opts ...grpc.CallOption) (*GetScenarioVersionResponse, error)
 	RestoreScenarioVersion(ctx context.Context, in *RestoreScenarioVersionRequest, opts ...grpc.CallOption) (*RestoreScenarioVersionResponse, error)
+	SetScenarioArchived(ctx context.Context, in *SetScenarioArchivedRequest, opts ...grpc.CallOption) (*SetScenarioArchivedResponse, error)
+	DeleteScenario(ctx context.Context, in *DeleteScenarioRequest, opts ...grpc.CallOption) (*DeleteScenarioResponse, error)
 }
 
 type scenarioServiceClient struct {
@@ -155,6 +159,26 @@ func (c *scenarioServiceClient) RestoreScenarioVersion(ctx context.Context, in *
 	return out, nil
 }
 
+func (c *scenarioServiceClient) SetScenarioArchived(ctx context.Context, in *SetScenarioArchivedRequest, opts ...grpc.CallOption) (*SetScenarioArchivedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetScenarioArchivedResponse)
+	err := c.cc.Invoke(ctx, ScenarioService_SetScenarioArchived_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *scenarioServiceClient) DeleteScenario(ctx context.Context, in *DeleteScenarioRequest, opts ...grpc.CallOption) (*DeleteScenarioResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteScenarioResponse)
+	err := c.cc.Invoke(ctx, ScenarioService_DeleteScenario_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ScenarioServiceServer is the server API for ScenarioService service.
 // All implementations must embed UnimplementedScenarioServiceServer
 // for forward compatibility.
@@ -169,6 +193,8 @@ type ScenarioServiceServer interface {
 	PreviewScenario(context.Context, *PreviewScenarioRequest) (*PreviewScenarioResponse, error)
 	GetScenarioVersion(context.Context, *GetScenarioVersionRequest) (*GetScenarioVersionResponse, error)
 	RestoreScenarioVersion(context.Context, *RestoreScenarioVersionRequest) (*RestoreScenarioVersionResponse, error)
+	SetScenarioArchived(context.Context, *SetScenarioArchivedRequest) (*SetScenarioArchivedResponse, error)
+	DeleteScenario(context.Context, *DeleteScenarioRequest) (*DeleteScenarioResponse, error)
 	mustEmbedUnimplementedScenarioServiceServer()
 }
 
@@ -208,6 +234,12 @@ func (UnimplementedScenarioServiceServer) GetScenarioVersion(context.Context, *G
 }
 func (UnimplementedScenarioServiceServer) RestoreScenarioVersion(context.Context, *RestoreScenarioVersionRequest) (*RestoreScenarioVersionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RestoreScenarioVersion not implemented")
+}
+func (UnimplementedScenarioServiceServer) SetScenarioArchived(context.Context, *SetScenarioArchivedRequest) (*SetScenarioArchivedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetScenarioArchived not implemented")
+}
+func (UnimplementedScenarioServiceServer) DeleteScenario(context.Context, *DeleteScenarioRequest) (*DeleteScenarioResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteScenario not implemented")
 }
 func (UnimplementedScenarioServiceServer) mustEmbedUnimplementedScenarioServiceServer() {}
 func (UnimplementedScenarioServiceServer) testEmbeddedByValue()                         {}
@@ -410,6 +442,42 @@ func _ScenarioService_RestoreScenarioVersion_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ScenarioService_SetScenarioArchived_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetScenarioArchivedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ScenarioServiceServer).SetScenarioArchived(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ScenarioService_SetScenarioArchived_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ScenarioServiceServer).SetScenarioArchived(ctx, req.(*SetScenarioArchivedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ScenarioService_DeleteScenario_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteScenarioRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ScenarioServiceServer).DeleteScenario(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ScenarioService_DeleteScenario_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ScenarioServiceServer).DeleteScenario(ctx, req.(*DeleteScenarioRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ScenarioService_ServiceDesc is the grpc.ServiceDesc for ScenarioService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -456,6 +524,14 @@ var ScenarioService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RestoreScenarioVersion",
 			Handler:    _ScenarioService_RestoreScenarioVersion_Handler,
+		},
+		{
+			MethodName: "SetScenarioArchived",
+			Handler:    _ScenarioService_SetScenarioArchived_Handler,
+		},
+		{
+			MethodName: "DeleteScenario",
+			Handler:    _ScenarioService_DeleteScenario_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

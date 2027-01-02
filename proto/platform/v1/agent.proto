@@ -61,6 +61,15 @@ service AgentService {
       body: "*"
     };
   }
+  rpc SetAgentArchived(SetAgentArchivedRequest) returns (SetAgentArchivedResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/agents/{agent_id}/archive"
+      body: "*"
+    };
+  }
+  rpc DeleteAgent(DeleteAgentRequest) returns (DeleteAgentResponse) {
+    option (google.api.http) = {delete: "/api/v1/organizations/{organization_id}/agents/{agent_id}"};
+  }
 }
 
 message Agent {
@@ -126,6 +135,7 @@ message GetAgentResponse {
 
 message ListAgentsRequest {
   string organization_id = 1;
+  bool archived = 2;
 }
 
 message ListAgentsResponse {
@@ -236,3 +246,20 @@ message RestoreAgentVersionRequest {
 message RestoreAgentVersionResponse {
   Agent agent = 1;
 }
+
+message SetAgentArchivedRequest {
+  string organization_id = 1;
+  string agent_id = 2;
+  optional bool archived = 3;
+}
+
+message SetAgentArchivedResponse {}
+
+message DeleteAgentRequest {
+  string organization_id = 1;
+  string agent_id = 2;
+  // Revision of the draft confirmed for permanent deletion.
+  int32 expected_revision = 3;
+}
+
+message DeleteAgentResponse {}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ArchiveActions from '../components/cabinet/ArchiveActions.vue'
 import DraftStatus from '../components/cabinet/DraftStatus.vue'
 import { copyTitle, useDraft } from '../components/cabinet/useDraft'
 import { computed, onMounted, ref } from 'vue'
@@ -23,7 +24,8 @@ const props = defineProps<{
 const route = useRoute()
 const { id, role } = props.organization
 const base = '/app/organizations/' + id + '/agents'
-const editable = canManage(role)
+const archive = route.params.agentId === 'archive'
+const editable = canManage(role) && props.agent?.status !== 'archived'
 const search = ref('')
 const status = ref('')
 const states: Record<string, string> = {
@@ -129,26 +131,36 @@ function submit() {
 </script>
 
 <template>
-  <template v-if="!route.params.agentId">
+  <template v-if="!route.params.agentId || archive">
     <div class="row">
-      <h1>Агенты</h1>
-      <UiButton v-if="editable" primary @click="$router.push(base + '/new')"
+      <h1>{{ archive ? 'Архив агентов' : 'Агенты' }}</h1>
+      <RouterLink v-if="canManage(role)" :to="archive ? base : base + '/archive'">{{
+        archive ? 'Все агенты' : 'Архив'
+      }}</RouterLink>
+      <UiButton v-if="editable && !archive" primary @click="$router.push(base + '/new')"
         >Создать агента</UiButton
       >
     </div>
     <div class="filters">
       <UiField v-model="search" name="search" type="search" label="Поиск по названию" />
-      <label
+      <label v-if="!archive"
         >Состояние<select v-model="status">
           <option value="">Все состояния</option>
-          <option v-for="(label, key) in states" :key="key" :value="key">
+          <option
+            v-for="(label, key) in {
+              draft: states.draft,
+              published: states.published,
+            }"
+            :key="key"
+            :value="key"
+          >
             {{ label }}
           </option>
         </select></label
       >
     </div>
     <p v-if="!filtered.length" role="status">
-      {{ search || status ? 'Агенты не найдены.' : 'Агентов пока нет.' }}
+      {{ search || status ? 'Агенты не найдены.' : archive ? 'Архив пуст.' : 'Агентов пока нет.' }}
     </p>
     <div class="cards">
       <RouterLink v-for="item in filtered" :key="item.id" class="panel" :to="base + '/' + item.id">
@@ -171,14 +183,22 @@ function submit() {
         <small v-if="item.description">{{ item.description }}</small>
       </RouterLink>
     </div>
-    <AgentSpeech class="panel" v-model="speech" :org="id" :models="models" samples-only />
+    <AgentSpeech
+      v-if="!archive"
+      class="panel"
+      v-model="speech"
+      :org="id"
+      :models="models"
+      samples-only
+    />
   </template>
   <template v-else>
     <RouterLink :to="base">← Все агенты</RouterLink>
     <template v-if="agent || (editable && route.params.agentId === 'new')">
       <h1>{{ last?.title ?? agent?.title ?? 'Новый агент' }}</h1>
       <small v-if="agent?.revision"
-        >Черновик · Редакция {{ editable ? last?.revision : agent.revision }}</small
+        >{{ agent?.status === 'archived' ? 'В архиве' : 'Черновик' }} · Редакция
+        {{ editable ? last?.revision : agent.revision }}</small
       >
       <UiForm
         v-if="editable"
@@ -243,6 +263,14 @@ function submit() {
         @reload="reload"
         @published="last = $event"
         @restore="restore"
+      />
+      <ArchiveActions
+        v-if="agent && canManage(role)"
+        :org="id"
+        kind="agent"
+        :item="last ?? agent"
+        :disabled="dirty || saving || conflict !== undefined"
+        :run="run"
       />
     </template>
     <p v-else role="status">Агент недоступен.</p>

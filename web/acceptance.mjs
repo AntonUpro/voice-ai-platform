@@ -1053,6 +1053,69 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   }
 }
 
+async function checkArchive(tab, url, kind, foreign) {
+  const headers = { Origin: origin }
+  const list = url.slice(0, url.lastIndexOf('/'))
+  const page = new URL(tab.url()).pathname
+  const base = page.slice(0, page.lastIndexOf('/'))
+  const archive = (path, archived) =>
+    tab.request.post(path + '/archive', { headers, data: { archived } })
+  const remove = (path, revision) =>
+    tab.request.delete(path + '?expectedRevision=' + revision, { headers })
+  const read = async (path) => (await (await tab.request.get(path)).json())[kind]
+  const before = await read(url)
+  const listed = async (suffix) =>
+    (await (await tab.request.get(list + suffix)).json())[kind + 's']?.find(
+      (item) => item.id === before.id,
+    )
+  assert.equal((await remove(url, before.revision)).status(), 400)
+  assert.equal((await archive(foreign, true)).status(), 404)
+  assert.equal((await remove(foreign, 1)).status(), 404)
+  await tab.goto(page)
+  await button(tab, 'Архивировать').click()
+  await tab.waitForURL('**' + base + '/archive')
+  await see(tab, before.title)
+  assert.equal(await listed(''), undefined)
+  const archived = await listed('?archived=true')
+  assert.equal(archived.status, 'archived')
+  assert.equal(archived.hasUnpublishedChanges, before.hasUnpublishedChanges)
+  assert.equal((await remove(url, before.revision)).status(), 400)
+  assert.equal((await archive(url, true)).status(), 200)
+  await tab.getByText(before.title, { exact: true }).first().click()
+  await button(tab, 'Вернуть в работу').click()
+  await tab.waitForURL('**' + base)
+  assert.deepEqual(await read(url), before)
+  assert.equal((await listed('')).status, 'published')
+  assert.equal(await listed('?archived=true'), undefined)
+  const audit = await (
+    await tab.request.get(list.slice(0, list.lastIndexOf('/')) + '/audit')
+  ).json()
+  for (const prefix of ['archive_', 'unarchive_']) {
+    assert.deepEqual(
+      audit.events
+        .filter((e) => e.action === prefix + kind && e.objectId === before.id)
+        .map((e) => e.objectVersion),
+      [3],
+    )
+  }
+  const data = { title: 'Удаляемый черновик' }
+  if (kind === 'scenario') data.templateId = 'order-confirmation'
+  const draft = (await (await tab.request.post(list, { headers, data })).json())[kind]
+  const target = list + '/' + draft.id
+  assert.equal((await archive(target, true)).status(), 400)
+  assert.equal((await remove(target, 2)).status(), 409)
+  await tab.goto(base + '/' + draft.id)
+  await button(tab, 'Удалить черновик').click()
+  await button(tab.getByRole('dialog'), 'Отмена').click()
+  assert.equal((await read(target)).revision, 1)
+  await button(tab, 'Удалить черновик').click()
+  await button(tab, 'Удалить навсегда').click()
+  await tab.waitForURL('**' + base)
+  assert.equal((await tab.request.get(target)).status(), 404)
+  await tab.goto(page)
+  console.log(kind + ' archive, history, audit and draft deletion passed')
+}
+
 async function checkHistory(tab, url, kind, foreign) {
   const read = async () => (await (await tab.request.get(url)).json())[kind]
   const version = async (n) =>
@@ -1109,9 +1172,23 @@ async function checkHistory(tab, url, kind, foreign) {
       .map((e) => e.objectVersion),
     [1, 1],
   )
+  await checkArchive(tab, url, kind, foreign)
+  assert.deepEqual(await version(1), first)
 }
 
 async function checkHistoryAccess(page, url, operator) {
+  const headers = { Origin: origin }
+  for (const archived of [true, false]) {
+    assert.equal(
+      (await page.request.post(url + '/archive', { headers, data: { archived } })).status(),
+      403,
+    )
+  }
+  assert.equal((await page.request.delete(url + '?expectedRevision=1', { headers })).status(), 403)
+  assert.equal(
+    (await page.request.get(url.slice(0, url.lastIndexOf('/')) + '?archived=true')).status(),
+    403,
+  )
   const path = url + '/versions/1'
   assert.equal((await page.request.get(path)).status(), operator ? 200 : 403)
   assert.equal(

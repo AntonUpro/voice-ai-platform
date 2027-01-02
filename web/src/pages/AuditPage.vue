@@ -7,6 +7,12 @@ defineEmits<{ change: [token?: string] }>()
 
 const actions: Record<string, string> = {
   create_scenario: 'Создание сценария',
+  archive_agent: 'Архивирование агента',
+  unarchive_agent: 'Возврат агента из архива',
+  delete_agent: 'Удаление агента',
+  archive_scenario: 'Архивирование сценария',
+  unarchive_scenario: 'Возврат сценария из архива',
+  delete_scenario: 'Удаление сценария',
   create_agent: 'Создание агента',
   restore_agent_version: 'Восстановление версии агента',
   restore_scenario_version: 'Восстановление версии сценария',

@@ -17,6 +17,7 @@ var (
 	ErrNotFound = errors.New("agent not found")
 	ErrInvalid  = errors.New("invalid agent details")
 	ErrSpeech   = errors.New("incompatible or unavailable agent speech")
+	ErrState    = errors.New("operation unavailable in current agent state")
 	ErrConflict = errors.New("agent draft has changed")
 )
 
@@ -28,6 +29,7 @@ type Agent struct {
 	UpdatedAt time.Time
 	UpdatedBy string
 	Published *Version
+	Archived  bool
 }
 
 type Repository interface {
@@ -37,7 +39,9 @@ type Repository interface {
 
 type Drafts interface {
 	ReservePreview(ctx context.Context, model, unit string, quantity int) (string, error)
-	List(context.Context) ([]Agent, error)
+	SetArchivedWithAudit(context.Context, string, bool) error
+	DeleteWithAudit(context.Context, string) error
+	List(context.Context, bool) ([]Agent, error)
 	Get(context.Context, string) (Agent, error)
 	CreateWithAudit(context.Context, Agent) (Agent, error)
 	Version(context.Context, string, int32) (Version, error)
@@ -76,13 +80,16 @@ func (s Service) VoiceSample(ctx context.Context, token, org, tts, voice string)
 	return v.WAV, nil
 }
 
-func (s Service) List(ctx context.Context, token, org string) ([]Agent, error) {
+func (s Service) List(ctx context.Context, token, org string, archived bool) ([]Agent, error) {
 	var out []Agent
 	err := s.Repository.WithOrganization(ctx, token, org, false, func(role domain.Role, d Drafts) error {
+		if archived && !role.Allows(domain.EditAgentsAndScenarios) {
+			return identity.ErrForbidden
+		}
 		if !role.Allows(domain.ViewAgentsAndScenarios) {
 			return identity.ErrForbidden
 		}
-		items, err := d.List(ctx)
+		items, err := d.List(ctx, archived)
 		if err != nil {
 			return err
 		}
@@ -105,6 +112,9 @@ func (s Service) Get(ctx context.Context, token, org, id string) (Agent, error) 
 		a, err := d.Get(ctx, id)
 		if err != nil {
 			return err
+		}
+		if a.Archived && !role.Allows(domain.EditAgentsAndScenarios) {
+			return ErrNotFound
 		}
 		var ok bool
 		out, ok = a.visibleTo(role)
@@ -145,4 +155,52 @@ func (s Service) Save(ctx context.Context, token, org string, a Agent) (Agent, e
 		return err
 	})
 	return out, err
+}
+
+// WithOrganization serializes both decisions with saves and publication.
+func (s Service) SetArchived(ctx context.Context, token, org, id string, archived bool) error {
+	return s.Repository.WithOrganization(ctx, token, org, true, func(role domain.Role, d Drafts) error {
+		if !role.Allows(domain.EditAgentsAndScenarios) {
+			return identity.ErrForbidden
+		}
+		if !organization.ValidID(id) {
+			return ErrNotFound
+		}
+		current, err := d.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if current.Published == nil {
+			return ErrState
+		}
+		if current.Archived == archived {
+			return nil
+		}
+		return d.SetArchivedWithAudit(ctx, id, archived)
+	})
+}
+
+func (s Service) Delete(ctx context.Context, token, org, id string, revision int32) error {
+	return s.Repository.WithOrganization(ctx, token, org, true, func(role domain.Role, d Drafts) error {
+		if !role.Allows(domain.EditAgentsAndScenarios) {
+			return identity.ErrForbidden
+		}
+		if !organization.ValidID(id) {
+			return ErrNotFound
+		}
+		current, err := d.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if current.Published != nil {
+			return ErrState
+		}
+		if revision < 1 {
+			return ErrInvalid
+		}
+		if current.Revision != revision {
+			return ErrConflict
+		}
+		return d.DeleteWithAudit(ctx, id)
+	})
 }

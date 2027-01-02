@@ -55,6 +55,9 @@ func (s Service) Publish(ctx context.Context, token, org, id string, revision in
 		if err != nil {
 			return err
 		}
+		if a.Archived {
+			return ErrState
+		}
 		if a.Revision != revision {
 			return ErrConflict
 		}
@@ -114,6 +117,9 @@ func (s Service) Restore(ctx context.Context, token, org, id string, number, rev
 		draft, err := d.Get(ctx, id)
 		if err != nil {
 			return err
+		}
+		if draft.Archived {
+			return ErrState
 		}
 		if draft.Revision != revision {
 			return ErrConflict

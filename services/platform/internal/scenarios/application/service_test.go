@@ -39,8 +39,8 @@ func (s *store) WithOrganization(_ context.Context, _, org string, _ bool, fn fu
 	return fn(role, view{s, org})
 }
 
-func (v view) List(context.Context) ([]application.Summary, error) { return nil, nil }
-func (v view) AgentName(context.Context, string) (string, error)   { return "", nil }
+func (v view) List(context.Context, bool) ([]application.Summary, error) { return nil, nil }
+func (v view) AgentName(context.Context, string) (string, error)         { return "", nil }
 func (v view) Get(_ context.Context, id string) (application.Draft, error) {
 	if d, ok := v.store.drafts[v.org][id]; ok {
 		return d, nil
@@ -567,5 +567,50 @@ func TestRestoreReplacesUnfinishedSource(t *testing.T) {
 	restored, err := s.Restore(ctx, "", "org", d.ID, 1, broken.Revision)
 	if err != nil || restored.Source != nil || restored.HasUnpublishedChanges() || string(restored.Graph) != string(first.Graph) {
 		t.Fatal(restored, err)
+	}
+}
+
+func (v view) SetArchivedWithAudit(_ context.Context, id string, archived bool) error {
+	d := v.store.drafts[v.org][id]
+	d.Archived = archived
+	v.save(d)
+	return nil
+}
+func (v view) DeleteWithAudit(_ context.Context, id string) error {
+	delete(v.store.drafts[v.org], id)
+	return nil
+}
+
+func TestArchivePreservesUnpublishedSourceAndBlocksPreview(t *testing.T) {
+	ctx, s := t.Context(), newStore().Service()
+	draft, err := s.Create(ctx, "", "org", domain.OrderTemplate, "Заказы", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetArchived(ctx, "", "org", draft.ID, true); err != application.ErrState {
+		t.Fatal("archived unpublished draft", err)
+	}
+	if _, err := s.Publish(ctx, "", "org", draft.ID, 1, ""); err != nil {
+		t.Fatal(err)
+	}
+	edited, _, err := s.SaveSource(ctx, "", "org", application.SourceEdit{ID: draft.ID, ExpectedRevision: 1, Source: "{"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetArchived(ctx, "", "org", draft.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Preview(ctx, "", "org", application.PreviewInput{ScenarioID: draft.ID, ExpectedRevision: edited.Revision}); err != application.ErrState {
+		t.Fatal("preview of archived scenario", err)
+	}
+	if _, err := s.Restore(ctx, "", "org", draft.ID, 1, edited.Revision); err != application.ErrState {
+		t.Fatal("replaced archived draft", err)
+	}
+	if err := s.SetArchived(ctx, "", "org", draft.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Get(ctx, "", "org", draft.ID)
+	if err != nil || got.Archived || got.Version != 1 || got.Revision != edited.Revision || got.Source == nil || *got.Source != "{" || !got.HasUnpublishedChanges() {
+		t.Fatal("lost unpublished source", err)
 	}
 }

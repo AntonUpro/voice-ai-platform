@@ -29,6 +29,8 @@ const (
 	AgentService_UpdateAgent_FullMethodName         = "/platform.v1.AgentService/UpdateAgent"
 	AgentService_GetAgentVersion_FullMethodName     = "/platform.v1.AgentService/GetAgentVersion"
 	AgentService_RestoreAgentVersion_FullMethodName = "/platform.v1.AgentService/RestoreAgentVersion"
+	AgentService_SetAgentArchived_FullMethodName    = "/platform.v1.AgentService/SetAgentArchived"
+	AgentService_DeleteAgent_FullMethodName         = "/platform.v1.AgentService/DeleteAgent"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -45,6 +47,8 @@ type AgentServiceClient interface {
 	UpdateAgent(ctx context.Context, in *UpdateAgentRequest, opts ...grpc.CallOption) (*UpdateAgentResponse, error)
 	GetAgentVersion(ctx context.Context, in *GetAgentVersionRequest, opts ...grpc.CallOption) (*GetAgentVersionResponse, error)
 	RestoreAgentVersion(ctx context.Context, in *RestoreAgentVersionRequest, opts ...grpc.CallOption) (*RestoreAgentVersionResponse, error)
+	SetAgentArchived(ctx context.Context, in *SetAgentArchivedRequest, opts ...grpc.CallOption) (*SetAgentArchivedResponse, error)
+	DeleteAgent(ctx context.Context, in *DeleteAgentRequest, opts ...grpc.CallOption) (*DeleteAgentResponse, error)
 }
 
 type agentServiceClient struct {
@@ -155,6 +159,26 @@ func (c *agentServiceClient) RestoreAgentVersion(ctx context.Context, in *Restor
 	return out, nil
 }
 
+func (c *agentServiceClient) SetAgentArchived(ctx context.Context, in *SetAgentArchivedRequest, opts ...grpc.CallOption) (*SetAgentArchivedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetAgentArchivedResponse)
+	err := c.cc.Invoke(ctx, AgentService_SetAgentArchived_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DeleteAgent(ctx context.Context, in *DeleteAgentRequest, opts ...grpc.CallOption) (*DeleteAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteAgentResponse)
+	err := c.cc.Invoke(ctx, AgentService_DeleteAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -169,6 +193,8 @@ type AgentServiceServer interface {
 	UpdateAgent(context.Context, *UpdateAgentRequest) (*UpdateAgentResponse, error)
 	GetAgentVersion(context.Context, *GetAgentVersionRequest) (*GetAgentVersionResponse, error)
 	RestoreAgentVersion(context.Context, *RestoreAgentVersionRequest) (*RestoreAgentVersionResponse, error)
+	SetAgentArchived(context.Context, *SetAgentArchivedRequest) (*SetAgentArchivedResponse, error)
+	DeleteAgent(context.Context, *DeleteAgentRequest) (*DeleteAgentResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -208,6 +234,12 @@ func (UnimplementedAgentServiceServer) GetAgentVersion(context.Context, *GetAgen
 }
 func (UnimplementedAgentServiceServer) RestoreAgentVersion(context.Context, *RestoreAgentVersionRequest) (*RestoreAgentVersionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RestoreAgentVersion not implemented")
+}
+func (UnimplementedAgentServiceServer) SetAgentArchived(context.Context, *SetAgentArchivedRequest) (*SetAgentArchivedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetAgentArchived not implemented")
+}
+func (UnimplementedAgentServiceServer) DeleteAgent(context.Context, *DeleteAgentRequest) (*DeleteAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAgent not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -410,6 +442,42 @@ func _AgentService_RestoreAgentVersion_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_SetAgentArchived_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetAgentArchivedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SetAgentArchived(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SetAgentArchived_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SetAgentArchived(ctx, req.(*SetAgentArchivedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DeleteAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DeleteAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DeleteAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DeleteAgent(ctx, req.(*DeleteAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -456,6 +524,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RestoreAgentVersion",
 			Handler:    _AgentService_RestoreAgentVersion_Handler,
+		},
+		{
+			MethodName: "SetAgentArchived",
+			Handler:    _AgentService_SetAgentArchived_Handler,
+		},
+		{
+			MethodName: "DeleteAgent",
+			Handler:    _AgentService_DeleteAgent_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

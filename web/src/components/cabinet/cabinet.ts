@@ -63,8 +63,14 @@ export async function loadCabinet(
     sessions = (await identity.identityServiceListSessions(params)).data.sessions ?? []
   } else if (page === 'scenarios' && current) {
     const scenarioId = String(route.params.scenarioId ?? '')
-    if (!scenarioId || scenarioId === 'templates') {
-      scenarios = (await identity.scenarioServiceListScenarios(current.id, params)).data
+    if (!scenarioId || scenarioId === 'archive' || scenarioId === 'templates') {
+      scenarios = (
+        await identity.scenarioServiceListScenarios(
+          current.id,
+          { archived: scenarioId === 'archive' },
+          params,
+        )
+      ).data
     } else {
       try {
         scenario = (await identity.scenarioServiceGetScenario(current.id, scenarioId, params)).data
@@ -76,8 +82,15 @@ export async function loadCabinet(
   } else if (page === 'agents' && current) {
     models = (await identity.agentServiceGetModelCatalog(current.id, params)).data.models ?? []
     const agentId = String(route.params.agentId ?? '')
-    if (!agentId) {
-      agents = (await identity.agentServiceListAgents(current.id, params)).data.agents ?? []
+    if (!agentId || agentId === 'archive') {
+      agents =
+        (
+          await identity.agentServiceListAgents(
+            current.id,
+            { archived: agentId === 'archive' },
+            params,
+          )
+        ).data.agents ?? []
     } else if (agentId !== 'new') {
       try {
         agent = (await identity.agentServiceGetAgent(current.id, agentId, params)).data.agent

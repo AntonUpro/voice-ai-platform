@@ -59,6 +59,15 @@ service ScenarioService {
       body: "*"
     };
   }
+  rpc SetScenarioArchived(SetScenarioArchivedRequest) returns (SetScenarioArchivedResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/scenarios/{scenario_id}/archive"
+      body: "*"
+    };
+  }
+  rpc DeleteScenario(DeleteScenarioRequest) returns (DeleteScenarioResponse) {
+    option (google.api.http) = {delete: "/api/v1/organizations/{organization_id}/scenarios/{scenario_id}"};
+  }
 }
 
 message ScenarioVariable {
@@ -186,6 +195,7 @@ message ScenarioTemplate {
 
 message ListScenariosRequest {
   string organization_id = 1;
+  bool archived = 2;
 }
 
 message ListScenariosResponse {
@@ -293,3 +303,20 @@ message RestoreScenarioVersionRequest {
 message RestoreScenarioVersionResponse {
   Scenario scenario = 1;
 }
+
+message SetScenarioArchivedRequest {
+  string organization_id = 1;
+  string scenario_id = 2;
+  optional bool archived = 3;
+}
+
+message SetScenarioArchivedResponse {}
+
+message DeleteScenarioRequest {
+  string organization_id = 1;
+  string scenario_id = 2;
+  // Revision of the draft confirmed for permanent deletion.
+  int32 expected_revision = 3;
+}
+
+message DeleteScenarioResponse {}
