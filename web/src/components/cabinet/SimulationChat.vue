@@ -23,6 +23,7 @@ const props = defineProps<{
   debugAvailable: boolean
   variables: V1ScenarioVariable[]
 }>()
+const emit = defineEmits<{ completed: [] }>()
 const inputs = ref<string[]>(props.variables.map(() => ''))
 const lines = ref<{ agent: boolean; text: string }[]>([])
 const id = ref('')
@@ -101,6 +102,7 @@ function show(s: V1Simulation | undefined) {
       ? `Итог: ${s.result.name} (${s.result.code})`
       : 'Итог: завершено без бизнес-результата'
   else if (s?.outcome) ending.value = stops[s.outcome] ?? 'Остановлено'
+  if (s?.outcome) emit('completed')
 }
 
 async function run(action: () => Promise<void>) {

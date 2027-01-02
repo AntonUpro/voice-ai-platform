@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { identity } from '../api/identity'
-import type { V1OwnershipTransfer } from '../api/generated/Api'
+import type { V1Agent, V1ListScenariosResponse, V1OwnershipTransfer } from '../api/generated/Api'
 import {
   canManage,
   roles,
@@ -11,6 +11,11 @@ import {
   type Member,
   type Run,
 } from '../components/cabinet/cabinet'
+import {
+  isOnboardingSkipped,
+  readOnboardingProgress,
+  skipOnboarding,
+} from '../components/cabinet/onboarding'
 import OrganizationForm from '../components/cabinet/OrganizationForm.vue'
 import TestingUsage from '../components/cabinet/TestingUsage.vue'
 import UiButton from '../components/ui/UiButton.vue'
@@ -22,10 +27,27 @@ const props = defineProps<{
   organization: Organization
   members: Member[]
   transfer?: Required<V1OwnershipTransfer>
+  agents: V1Agent[]
+  scenarios: V1ListScenariosResponse
+  email: string
   run: Run
 }>()
 const route = useRoute()
 const { id, role } = props.organization
+const onboarding = ref(readOnboardingProgress(id, props.email))
+const onboardingSkipped = ref(isOnboardingSkipped(id, props.email))
+const empty = computed(
+  () => !props.agents.some((a) => a.status !== 'archived') && !props.scenarios.scenarios?.length,
+)
+const wizardEnabled = computed(() => canManage(role) && !onboardingSkipped.value)
+const progressAgent = computed(() => props.agents.find((a) => a.id === onboarding.value?.agentId))
+const progressScenario = computed(() =>
+  props.scenarios.scenarios?.find((s) => s.id === onboarding.value?.scenarioId),
+)
+function skip() {
+  skipOnboarding(id, props.email)
+  onboardingSkipped.value = true
+}
 const admins = computed(() => props.members.filter((m) => m.role === 'admin'))
 const recipient = ref('')
 const password = ref('')
@@ -54,6 +76,39 @@ function remove() {
 <template>
   <div class="eyebrow">Ваша роль · {{ roles[role] }}</div>
   <h1>Настройки организации</h1>
+  <section v-if="wizardEnabled && onboarding" class="panel onboarding">
+    <h2>Продолжить мастер первого агента</h2>
+    <p>Черновики сохранены в обычных разделах. Можно вернуться к мастеру с того же места.</p>
+    <small v-if="progressAgent">
+      Агент «{{ progressAgent.title }}» ·
+      {{
+        progressAgent.published
+          ? 'опубликована версия ' + progressAgent.published.number
+          : 'черновик'
+      }}
+    </small>
+    <small v-if="progressScenario">
+      Сценарий «{{ progressScenario.title }}» ·
+      {{
+        progressScenario.version ? 'опубликована версия ' + progressScenario.version : 'черновик'
+      }}
+    </small>
+    <div class="row">
+      <RouterLink :to="'/app/organizations/' + id + '/onboarding'">Продолжить мастер</RouterLink>
+      <UiButton @click="skip">Пропустить мастер</UiButton>
+    </div>
+  </section>
+  <section v-else-if="wizardEnabled && empty" class="panel onboarding">
+    <h2>Первый агент организации</h2>
+    <p>
+      Пройдите необязательный мастер: выберите задачу, создайте агента, настройте шаблон, проверьте
+      диалог и опубликуйте версии. Все изменения сохраняются в обычных черновиках.
+    </p>
+    <div class="row">
+      <RouterLink :to="'/app/organizations/' + id + '/onboarding'">Начать мастер</RouterLink>
+      <UiButton @click="skip">Пропустить мастер</UiButton>
+    </div>
+  </section>
   <UiNotice v-if="route.params.transferId && route.params.transferId !== transfer?.id" error
     >Предложение по ссылке больше недоступно.
     <RouterLink :to="settings(id)">К текущим настройкам</RouterLink></UiNotice

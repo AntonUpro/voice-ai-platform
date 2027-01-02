@@ -23,6 +23,7 @@ import AuditPage from './AuditPage.vue'
 import PersonalPage from './PersonalPage.vue'
 import SettingsPage from './SettingsPage.vue'
 import MembersPage from './MembersPage.vue'
+import OnboardingWizard from '../components/cabinet/OnboardingWizard.vue'
 import UiNotice from '../components/ui/UiNotice.vue'
 import UiButton from '../components/ui/UiButton.vue'
 
@@ -92,7 +93,8 @@ function begin() {
 
 async function load(retry = true, remember = false, signal = begin()): Promise<void> {
   const id = String(route.params.organizationId ?? '')
-  const restricted = route.name === 'members' || route.name === 'audit'
+  const restricted =
+    route.name === 'members' || route.name === 'audit' || route.name === 'onboarding'
   try {
     const next = await loadCabinet(route, signal, auditTokens.value.at(-1))
     if (signal.aborted) return
@@ -120,7 +122,7 @@ async function load(retry = true, remember = false, signal = begin()): Promise<v
     // A failed background refresh must not unmount an open draft.
     if (
       data.value &&
-      (route.params.agentId || route.params.scenarioId) &&
+      (route.params.agentId || route.params.scenarioId || route.name === 'onboarding') &&
       (!(reason instanceof Response) || reason.status >= 500)
     ) {
       error.value = refreshError
@@ -270,8 +272,8 @@ onUnmounted(() => {
     <div
       class="workspace"
       :key="
-        route.name === 'agents' || route.name === 'scenarios'
-          ? [route.path, data.current?.role].join('|')
+        route.name === 'agents' || route.name === 'scenarios' || route.name === 'onboarding'
+          ? [route.path, data.current?.role, data.profile.email].join('|')
           : [
               route.path,
               data.current?.role,
@@ -310,11 +312,22 @@ onUnmounted(() => {
         :invitations="data.invitations"
         :run="run"
       />
+      <OnboardingWizard
+        v-else-if="data.current && route.name === 'onboarding'"
+        :organization="data.current"
+        :models="data.models"
+        :agents="data.agents"
+        :list="data.scenarios"
+        :email="data.profile.email"
+      />
       <SettingsPage
         v-else-if="data.current"
         :organization="data.current"
         :members="data.members"
         :transfer="data.transfer"
+        :agents="data.agents"
+        :scenarios="data.scenarios"
+        :email="data.profile.email"
         :run="run"
       />
       <PersonalPage v-else :data="data" :run="run" />

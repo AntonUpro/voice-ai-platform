@@ -98,6 +98,15 @@ export async function loadCabinet(
         if (!(reason instanceof Response && reason.status === 404)) throw reason
       }
     }
+  } else if (page === 'onboarding' && current && canManage(current.role)) {
+    const [catalog, listAgents, listScenarios] = await Promise.all([
+      identity.agentServiceGetModelCatalog(current.id, params),
+      identity.agentServiceListAgents(current.id, {}, params),
+      identity.scenarioServiceListScenarios(current.id, {}, params),
+    ])
+    models = catalog.data.models ?? []
+    agents = listAgents.data.agents ?? []
+    scenarios = listScenarios.data
   } else if (page === 'audit' && current && canManage(current.role)) {
     audit = (
       await identity.identityServiceListAuditEvents(current.id, { pageToken, pageSize: 10 }, params)
@@ -109,6 +118,14 @@ export async function loadCabinet(
   } else if (current && canManage(current.role)) {
     const id = current.id
     const staff = page === 'members'
+    if (page === 'cabinet') {
+      const [listAgents, listScenarios] = await Promise.all([
+        identity.agentServiceListAgents(id, {}, params),
+        identity.scenarioServiceListScenarios(id, {}, params),
+      ])
+      agents = listAgents.data.agents ?? []
+      scenarios = listScenarios.data
+    }
     if (staff || current.role === 'owner') {
       members =
         ((await identity.identityServiceListMembers(id, params)).data.members as Member[]) ?? []

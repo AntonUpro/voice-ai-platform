@@ -11,6 +11,7 @@ const props = defineProps<{
   agent: V1Agent
   editable: boolean
   disabled: boolean
+  hideHistory?: boolean
 }>()
 const emit = defineEmits<{
   published: [agent: V1Agent]
@@ -184,7 +185,7 @@ async function publish() {
       >
     </template>
     <VersionHistory
-      v-if="version?.number && agent.revision"
+      v-if="!hideHistory && version?.number && agent.revision"
       :key="version.number"
       :latest="version.number"
       :read="readVersion"

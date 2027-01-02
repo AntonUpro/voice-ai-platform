@@ -12,6 +12,7 @@ const props = defineProps<{
   editable: boolean
   disabled: boolean
   describe: (issue: V1ScenarioDiagnostic) => string
+  hideHistory?: boolean
 }>()
 const emit = defineEmits<{
   published: [scenario: V1Scenario]
@@ -253,7 +254,7 @@ async function publish() {
       >
     </template>
     <VersionHistory
-      v-if="version?.number && scenario.revision"
+      v-if="!hideHistory && version?.number && scenario.revision"
       :key="version.number"
       :latest="version.number"
       :read="readVersion"
