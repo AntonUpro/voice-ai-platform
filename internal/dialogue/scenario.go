@@ -56,6 +56,19 @@ func (g *Scenario) Start() Step {
 	return Step{scenario: g}.enter(g.g.Start, Unknown)
 }
 
+// Position is the part of an awaiting step that survives between requests.
+type Position struct {
+	Node                  string
+	Steps, Clarifications int
+}
+
+func (s Step) Position() Position { return Position{s.id, s.steps, s.clarifications} }
+
+// Resume continues from a position taken from a step of the same graph.
+func (g *Scenario) Resume(p Position) Step {
+	return Step{scenario: g, id: p.Node, steps: p.Steps, clarifications: p.Clarifications}
+}
+
 func (s Step) NodeID() string { return s.id }
 func (s Step) Done() bool     { return s.Outcome != "" }
 func (s Step) Hybrid() bool   { return s.scenario.g.Mode == "hybrid" }

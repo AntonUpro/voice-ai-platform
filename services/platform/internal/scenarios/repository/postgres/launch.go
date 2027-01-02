@@ -45,7 +45,7 @@ func (d drafts) LoadLaunch(ctx context.Context, q app.Selection, currentOnly boo
  WHERE s.organization_id=$1 AND s.id=$3 AND NOT s.archived
  AND ($2 IS NULL OR av.number IS NOT NULL OR ad.revision IS NOT NULL)
  AND (sv.number IS NOT NULL OR sd.revision IS NOT NULL)
- AND (NOT $6 OR (a.published_number=$4 AND s.published_number=$5))`,
+ AND (NOT $6 OR (($2 IS NULL OR a.published_number=$4) AND s.published_number=$5))`,
 		d.org, nullableID(q.AgentID), q.ScenarioID, q.AgentVersion, q.ScenarioVersion, currentOnly).
 		Scan(&out.Agent, &out.AgentRevision, &out.Scenario, &out.GraphID, &out.ScenarioRevision, &draft.Graph, &draft.Variables, &draft.Source)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -54,6 +54,7 @@ func (d drafts) LoadLaunch(ctx context.Context, q app.Selection, currentOnly boo
 	if err != nil {
 		return out, err
 	}
+	out.OrganizationName = d.orgName
 	if q.ScenarioVersion == 0 {
 		config, ok := draft.Configuration()
 		if !ok {

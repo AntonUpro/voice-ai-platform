@@ -1222,6 +1222,110 @@ async function checkLinks(anna, boris, admin, viewer) {
   }
 }
 
+async function checkSimulation(anna, boris, admin, viewer) {
+  const headers = { Origin: origin }
+  const base = api(anna.id)
+  const post = (page, path, data) => page.request.post(path, { headers, data })
+  const create = async (data, org = anna.id, page = admin) => {
+    const response = await post(page, api(org) + '/scenarios', data)
+    assert.equal(response.status(), 200)
+    return (await response.json()).scenario
+  }
+  const order = await create({ title: 'Чат заказа', templateId: 'order-confirmation' })
+  const source = JSON.stringify({
+    start_node: 'ask',
+    nodes: {
+      ask: {
+        type: 'question',
+        text: 'Заказ {{order_number}}?',
+        transitions: { yes: 'ok', no: 'ok', unknown: 'ok', silence: 'ok' },
+      },
+      ok: { type: 'finish', text: 'Спасибо', result: { code: 'done', name: 'Готово' } },
+    },
+  })
+  const custom = await create({ title: 'Чат с номером', templateId: 'custom', source })
+  const variables = {
+    items: [{ name: 'order_number', type: 'text', required: true, example: '001452' }],
+  }
+  const saved = await admin.request.put(base + '/scenarios/' + custom.id + '/source', {
+    headers,
+    data: { expectedRevision: custom.revision, source, variables },
+  })
+  assert.equal(saved.status(), 200)
+
+  const tab = await admin.context().newPage()
+  const chat = tab.locator('.chat')
+  const open = async (id) => {
+    await tab.goto('/app/organizations/' + anna.id + '/scenarios/' + id)
+    await tab.getByText('Конфигурация запуска', { exact: true }).click()
+    await button(tab, 'Проверить конфигурацию').click()
+    await tab.getByText(/Доступно для теста · Без агента, сценарий · черновик/).waitFor()
+  }
+  const answer = async (text) => {
+    await chat.getByLabel('Ответ абонента').fill(text)
+    await button(chat, 'Ответить').click()
+  }
+  const outcome = (text) => chat.getByRole('status').filter({ hasText: text }).waitFor()
+  await open(order.id)
+  await button(chat, 'Начать проверку').click()
+  await see(chat, 'Здравствуйте! Подтверждаете заказ?')
+  await answer('да')
+  await outcome('Итог: Согласие абонента (customer_agreed)')
+  await button(chat, 'Начать заново').click()
+  await answer('нет')
+  await outcome('Итог: Отказ от заказа (order_declined)')
+  await button(chat, 'Начать заново').click()
+  await answer('не знаю')
+  await see(chat, 'Уточните, пожалуйста, да или нет?')
+  await button(chat, 'Молчание').click()
+  await outcome('Итог: Нет решения (no_decision)')
+  await button(chat, 'Начать заново').click()
+  await answer('не знаю')
+  await see(chat, 'Уточните, пожалуйста, да или нет?')
+  // A restart during a running test begins again from the greeting.
+  await button(chat, 'Начать заново').click()
+  await chat.getByRole('listitem').nth(1).waitFor({ state: 'detached' })
+  await button(chat, 'Просьба повторить').click()
+  await see(chat, 'Уточните, пожалуйста, да или нет?')
+  await button(chat, 'Остановить').click()
+  await outcome('Проверка остановлена')
+
+  await open(custom.id)
+  await button(chat, 'Начать проверку').click()
+  await chat.getByRole('alert').filter({ hasText: 'order_number · Заполните обязательное поле' }).waitFor()
+  assert.equal(await chat.getByRole('list', { name: 'Диалог' }).count(), 0)
+  await button(chat, 'Заполнить примерами').click()
+  await button(chat, 'Начать проверку').click()
+  await see(chat, 'Заказ 001452?')
+  await tab.close()
+
+  const started = await post(admin, base + '/simulations', { scenarioId: order.id, testOnly: true })
+  assert.equal(started.status(), 200)
+  const { simulation } = await started.json()
+  const event = (page, org = anna.id) =>
+    post(page, api(org) + '/simulations/' + simulation.id + '/events', { kind: 'silence' })
+  assert.equal((await event(anna.page)).status(), 404)
+  assert.equal((await event(viewer, boris.id)).status(), 404)
+  assert.equal((await event(admin)).status(), 200)
+  const foreign = await create({ title: 'Чужой чат', templateId: 'order-confirmation' }, boris.id)
+  const draftTest = () =>
+    post(viewer, api(boris.id) + '/simulations', { scenarioId: foreign.id, testOnly: true })
+  assert.equal((await draftTest()).status(), 403)
+  const publish = await post(admin, api(boris.id) + '/scenarios/' + foreign.id + '/publish', {
+    expectedRevision: foreign.revision,
+  })
+  assert.equal(publish.status(), 200)
+  const publishedTest = await post(viewer, api(boris.id) + '/simulations', {
+    scenarioId: foreign.id,
+    scenarioVersion: 1,
+    testOnly: true,
+  })
+  assert.equal(publishedTest.status(), 200)
+  assert.ok((await publishedTest.json()).simulation.text)
+  console.log('Scripted chat: agreement, refusal, unclear answer, silence, repeat, stop and access passed')
+  return async () => assert.equal((await draftTest()).status(), 200)
+}
+
 async function checkArchive(tab, url, kind, foreign) {
   const headers = { Origin: origin }
   const list = url.slice(0, url.lastIndexOf('/'))
@@ -1710,6 +1814,7 @@ try {
   const checkOperatorAgents = await checkAgents(browser, anna, boris, admin, viewer)
   const checkOperatorPublication = await checkScenarioPublication(anna, boris, admin, viewer)
   const checkOperatorLinks = await checkLinks(anna, boris, admin, viewer)
+  const checkOperatorSimulation = await checkSimulation(anna, boris, admin, viewer)
   await boris.page.reload()
   await boris.page.getByLabel('Роль · ' + anna.email).selectOption('operator')
   await see(boris.page, 'Роль изменена')
@@ -1717,6 +1822,7 @@ try {
   await checkOperatorAgents()
   await checkOperatorPublication()
   await checkOperatorLinks()
+  await checkOperatorSimulation()
   await checkDrafts(anna, admin)
 
   await boris.page.reload()

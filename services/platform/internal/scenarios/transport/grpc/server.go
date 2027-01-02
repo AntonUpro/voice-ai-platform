@@ -300,5 +300,40 @@ func (s Server) CheckLaunch(ctx context.Context, r *pb.CheckLaunchRequest) (*pb.
 	if err != nil {
 		return nil, rpcError(err)
 	}
-	return &pb.CheckLaunchResponse{Mode: snapshot.Scenario.Mode, Language: snapshot.Scenario.Language, AgentRevision: snapshot.AgentRevision, ScenarioRevision: snapshot.ScenarioRevision}, nil
+	return &pb.CheckLaunchResponse{Mode: snapshot.Scenario.Mode, Language: snapshot.Scenario.Language, AgentRevision: snapshot.AgentRevision, ScenarioRevision: snapshot.ScenarioRevision,
+		Variables: variableMessages(snapshot.Scenario.Variables)}, nil
+}
+
+func simulation(s app.SimulationState) *pb.Simulation {
+	out := &pb.Simulation{Id: s.ID, Text: s.Text, Outcome: s.Outcome, Intent: s.Intent}
+	if r := s.Result; r != nil {
+		out.Result = &pb.ScenarioResult{Code: r.Code, Name: r.Name}
+	}
+	return out
+}
+
+func (s Server) StartSimulation(ctx context.Context, r *pb.StartSimulationRequest) (*pb.StartSimulationResponse, error) {
+	state, problem, err := s.Service.StartSimulation(ctx, token(ctx), r.OrganizationId, app.Selection{AgentID: r.AgentId, ScenarioID: r.ScenarioId, AgentVersion: r.AgentVersion, ScenarioVersion: r.ScenarioVersion, TestOnly: r.TestOnly}, r.Values)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	if problem != nil {
+		return &pb.StartSimulationResponse{Problem: diagnostic(*problem)}, nil
+	}
+	return &pb.StartSimulationResponse{Simulation: simulation(state)}, nil
+}
+
+func (s Server) SendSimulationEvent(ctx context.Context, r *pb.SendSimulationEventRequest) (*pb.SendSimulationEventResponse, error) {
+	state, err := s.Service.SendSimulationEvent(ctx, token(ctx), r.OrganizationId, r.SimulationId, app.SimulationEvent{Kind: r.Kind, Text: r.Text})
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.SendSimulationEventResponse{Simulation: simulation(state)}, nil
+}
+
+func (s Server) StopSimulation(ctx context.Context, r *pb.StopSimulationRequest) (*pb.StopSimulationResponse, error) {
+	if err := s.Service.StopSimulation(ctx, token(ctx), r.OrganizationId, r.SimulationId); err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.StopSimulationResponse{}, nil
 }

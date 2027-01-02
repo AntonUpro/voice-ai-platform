@@ -21,6 +21,9 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	ScenarioService_ListLaunchOptions_FullMethodName      = "/platform.v1.ScenarioService/ListLaunchOptions"
 	ScenarioService_CheckLaunch_FullMethodName            = "/platform.v1.ScenarioService/CheckLaunch"
+	ScenarioService_StartSimulation_FullMethodName        = "/platform.v1.ScenarioService/StartSimulation"
+	ScenarioService_SendSimulationEvent_FullMethodName    = "/platform.v1.ScenarioService/SendSimulationEvent"
+	ScenarioService_StopSimulation_FullMethodName         = "/platform.v1.ScenarioService/StopSimulation"
 	ScenarioService_ListScenarioLinks_FullMethodName      = "/platform.v1.ScenarioService/ListScenarioLinks"
 	ScenarioService_ChangeScenarioLink_FullMethodName     = "/platform.v1.ScenarioService/ChangeScenarioLink"
 	ScenarioService_ListScenarios_FullMethodName          = "/platform.v1.ScenarioService/ListScenarios"
@@ -43,6 +46,9 @@ const (
 type ScenarioServiceClient interface {
 	ListLaunchOptions(ctx context.Context, in *ListLaunchOptionsRequest, opts ...grpc.CallOption) (*ListLaunchOptionsResponse, error)
 	CheckLaunch(ctx context.Context, in *CheckLaunchRequest, opts ...grpc.CallOption) (*CheckLaunchResponse, error)
+	StartSimulation(ctx context.Context, in *StartSimulationRequest, opts ...grpc.CallOption) (*StartSimulationResponse, error)
+	SendSimulationEvent(ctx context.Context, in *SendSimulationEventRequest, opts ...grpc.CallOption) (*SendSimulationEventResponse, error)
+	StopSimulation(ctx context.Context, in *StopSimulationRequest, opts ...grpc.CallOption) (*StopSimulationResponse, error)
 	ListScenarioLinks(ctx context.Context, in *ListScenarioLinksRequest, opts ...grpc.CallOption) (*ListScenarioLinksResponse, error)
 	ChangeScenarioLink(ctx context.Context, in *ChangeScenarioLinkRequest, opts ...grpc.CallOption) (*ChangeScenarioLinkResponse, error)
 	ListScenarios(ctx context.Context, in *ListScenariosRequest, opts ...grpc.CallOption) (*ListScenariosResponse, error)
@@ -81,6 +87,36 @@ func (c *scenarioServiceClient) CheckLaunch(ctx context.Context, in *CheckLaunch
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CheckLaunchResponse)
 	err := c.cc.Invoke(ctx, ScenarioService_CheckLaunch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *scenarioServiceClient) StartSimulation(ctx context.Context, in *StartSimulationRequest, opts ...grpc.CallOption) (*StartSimulationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartSimulationResponse)
+	err := c.cc.Invoke(ctx, ScenarioService_StartSimulation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *scenarioServiceClient) SendSimulationEvent(ctx context.Context, in *SendSimulationEventRequest, opts ...grpc.CallOption) (*SendSimulationEventResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SendSimulationEventResponse)
+	err := c.cc.Invoke(ctx, ScenarioService_SendSimulationEvent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *scenarioServiceClient) StopSimulation(ctx context.Context, in *StopSimulationRequest, opts ...grpc.CallOption) (*StopSimulationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StopSimulationResponse)
+	err := c.cc.Invoke(ctx, ScenarioService_StopSimulation_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -233,6 +269,9 @@ func (c *scenarioServiceClient) DeleteScenario(ctx context.Context, in *DeleteSc
 type ScenarioServiceServer interface {
 	ListLaunchOptions(context.Context, *ListLaunchOptionsRequest) (*ListLaunchOptionsResponse, error)
 	CheckLaunch(context.Context, *CheckLaunchRequest) (*CheckLaunchResponse, error)
+	StartSimulation(context.Context, *StartSimulationRequest) (*StartSimulationResponse, error)
+	SendSimulationEvent(context.Context, *SendSimulationEventRequest) (*SendSimulationEventResponse, error)
+	StopSimulation(context.Context, *StopSimulationRequest) (*StopSimulationResponse, error)
 	ListScenarioLinks(context.Context, *ListScenarioLinksRequest) (*ListScenarioLinksResponse, error)
 	ChangeScenarioLink(context.Context, *ChangeScenarioLinkRequest) (*ChangeScenarioLinkResponse, error)
 	ListScenarios(context.Context, *ListScenariosRequest) (*ListScenariosResponse, error)
@@ -262,6 +301,15 @@ func (UnimplementedScenarioServiceServer) ListLaunchOptions(context.Context, *Li
 }
 func (UnimplementedScenarioServiceServer) CheckLaunch(context.Context, *CheckLaunchRequest) (*CheckLaunchResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CheckLaunch not implemented")
+}
+func (UnimplementedScenarioServiceServer) StartSimulation(context.Context, *StartSimulationRequest) (*StartSimulationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartSimulation not implemented")
+}
+func (UnimplementedScenarioServiceServer) SendSimulationEvent(context.Context, *SendSimulationEventRequest) (*SendSimulationEventResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SendSimulationEvent not implemented")
+}
+func (UnimplementedScenarioServiceServer) StopSimulation(context.Context, *StopSimulationRequest) (*StopSimulationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StopSimulation not implemented")
 }
 func (UnimplementedScenarioServiceServer) ListScenarioLinks(context.Context, *ListScenarioLinksRequest) (*ListScenarioLinksResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListScenarioLinks not implemented")
@@ -358,6 +406,60 @@ func _ScenarioService_CheckLaunch_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ScenarioServiceServer).CheckLaunch(ctx, req.(*CheckLaunchRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ScenarioService_StartSimulation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartSimulationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ScenarioServiceServer).StartSimulation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ScenarioService_StartSimulation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ScenarioServiceServer).StartSimulation(ctx, req.(*StartSimulationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ScenarioService_SendSimulationEvent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SendSimulationEventRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ScenarioServiceServer).SendSimulationEvent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ScenarioService_SendSimulationEvent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ScenarioServiceServer).SendSimulationEvent(ctx, req.(*SendSimulationEventRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ScenarioService_StopSimulation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StopSimulationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ScenarioServiceServer).StopSimulation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ScenarioService_StopSimulation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ScenarioServiceServer).StopSimulation(ctx, req.(*StopSimulationRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -628,6 +730,18 @@ var ScenarioService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CheckLaunch",
 			Handler:    _ScenarioService_CheckLaunch_Handler,
+		},
+		{
+			MethodName: "StartSimulation",
+			Handler:    _ScenarioService_StartSimulation_Handler,
+		},
+		{
+			MethodName: "SendSimulationEvent",
+			Handler:    _ScenarioService_SendSimulationEvent_Handler,
+		},
+		{
+			MethodName: "StopSimulation",
+			Handler:    _ScenarioService_StopSimulation_Handler,
 		},
 		{
 			MethodName: "ListScenarioLinks",

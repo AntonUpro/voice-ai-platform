@@ -82,6 +82,7 @@ type Repository interface {
 
 type Drafts interface {
 	LaunchReader
+	Simulations
 	Links
 	SetArchivedWithAudit(context.Context, string, bool) error
 	DeleteWithAudit(context.Context, string) error

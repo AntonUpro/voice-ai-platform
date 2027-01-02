@@ -17,6 +17,21 @@ service ScenarioService {
       body: "*"
     };
   }
+  rpc StartSimulation(StartSimulationRequest) returns (StartSimulationResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/simulations"
+      body: "*"
+    };
+  }
+  rpc SendSimulationEvent(SendSimulationEventRequest) returns (SendSimulationEventResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/simulations/{simulation_id}/events"
+      body: "*"
+    };
+  }
+  rpc StopSimulation(StopSimulationRequest) returns (StopSimulationResponse) {
+    option (google.api.http) = {delete: "/api/v1/organizations/{organization_id}/simulations/{simulation_id}"};
+  }
   rpc ListScenarioLinks(ListScenarioLinksRequest) returns (ListScenarioLinksResponse) {
     option (google.api.http) = {get: "/api/v1/organizations/{organization_id}/scenario-links"};
   }
@@ -408,4 +423,52 @@ message CheckLaunchResponse {
   string language = 2;
   int32 agent_revision = 3;
   int32 scenario_revision = 4;
+  // Declarations for the test data form of this scenario version.
+  ScenarioVariables variables = 5;
 }
+
+// Selects a configuration like CheckLaunchRequest and fixes it with the data.
+message StartSimulationRequest {
+  string organization_id = 1;
+  string agent_id = 2;
+  string scenario_id = 3;
+  int32 agent_version = 4;
+  int32 scenario_version = 5;
+  bool test_only = 6;
+  map<string, string> values = 7;
+}
+
+message StartSimulationResponse {
+  // Absent when the data were rejected before the first reply.
+  Simulation simulation = 1;
+  ScenarioDiagnostic problem = 2;
+}
+
+// The agent reply after an event. An empty id means the test has ended.
+message Simulation {
+  string id = 1;
+  string text = 2;
+  // Empty while awaiting an answer: finish, max_steps, max_clarifications or no_response.
+  string outcome = 3;
+  string intent = 4;
+  ScenarioResult result = 5;
+}
+
+message SendSimulationEventRequest {
+  string organization_id = 1;
+  string simulation_id = 2;
+  // text, repeat or silence.
+  string kind = 3;
+  string text = 4;
+}
+
+message SendSimulationEventResponse {
+  Simulation simulation = 1;
+}
+
+message StopSimulationRequest {
+  string organization_id = 1;
+  string simulation_id = 2;
+}
+
+message StopSimulationResponse {}

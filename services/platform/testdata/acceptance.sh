@@ -34,12 +34,12 @@ sql "$admin" -c "INSERT INTO organizations(id,name) VALUES ('22222222-2222-4222-
 sql "postgresql://voice_app@/postgres?host=$tmp&port=5432" -f services/platform/testdata/scenarios.sql
 echo "PostgreSQL / Scenarios / Publication"
 PLATFORM_BENCH_DATABASE_URL="postgresql://voice_app@/postgres?host=$tmp&port=5432" \
-    go test -count=1 -v -run '^TestPostgresScenarioPublication$' ./services/platform
+    go test -count=1 -v -run '^TestPostgres(ScenarioPublication|Simulation)$' ./services/platform
 echo 'PostgreSQL / Identity'
 IDENTITY_TEST_DATABASE_URL="$admin" go test -count=1 -v -run '^TestPostgres' ./services/platform/internal/identity
 
 PLATFORM_BENCH_DATABASE_URL="postgresql://voice_app@/postgres?host=$tmp&port=5432" \
-    go test -run '^$' -bench '^BenchmarkPostgres$/^Organizations$/^(ListLaunchOptions|PrepareLaunch|ListScenarioLinks|ChangeScenarioLink|ListAgents|GetAgent|CreateAgent|UpdateAgent|ArchiveAgent|DeleteAgent|PublishAgent|GetAgentVersion|RestoreAgentVersion|GetScenarioVersion|RestoreScenarioVersion|ListScenarios|GetScenario|CreateScenario|UpdateScenario|PreviewScenario|DuplicateScenario|SaveScenarioSource|ArchiveScenario|DeleteScenario|PublishScenario)$' -benchmem -benchtime=50x -cpu=2 ./services/platform
+    go test -run '^$' -bench '^BenchmarkPostgres$/^Organizations$/^(ListLaunchOptions|PrepareLaunch|StartSimulation|SendSimulationEvent|ListScenarioLinks|ChangeScenarioLink|ListAgents|GetAgent|CreateAgent|UpdateAgent|ArchiveAgent|DeleteAgent|PublishAgent|GetAgentVersion|RestoreAgentVersion|GetScenarioVersion|RestoreScenarioVersion|ListScenarios|GetScenario|CreateScenario|UpdateScenario|PreviewScenario|DuplicateScenario|SaveScenarioSource|ArchiveScenario|DeleteScenario|PublishScenario)$' -benchmem -benchtime=50x -cpu=2 ./services/platform
 
 echo 'Mailpit'
 mailpit=$(docker run -d --rm -p 127.0.0.1::1025 -p 127.0.0.1::8025 axllent/mailpit:latest)

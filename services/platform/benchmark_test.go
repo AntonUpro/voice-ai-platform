@@ -110,7 +110,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListLaunchOptions", "PrepareLaunch", "ListScenarioLinks", "ChangeScenarioLink", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "ArchiveAgent", "DeleteAgent", "PublishAgent", "GetAgentVersion", "RestoreAgentVersion", "Catalog", "VoiceSample", "PreviewVoice"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListLaunchOptions", "PrepareLaunch", "StartSimulation", "SendSimulationEvent", "ListScenarioLinks", "ChangeScenarioLink", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "ArchiveAgent", "DeleteAgent", "PublishAgent", "GetAgentVersion", "RestoreAgentVersion", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					token := signedInUser(b, ctx, db, repo)
@@ -130,7 +130,7 @@ func BenchmarkPostgres(b *testing.B) {
 						}
 					}
 					switch op {
-					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion":
+					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "StartSimulation", "SendSimulationEvent":
 						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
 						return scenarioOperation(b, svc, token, o.ID, op)
 					}
@@ -427,6 +427,25 @@ func scenarioOperation(b *testing.B, svc scenarios.Service, token, org, op strin
 				return err
 			}
 			_, err := svc.Publish(ctx, token, org, id, 1, "")
+			return err
+		}
+	case "StartSimulation":
+		q := scenarios.Selection{ScenarioID: draft.ID, TestOnly: true}
+		return func() error { _, _, err := svc.StartSimulation(ctx, token, org, q, nil); return err }
+	case "SendSimulationEvent":
+		// Each event moves a fresh test from the question to the clarification.
+		ids := make([]string, b.N+1)
+		for i := range ids {
+			s, _, err := svc.StartSimulation(ctx, token, org, scenarios.Selection{ScenarioID: draft.ID, TestOnly: true}, nil)
+			if err != nil {
+				b.Fatal(err)
+			}
+			ids[i] = s.ID
+		}
+		return func() error {
+			id := ids[0]
+			ids = ids[1:]
+			_, err := svc.SendSimulationEvent(ctx, token, org, id, scenarios.SimulationEvent{Kind: "repeat"})
 			return err
 		}
 	case "ListScenarios":

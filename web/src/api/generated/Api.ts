@@ -149,8 +149,26 @@ export interface ScenarioServiceSaveScenarioSourceBody {
   variables?: V1ScenarioVariables;
 }
 
+export interface ScenarioServiceSendSimulationEventBody {
+  /** text, repeat or silence. */
+  kind?: string;
+  text?: string;
+}
+
 export interface ScenarioServiceSetScenarioArchivedBody {
   archived?: boolean;
+}
+
+/** Selects a configuration like CheckLaunchRequest and fixes it with the data. */
+export interface ScenarioServiceStartSimulationBody {
+  agentId?: string;
+  scenarioId?: string;
+  /** @format int32 */
+  agentVersion?: number;
+  /** @format int32 */
+  scenarioVersion?: number;
+  testOnly?: boolean;
+  values?: Record<string, string>;
 }
 
 export interface ScenarioServiceUpdateScenarioBody {
@@ -291,6 +309,8 @@ export interface V1CheckLaunchResponse {
   agentRevision?: number;
   /** @format int32 */
   scenarioRevision?: number;
+  /** Declarations for the test data form of this scenario version. */
+  variables?: V1ScenarioVariables;
 }
 
 export interface V1CreateAgentResponse {
@@ -696,9 +716,32 @@ export interface V1ScenarioVersion {
   comment?: string;
 }
 
+export interface V1SendSimulationEventResponse {
+  /** The agent reply after an event. An empty id means the test has ended. */
+  simulation?: V1Simulation;
+}
+
 export type V1SetAgentArchivedResponse = object;
 
 export type V1SetScenarioArchivedResponse = object;
+
+/** The agent reply after an event. An empty id means the test has ended. */
+export interface V1Simulation {
+  id?: string;
+  text?: string;
+  /** Empty while awaiting an answer: finish, max_steps, max_clarifications or no_response. */
+  outcome?: string;
+  intent?: string;
+  result?: V1ScenarioResult;
+}
+
+export interface V1StartSimulationResponse {
+  /** Absent when the data were rejected before the first reply. */
+  simulation?: V1Simulation;
+  problem?: V1ScenarioDiagnostic;
+}
+
+export type V1StopSimulationResponse = object;
 
 export interface V1UpdateAgentResponse {
   agent?: V1Agent;
@@ -2258,6 +2301,68 @@ export class Api<
     ) =>
       this.request<V1RestoreScenarioVersionResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/scenarios/${scenarioId}/versions/${number}/restore`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceStartSimulation
+     * @request POST:/api/v1/organizations/{organizationId}/simulations
+     */
+    scenarioServiceStartSimulation: (
+      organizationId: string,
+      body: ScenarioServiceStartSimulationBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1StartSimulationResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/simulations`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceStopSimulation
+     * @request DELETE:/api/v1/organizations/{organizationId}/simulations/{simulationId}
+     */
+    scenarioServiceStopSimulation: (
+      organizationId: string,
+      simulationId: string,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1StopSimulationResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/simulations/${simulationId}`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceSendSimulationEvent
+     * @request POST:/api/v1/organizations/{organizationId}/simulations/{simulationId}/events
+     */
+    scenarioServiceSendSimulationEvent: (
+      organizationId: string,
+      simulationId: string,
+      body: ScenarioServiceSendSimulationEventBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1SendSimulationEventResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/simulations/${simulationId}/events`,
         method: "POST",
         body: body,
         type: ContentType.Json,

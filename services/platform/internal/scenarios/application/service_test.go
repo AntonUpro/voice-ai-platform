@@ -18,10 +18,11 @@ import (
 
 // store keeps drafts per organization, so another organization sees none of them.
 type store struct {
-	snapshot application.LaunchSnapshot
-	pairs    []application.Link
-	action   string
-	drafts   map[string]map[string]application.Draft
+	snapshot    application.LaunchSnapshot
+	simulations map[string]application.Simulation
+	pairs       []application.Link
+	action      string
+	drafts      map[string]map[string]application.Draft
 	// versions are keyed by scenario, which is unique across organizations here.
 	versions    map[string][]application.Version
 	publishFail error

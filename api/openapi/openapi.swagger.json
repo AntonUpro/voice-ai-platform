@@ -2284,6 +2284,124 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/simulations": {
+      "post": {
+        "operationId": "ScenarioService_StartSimulation",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StartSimulationResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScenarioServiceStartSimulationBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/simulations/{simulationId}": {
+      "delete": {
+        "operationId": "ScenarioService_StopSimulation",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1StopSimulationResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "simulationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/simulations/{simulationId}/events": {
+      "post": {
+        "operationId": "ScenarioService_SendSimulationEvent",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SendSimulationEventResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "simulationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScenarioServiceSendSimulationEventBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/voice-preview": {
       "post": {
         "operationId": "AgentService_PreviewVoice",
@@ -2621,6 +2739,18 @@
         }
       }
     },
+    "ScenarioServiceSendSimulationEventBody": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "text, repeat or silence."
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
     "ScenarioServiceSetScenarioArchivedBody": {
       "type": "object",
       "properties": {
@@ -2628,6 +2758,35 @@
           "type": "boolean"
         }
       }
+    },
+    "ScenarioServiceStartSimulationBody": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "scenarioId": {
+          "type": "string"
+        },
+        "agentVersion": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "scenarioVersion": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "testOnly": {
+          "type": "boolean"
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Selects a configuration like CheckLaunchRequest and fixes it with the data."
     },
     "ScenarioServiceUpdateScenarioBody": {
       "type": "object",
@@ -2930,6 +3089,10 @@
         "scenarioRevision": {
           "type": "integer",
           "format": "int32"
+        },
+        "variables": {
+          "$ref": "#/definitions/v1ScenarioVariables",
+          "description": "Declarations for the test data form of this scenario version."
         }
       }
     },
@@ -3839,10 +4002,55 @@
       },
       "description": "Immutable configuration fixed by one release."
     },
+    "v1SendSimulationEventResponse": {
+      "type": "object",
+      "properties": {
+        "simulation": {
+          "$ref": "#/definitions/v1Simulation"
+        }
+      }
+    },
     "v1SetAgentArchivedResponse": {
       "type": "object"
     },
     "v1SetScenarioArchivedResponse": {
+      "type": "object"
+    },
+    "v1Simulation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string",
+          "description": "Empty while awaiting an answer: finish, max_steps, max_clarifications or no_response."
+        },
+        "intent": {
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/definitions/v1ScenarioResult"
+        }
+      },
+      "description": "The agent reply after an event. An empty id means the test has ended."
+    },
+    "v1StartSimulationResponse": {
+      "type": "object",
+      "properties": {
+        "simulation": {
+          "$ref": "#/definitions/v1Simulation",
+          "description": "Absent when the data were rejected before the first reply."
+        },
+        "problem": {
+          "$ref": "#/definitions/v1ScenarioDiagnostic"
+        }
+      }
+    },
+    "v1StopSimulationResponse": {
       "type": "object"
     },
     "v1UpdateAgentResponse": {

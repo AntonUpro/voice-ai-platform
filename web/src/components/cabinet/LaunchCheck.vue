@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { identity } from '../../api/identity'
-import type { HttpResponse, RpcStatus, V1LaunchOption } from '../../api/generated/Api'
+import type {
+  HttpResponse,
+  RpcStatus,
+  V1LaunchOption,
+  V1ScenarioVariable,
+} from '../../api/generated/Api'
 import UiButton from '../ui/UiButton.vue'
+import SimulationChat from './SimulationChat.vue'
 
 const props = defineProps<{
   org: string
@@ -20,6 +26,8 @@ const testOnly = computed(() => !agent.value || !scenario.value)
 const busy = ref(false)
 const error = ref('')
 const result = ref('')
+// Set by a successful check. The chat starts with the checked selection.
+const checked = ref<V1ScenarioVariable[]>()
 
 function versions(latest = 0) {
   if (!drafts.value) return [latest]
@@ -33,12 +41,14 @@ function choose() {
 watch(index, choose)
 watch([agent, scenario, index], () => {
   result.value = error.value = ''
+  checked.value = undefined
 })
 
 async function refresh() {
   if (busy.value) return
   busy.value = true
   result.value = error.value = ''
+  checked.value = undefined
   try {
     const { data } = await identity.scenarioServiceListLaunchOptions(
       props.org,
@@ -69,6 +79,7 @@ async function check() {
   if (!p) return
   busy.value = true
   result.value = error.value = ''
+  checked.value = undefined
   try {
     const { data } = await identity.scenarioServiceCheckLaunch(props.org, {
       agentId: p.agentId,
@@ -89,6 +100,7 @@ async function check() {
       data.mode === 'hybrid' ? 'Hybrid' : 'Scripted',
       data.language,
     ].join(' · ')
+    checked.value = data.variables?.items ?? []
   } catch (e) {
     const response = e as HttpResponse<unknown, RpcStatus>
     error.value =
@@ -141,6 +153,16 @@ async function check() {
     </fieldset>
     <p v-if="result" role="status">{{ result }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
+    <SimulationChat
+      v-if="checked && pair"
+      :org="org"
+      :agent-id="pair.agentId"
+      :scenario-id="pair.scenarioId!"
+      :agent-version="agent"
+      :scenario-version="scenario"
+      :test-only="testOnly"
+      :variables="checked"
+    />
   </details>
 </template>
 <style scoped>

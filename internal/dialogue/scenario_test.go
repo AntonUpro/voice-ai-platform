@@ -62,3 +62,29 @@ func TestRepeat(t *testing.T) {
 		t.Fatal(end)
 	}
 }
+
+// A simulation rebuilds the scenario for every reply and resumes the stored
+// position, including the clarification budget already spent.
+func TestResumeStoredPosition(t *testing.T) {
+	const raw = `{"start_node":"ask","nodes":{
+ "ask":{"type":"question","text":"Заказ?","transitions":{"yes":"done","no":"done","unknown":"ask"}},
+ "done":{"type":"finish","text":"Спасибо"}}}`
+	load := func() *dialogue.Scenario {
+		g, err := dialogue.Load([]byte(raw), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	question := load().Start().Next("не знаю")
+	if question.Done() || question.Text != "Заказ?" {
+		t.Fatal(question)
+	}
+	resumed := load().Resume(question.Position())
+	if end := resumed.Next("не знаю"); end.Outcome != dialogue.MaxClarificationsReached {
+		t.Fatal("clarifications were reset", end)
+	}
+	if end := resumed.Next("нет"); end.Outcome != dialogue.Finished || end.Intent != dialogue.No || end.Text != "Спасибо" {
+		t.Fatal(end)
+	}
+}
