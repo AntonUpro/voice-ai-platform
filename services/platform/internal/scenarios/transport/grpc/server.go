@@ -282,3 +282,23 @@ func (s *Server) ChangeScenarioLink(ctx context.Context, r *pb.ChangeScenarioLin
 	}
 	return &pb.ChangeScenarioLinkResponse{}, nil
 }
+
+func (s Server) ListLaunchOptions(ctx context.Context, r *pb.ListLaunchOptionsRequest) (*pb.ListLaunchOptionsResponse, error) {
+	list, err := s.Service.ListLaunchOptions(ctx, token(ctx), r.OrganizationId, r.AgentId, r.ScenarioId)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	out := &pb.ListLaunchOptionsResponse{CanTestDrafts: list.CanTestDrafts}
+	for _, p := range list.Options {
+		out.Options = append(out.Options, &pb.LaunchOption{AgentId: p.AgentID, ScenarioId: p.ScenarioID, AgentTitle: p.AgentTitle, ScenarioTitle: p.ScenarioTitle, AgentVersion: p.AgentVersion, ScenarioVersion: p.ScenarioVersion, IsDefault: p.Default})
+	}
+	return out, nil
+}
+
+func (s Server) CheckLaunch(ctx context.Context, r *pb.CheckLaunchRequest) (*pb.CheckLaunchResponse, error) {
+	snapshot, err := s.Service.PrepareLaunch(ctx, token(ctx), r.OrganizationId, app.Selection{AgentID: r.AgentId, ScenarioID: r.ScenarioId, AgentVersion: r.AgentVersion, ScenarioVersion: r.ScenarioVersion, TestOnly: r.TestOnly})
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.CheckLaunchResponse{Mode: snapshot.Scenario.Mode, Language: snapshot.Scenario.Language, AgentRevision: snapshot.AgentRevision, ScenarioRevision: snapshot.ScenarioRevision}, nil
+}

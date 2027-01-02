@@ -110,7 +110,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarioLinks", "ChangeScenarioLink", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "ArchiveAgent", "DeleteAgent", "PublishAgent", "GetAgentVersion", "RestoreAgentVersion", "Catalog", "VoiceSample", "PreviewVoice"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListLaunchOptions", "PrepareLaunch", "ListScenarioLinks", "ChangeScenarioLink", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "ArchiveAgent", "DeleteAgent", "PublishAgent", "GetAgentVersion", "RestoreAgentVersion", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					token := signedInUser(b, ctx, db, repo)
@@ -135,7 +135,7 @@ func BenchmarkPostgres(b *testing.B) {
 						return scenarioOperation(b, svc, token, o.ID, op)
 					}
 					agentService := agents.Service{Synthesizer: benchmarkSynthesizer{}, Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
-					if op == "ListScenarioLinks" || op == "ChangeScenarioLink" {
+					if op == "PrepareLaunch" || op == "ListLaunchOptions" || op == "ListScenarioLinks" || op == "ChangeScenarioLink" {
 						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}, Models: models}
 						a, err := agentService.Save(ctx, token, o.ID, agents.Agent{Title: "Shop", Speech: &agentdomain.Speech{Language: "ru", Voice: "aidar", TTS: "silero-v5-6-ru", ASR: "whisper-small", LLM: "rusmind-4.7"}})
 						if err != nil {
@@ -150,6 +150,24 @@ func BenchmarkPostgres(b *testing.B) {
 							draft, err = svc.Create(ctx, token, o.ID, "order-confirmation", "Shop", "")
 							if err != nil {
 								b.Fatal(err)
+							}
+						}
+						if op == "PrepareLaunch" || op == "ListLaunchOptions" {
+							if err := svc.ChangeLink(ctx, token, o.ID, a.ID, draft.ID, "connect"); err != nil {
+								b.Fatal(err)
+							}
+							if op == "ListLaunchOptions" {
+								return func() error { _, err := svc.ListLaunchOptions(ctx, token, o.ID, a.ID, ""); return err }
+							}
+							if _, err := agentService.Publish(ctx, token, o.ID, a.ID, a.Revision, ""); err != nil {
+								b.Fatal(err)
+							}
+							if _, err := svc.Publish(ctx, token, o.ID, draft.ID, draft.Revision, ""); err != nil {
+								b.Fatal(err)
+							}
+							return func() error {
+								_, err := svc.PrepareLaunch(ctx, token, o.ID, scenarios.Selection{AgentID: a.ID, ScenarioID: draft.ID, AgentVersion: 1, ScenarioVersion: 1})
+								return err
 							}
 						}
 						action := "connect"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LaunchCheck from '../components/cabinet/LaunchCheck.vue'
 import ScenarioLinks from '../components/cabinet/ScenarioLinks.vue'
 import ArchiveActions from '../components/cabinet/ArchiveActions.vue'
 import DraftStatus from '../components/cabinet/DraftStatus.vue'
@@ -489,6 +490,12 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
         :scenario-id="page"
         :editable="editable"
         :disabled="dirty || saving || conflict !== undefined"
+      />
+      <LaunchCheck
+        v-if="scenario && scenario.status !== 'archived'"
+        :org="id"
+        :scenario-id="page"
+        :version="(last ?? scenario).version"
       />
       <ScenarioPublication
         v-if="current"

@@ -19,6 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	ScenarioService_ListLaunchOptions_FullMethodName      = "/platform.v1.ScenarioService/ListLaunchOptions"
+	ScenarioService_CheckLaunch_FullMethodName            = "/platform.v1.ScenarioService/CheckLaunch"
 	ScenarioService_ListScenarioLinks_FullMethodName      = "/platform.v1.ScenarioService/ListScenarioLinks"
 	ScenarioService_ChangeScenarioLink_FullMethodName     = "/platform.v1.ScenarioService/ChangeScenarioLink"
 	ScenarioService_ListScenarios_FullMethodName          = "/platform.v1.ScenarioService/ListScenarios"
@@ -39,6 +41,8 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type ScenarioServiceClient interface {
+	ListLaunchOptions(ctx context.Context, in *ListLaunchOptionsRequest, opts ...grpc.CallOption) (*ListLaunchOptionsResponse, error)
+	CheckLaunch(ctx context.Context, in *CheckLaunchRequest, opts ...grpc.CallOption) (*CheckLaunchResponse, error)
 	ListScenarioLinks(ctx context.Context, in *ListScenarioLinksRequest, opts ...grpc.CallOption) (*ListScenarioLinksResponse, error)
 	ChangeScenarioLink(ctx context.Context, in *ChangeScenarioLinkRequest, opts ...grpc.CallOption) (*ChangeScenarioLinkResponse, error)
 	ListScenarios(ctx context.Context, in *ListScenariosRequest, opts ...grpc.CallOption) (*ListScenariosResponse, error)
@@ -61,6 +65,26 @@ type scenarioServiceClient struct {
 
 func NewScenarioServiceClient(cc grpc.ClientConnInterface) ScenarioServiceClient {
 	return &scenarioServiceClient{cc}
+}
+
+func (c *scenarioServiceClient) ListLaunchOptions(ctx context.Context, in *ListLaunchOptionsRequest, opts ...grpc.CallOption) (*ListLaunchOptionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListLaunchOptionsResponse)
+	err := c.cc.Invoke(ctx, ScenarioService_ListLaunchOptions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *scenarioServiceClient) CheckLaunch(ctx context.Context, in *CheckLaunchRequest, opts ...grpc.CallOption) (*CheckLaunchResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckLaunchResponse)
+	err := c.cc.Invoke(ctx, ScenarioService_CheckLaunch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *scenarioServiceClient) ListScenarioLinks(ctx context.Context, in *ListScenarioLinksRequest, opts ...grpc.CallOption) (*ListScenarioLinksResponse, error) {
@@ -207,6 +231,8 @@ func (c *scenarioServiceClient) DeleteScenario(ctx context.Context, in *DeleteSc
 // All implementations must embed UnimplementedScenarioServiceServer
 // for forward compatibility.
 type ScenarioServiceServer interface {
+	ListLaunchOptions(context.Context, *ListLaunchOptionsRequest) (*ListLaunchOptionsResponse, error)
+	CheckLaunch(context.Context, *CheckLaunchRequest) (*CheckLaunchResponse, error)
 	ListScenarioLinks(context.Context, *ListScenarioLinksRequest) (*ListScenarioLinksResponse, error)
 	ChangeScenarioLink(context.Context, *ChangeScenarioLinkRequest) (*ChangeScenarioLinkResponse, error)
 	ListScenarios(context.Context, *ListScenariosRequest) (*ListScenariosResponse, error)
@@ -231,6 +257,12 @@ type ScenarioServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedScenarioServiceServer struct{}
 
+func (UnimplementedScenarioServiceServer) ListLaunchOptions(context.Context, *ListLaunchOptionsRequest) (*ListLaunchOptionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListLaunchOptions not implemented")
+}
+func (UnimplementedScenarioServiceServer) CheckLaunch(context.Context, *CheckLaunchRequest) (*CheckLaunchResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckLaunch not implemented")
+}
 func (UnimplementedScenarioServiceServer) ListScenarioLinks(context.Context, *ListScenarioLinksRequest) (*ListScenarioLinksResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListScenarioLinks not implemented")
 }
@@ -292,6 +324,42 @@ func RegisterScenarioServiceServer(s grpc.ServiceRegistrar, srv ScenarioServiceS
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&ScenarioService_ServiceDesc, srv)
+}
+
+func _ScenarioService_ListLaunchOptions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListLaunchOptionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ScenarioServiceServer).ListLaunchOptions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ScenarioService_ListLaunchOptions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ScenarioServiceServer).ListLaunchOptions(ctx, req.(*ListLaunchOptionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ScenarioService_CheckLaunch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckLaunchRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ScenarioServiceServer).CheckLaunch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ScenarioService_CheckLaunch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ScenarioServiceServer).CheckLaunch(ctx, req.(*CheckLaunchRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _ScenarioService_ListScenarioLinks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -553,6 +621,14 @@ var ScenarioService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "platform.v1.ScenarioService",
 	HandlerType: (*ScenarioServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListLaunchOptions",
+			Handler:    _ScenarioService_ListLaunchOptions_Handler,
+		},
+		{
+			MethodName: "CheckLaunch",
+			Handler:    _ScenarioService_CheckLaunch_Handler,
+		},
 		{
 			MethodName: "ListScenarioLinks",
 			Handler:    _ScenarioService_ListScenarioLinks_Handler,

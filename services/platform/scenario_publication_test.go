@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"sync"
@@ -8,6 +9,9 @@ import (
 	"time"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
+	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/application"
+	agentdomain "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
+	agentpg "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/repository/postgres"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/dbscope"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/repository/postgres"
@@ -100,6 +104,12 @@ func TestPostgresScenarioPublication(t *testing.T) {
 		t.Fatal("the call did not receive the released graph")
 	}
 
+	draftSelection := scenarios.Selection{ScenarioID: shop.ID, TestOnly: true}
+	beforeEdit, err := svc.PrepareLaunch(ctx, token, org.ID, draftSelection)
+	if err != nil || beforeEdit.ScenarioRevision != shop.Revision {
+		t.Fatal("initial test snapshot", err)
+	}
+
 	// A second release leaves v1, its graph and its calls as they were.
 	texts := domain.Order().Texts()
 	texts.Greeting = "Другое приветствие"
@@ -114,6 +124,55 @@ func TestPostgresScenarioPublication(t *testing.T) {
 	if graphOf(org.ID, shop.Published.GraphID) != v1 || graphOf(org.ID, second.Published.GraphID) == v1 {
 		t.Fatal("publishing v2 changed v1 or reused its graph")
 	}
+	afterEdit, err := svc.PrepareLaunch(ctx, token, org.ID, draftSelection)
+	if err != nil || afterEdit.ScenarioRevision != edited.Revision || afterEdit.Scenario.Mode != "hybrid" {
+		t.Fatal("new test snapshot", err)
+	}
+	if beforeEdit.Scenario.Mode != "scripted" || !bytes.Equal(beforeEdit.Scenario.Graph, shop.Graph) || bytes.Equal(beforeEdit.Scenario.Graph, afterEdit.Scenario.Graph) {
+		t.Fatal("test snapshot changed with the draft")
+	}
+	t.Run("launch versions", func(t *testing.T) {
+		models, err := loadCatalog("", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc.Models = models
+		agentService := agents.Service{Repository: agentpg.Repository{Sessions: repo, Now: time.Now}, Models: models}
+		a, err := agentService.Save(ctx, token, org.ID, agents.Agent{Title: "Shop", Name: "Анна", Speech: &agentdomain.Speech{Language: "ru", Voice: "aidar", TTS: "silero-v5-6-ru", ASR: "whisper-small", LLM: "rusmind-4.7"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := agentService.Publish(ctx, token, org.ID, a.ID, a.Revision, ""); err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.ChangeLink(ctx, token, org.ID, a.ID, shop.ID, "connect"); err != nil {
+			t.Fatal(err)
+		}
+		a.Name = "Мария"
+		if _, err := agentService.Save(ctx, token, org.ID, a); err != nil {
+			t.Fatal(err)
+		}
+		q := scenarios.Selection{AgentID: a.ID, ScenarioID: shop.ID, AgentVersion: 1, ScenarioVersion: 1}
+		for i, m := range models {
+			if m.ID == a.Speech.LLM {
+				models[i].UnavailableReason = "Профилактика"
+			}
+		}
+		pinned, err := svc.PrepareLaunch(ctx, token, org.ID, q)
+		if err != nil || pinned.Agent.Name != "Анна" || pinned.GraphID != shop.Published.GraphID || pinned.Scenario.Mode != "scripted" {
+			t.Fatal("published pair", err)
+		}
+		q.TestOnly = true
+		q.AgentVersion = 0
+		mixed, err := svc.PrepareLaunch(ctx, token, org.ID, q)
+		if err != nil || mixed.Agent.Name != "Мария" || mixed.AgentRevision != 2 || mixed.GraphID != pinned.GraphID {
+			t.Fatal("mixed snapshot", err)
+		}
+		q.AgentVersion, q.ScenarioVersion = 1, 2
+		if _, err := svc.PrepareLaunch(ctx, token, org.ID, q); err != scenarios.Incompatibility("Модель rusmind-4.7 недоступна. Профилактика") {
+			t.Fatal("Hybrid must recheck the pinned LLM", err)
+		}
+	})
 	var modes []string
 	err = inOrganization(org.ID, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT array_agg(configuration->>'Mode' ORDER BY number) FROM scenario_versions WHERE scenario_id=$1`, shop.ID).Scan(&modes)
@@ -142,6 +201,9 @@ func TestPostgresScenarioPublication(t *testing.T) {
 		action := "unarchive_scenario"
 		if archived {
 			action = "archive_scenario"
+			if _, err := svc.PrepareLaunch(ctx, token, org.ID, draftSelection); err != scenarios.ErrNotFound {
+				t.Fatal("archived scenario test", err)
+			}
 		}
 		events := scenarioEvents(t, ctx, sessions, token, org.ID, shop.ID, action)
 		if len(events) != 1 || events[0] != 2 {

@@ -8,6 +8,15 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1";
 
 service ScenarioService {
+  rpc ListLaunchOptions(ListLaunchOptionsRequest) returns (ListLaunchOptionsResponse) {
+    option (google.api.http) = {get: "/api/v1/organizations/{organization_id}/launch-options"};
+  }
+  rpc CheckLaunch(CheckLaunchRequest) returns (CheckLaunchResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/launch-check"
+      body: "*"
+    };
+  }
   rpc ListScenarioLinks(ListScenarioLinksRequest) returns (ListScenarioLinksResponse) {
     option (google.api.http) = {get: "/api/v1/organizations/{organization_id}/scenario-links"};
   }
@@ -360,3 +369,43 @@ message ChangeScenarioLinkRequest {
 }
 
 message ChangeScenarioLinkResponse {}
+
+// Supply exactly one parent ID.
+message ListLaunchOptionsRequest {
+  string organization_id = 1;
+  string agent_id = 2;
+  string scenario_id = 3;
+}
+
+message LaunchOption {
+  string agent_id = 1;
+  string scenario_id = 2;
+  string agent_title = 3;
+  string scenario_title = 4;
+  int32 agent_version = 5;
+  int32 scenario_version = 6;
+  bool is_default = 7;
+}
+
+message ListLaunchOptionsResponse {
+  repeated LaunchOption options = 1;
+  bool can_test_drafts = 2;
+}
+
+// Explicit positive version numbers pin publications. Only tests allow
+// zero (saved draft) or an omitted agent (scenario logic only).
+message CheckLaunchRequest {
+  string organization_id = 1;
+  string agent_id = 2;
+  string scenario_id = 3;
+  int32 agent_version = 4;
+  int32 scenario_version = 5;
+  bool test_only = 6;
+}
+
+message CheckLaunchResponse {
+  string mode = 1;
+  string language = 2;
+  int32 agent_revision = 3;
+  int32 scenario_revision = 4;
+}

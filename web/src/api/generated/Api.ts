@@ -86,6 +86,20 @@ export interface ScenarioServiceChangeScenarioLinkBody {
   action?: string;
 }
 
+/**
+ * Explicit positive version numbers pin publications. Only tests allow
+ * zero (saved draft) or an omitted agent (scenario logic only).
+ */
+export interface ScenarioServiceCheckLaunchBody {
+  agentId?: string;
+  scenarioId?: string;
+  /** @format int32 */
+  agentVersion?: number;
+  /** @format int32 */
+  scenarioVersion?: number;
+  testOnly?: boolean;
+}
+
 export interface ScenarioServiceCreateScenarioBody {
   templateId?: string;
   title?: string;
@@ -270,6 +284,15 @@ export type V1ChangePasswordResponse = object;
 
 export type V1ChangeScenarioLinkResponse = object;
 
+export interface V1CheckLaunchResponse {
+  mode?: string;
+  language?: string;
+  /** @format int32 */
+  agentRevision?: number;
+  /** @format int32 */
+  scenarioRevision?: number;
+}
+
 export interface V1CreateAgentResponse {
   agent?: V1Agent;
 }
@@ -358,6 +381,18 @@ export interface V1Invitation {
   expiresAt?: string;
 }
 
+export interface V1LaunchOption {
+  agentId?: string;
+  scenarioId?: string;
+  agentTitle?: string;
+  scenarioTitle?: string;
+  /** @format int32 */
+  agentVersion?: number;
+  /** @format int32 */
+  scenarioVersion?: number;
+  isDefault?: boolean;
+}
+
 export type V1LeaveOrganizationResponse = object;
 
 export interface V1ListAgentsResponse {
@@ -375,6 +410,11 @@ export interface V1ListIncomingInvitationsResponse {
 
 export interface V1ListInvitationsResponse {
   invitations?: V1Invitation[];
+}
+
+export interface V1ListLaunchOptionsResponse {
+  options?: V1LaunchOption[];
+  canTestDrafts?: boolean;
 }
 
 export interface V1ListMembersResponse {
@@ -1618,6 +1658,50 @@ export class Api<
       this.request<V1ResendInvitationResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/invitations/${invitationId}/resend`,
         method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceCheckLaunch
+     * @request POST:/api/v1/organizations/{organizationId}/launch-check
+     */
+    scenarioServiceCheckLaunch: (
+      organizationId: string,
+      body: ScenarioServiceCheckLaunchBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1CheckLaunchResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/launch-check`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceListLaunchOptions
+     * @request GET:/api/v1/organizations/{organizationId}/launch-options
+     */
+    scenarioServiceListLaunchOptions: (
+      organizationId: string,
+      query?: {
+        agentId?: string;
+        scenarioId?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ListLaunchOptionsResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/launch-options`,
+        method: "GET",
+        query: query,
         format: "json",
         ...params,
       }),

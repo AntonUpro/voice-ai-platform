@@ -123,6 +123,14 @@ func (c Catalog) Incompatibility(s *Speech, language string, requireLLM bool) st
 	if s.Language != language {
 		return "Язык агента не совпадает с языком сценария (" + language + ")"
 	}
+	for _, m := range c {
+		if m.UnavailableReason == "" {
+			continue
+		}
+		if (m.Kind == ASR && m.ID == s.ASR) || (m.Kind == TTS && m.ID == s.TTS) || (requireLLM && m.Kind == LLM && m.ID == s.LLM) {
+			return "Модель " + m.ID + " недоступна. " + m.UnavailableReason
+		}
+	}
 	if _, ok := c.SynthesisModel(*s); !ok {
 		return "Проверьте доступность модели синтеза, голоса и параметров речи"
 	}

@@ -1165,6 +1165,86 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/launch-check": {
+      "post": {
+        "operationId": "ScenarioService_CheckLaunch",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CheckLaunchResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScenarioServiceCheckLaunchBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/launch-options": {
+      "get": {
+        "operationId": "ScenarioService_ListLaunchOptions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListLaunchOptionsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "agentId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "scenarioId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/leave": {
       "post": {
         "operationId": "IdentityService_LeaveOrganization",
@@ -2428,6 +2508,29 @@
         }
       }
     },
+    "ScenarioServiceCheckLaunchBody": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "scenarioId": {
+          "type": "string"
+        },
+        "agentVersion": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "scenarioVersion": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "testOnly": {
+          "type": "boolean"
+        }
+      },
+      "description": "Explicit positive version numbers pin publications. Only tests allow\nzero (saved draft) or an omitted agent (scenario logic only)."
+    },
     "ScenarioServiceCreateScenarioBody": {
       "type": "object",
       "properties": {
@@ -2811,6 +2914,25 @@
     "v1ChangeScenarioLinkResponse": {
       "type": "object"
     },
+    "v1CheckLaunchResponse": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "agentRevision": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "scenarioRevision": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
     "v1CreateAgentResponse": {
       "type": "object",
       "properties": {
@@ -2990,6 +3112,34 @@
         }
       }
     },
+    "v1LaunchOption": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "scenarioId": {
+          "type": "string"
+        },
+        "agentTitle": {
+          "type": "string"
+        },
+        "scenarioTitle": {
+          "type": "string"
+        },
+        "agentVersion": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "scenarioVersion": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "isDefault": {
+          "type": "boolean"
+        }
+      }
+    },
     "v1LeaveOrganizationResponse": {
       "type": "object"
     },
@@ -3041,6 +3191,21 @@
             "type": "object",
             "$ref": "#/definitions/v1Invitation"
           }
+        }
+      }
+    },
+    "v1ListLaunchOptionsResponse": {
+      "type": "object",
+      "properties": {
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1LaunchOption"
+          }
+        },
+        "canTestDrafts": {
+          "type": "boolean"
         }
       }
     },

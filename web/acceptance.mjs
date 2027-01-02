@@ -1144,9 +1144,39 @@ async function checkLinks(anna, boris, admin, viewer) {
   await change(admin, a, x, 'set_default')
   await tab.reload()
   await see(panel, 'По умолчанию')
+  const check = async (page, org, data, status = 200) => {
+    const response = await post(page, api(org) + '/launch-check', data)
+    assert.equal(response.status(), status)
+    return response.json()
+  }
+  const release = async (path, expectedRevision = 1) => {
+    assert.equal((await post(admin, path + '/publish', { expectedRevision })).status(), 200)
+  }
+  const pair = { agentId: a, scenarioId: x }
+  await check(admin, anna.id, pair, 400)
+  const draft = await check(admin, anna.id, { ...pair, testOnly: true })
+  assert.equal(draft.agentRevision, 1)
+  assert.equal(draft.scenarioRevision, 1)
+  await check(admin, anna.id, { scenarioId: x, testOnly: true })
+  await release(base + '/agents/' + a)
+  await release(base + '/scenarios/' + x)
+  const published = { ...pair, agentVersion: 1, scenarioVersion: 1 }
+  await check(admin, anna.id, { ...published, agentId: foreign }, 404)
+  await check(admin, anna.id, { ...published, scenarioVersion: 2 }, 404)
+  await tab.getByText('Конфигурация запуска', { exact: true }).click()
+  await button(tab, 'Проверить конфигурацию').click()
+  await tab.getByText(/Пара готова к запуску · Агент v1, сценарий v1/).waitFor()
+  await tab.getByRole('combobox', { name: 'Версия сценария', exact: true }).selectOption('0')
+  await button(tab, 'Проверить конфигурацию').click()
+  await tab.getByText(/Доступно для теста · Агент v1, сценарий · черновик 1/).waitFor()
+  for (const archived of [true, false]) {
+    assert.equal((await post(admin, base + '/agents/' + a + '/archive', { archived })).status(), 200)
+    await check(admin, anna.id, published, archived ? 404 : 200)
+  }
   await button(panel.locator('.row').filter({ hasText: 'Общий сценарий' }), 'Отключить').click()
   await see(panel, 'Подключённые сценарии · 1')
   await counts(1, 1)
+  await check(admin, anna.id, published, 404)
   assert.ok((await links()).every((l) => !l.isDefault))
   const { agent } = await read('/agents/' + a)
   const { scenario } = await read('/scenarios/' + x)
@@ -1166,7 +1196,30 @@ async function checkLinks(anna, boris, admin, viewer) {
   )
   await tab.close()
   console.log('Scenario links, counters, concurrent default and audit passed')
-  return denied
+  const otherBase = api(boris.id)
+  const agentPath = otherBase + '/agents/' + foreign
+  await change(admin, foreign, other, 'connect', 200, otherBase + '/scenario-links')
+  const listOptions = async () =>
+    (await (await viewer.request.get(otherBase + '/launch-options?agentId=' + foreign)).json()).options ?? []
+  assert.equal((await listOptions()).length, 0)
+  await release(agentPath)
+  await release(otherBase + '/scenarios/' + other)
+  const first = { ...published, agentId: foreign, scenarioId: other }
+  await check(viewer, boris.id, first)
+  await check(viewer, boris.id, { ...first, testOnly: true, agentVersion: 0 }, 403)
+  assert.equal((await admin.request.put(agentPath, {
+    headers, data: { title: 'Чужой агент', speech, name: 'Мария', expectedRevision: 1 },
+  })).status(), 200)
+  await check(viewer, boris.id, first)
+  await release(agentPath, 2)
+  assert.equal((await listOptions())[0].agentVersion, 2)
+  await check(viewer, boris.id, first, 404)
+  await check(viewer, boris.id, { ...first, agentVersion: 2 })
+  console.log('Launch checks, drafts, default pair and viewer isolation passed')
+  return async () => {
+    await denied()
+    await check(viewer, boris.id, first)
+  }
 }
 
 async function checkArchive(tab, url, kind, foreign) {

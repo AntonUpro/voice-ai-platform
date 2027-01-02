@@ -18,9 +18,10 @@ import (
 
 // store keeps drafts per organization, so another organization sees none of them.
 type store struct {
-	pairs  []application.Link
-	action string
-	drafts map[string]map[string]application.Draft
+	snapshot application.LaunchSnapshot
+	pairs    []application.Link
+	action   string
+	drafts   map[string]map[string]application.Draft
 	// versions are keyed by scenario, which is unique across organizations here.
 	versions    map[string][]application.Version
 	publishFail error
@@ -667,4 +668,46 @@ func TestLinkCompatibilityBeforeAndDuringConnect(t *testing.T) {
 	if err := svc.ChangeLink(t.Context(), "", "org", agent, scenario, "disconnect"); err != nil || db.action != "disconnect" {
 		t.Fatal("cannot disconnect incompatible pair", err)
 	}
+}
+
+func (v view) LaunchOptions(context.Context, string, string, bool) ([]application.LaunchOption, error) {
+	return nil, nil
+}
+func (v view) LoadLaunch(context.Context, application.Selection, bool) (application.LaunchSnapshot, error) {
+	return v.store.snapshot, nil
+}
+
+func TestPrepareLaunch(t *testing.T) {
+	db := newStore()
+	svc := db.Service()
+	svc.Models = agents.Catalog{
+		{ID: "asr", Kind: agents.ASR, Language: "ru"},
+		{ID: "tts", Kind: agents.TTS, Language: "ru", Voices: []agents.Voice{{ID: "voice"}}},
+		{ID: "llm", Kind: agents.LLM, Language: "ru", UnavailableReason: "Плановые работы"},
+		{ID: "other", Kind: agents.LLM, Language: "ru"},
+	}
+	q := application.Selection{AgentID: "11111111-1111-4111-8111-111111111111", ScenarioID: "22222222-2222-4222-8222-222222222222", AgentVersion: 1, ScenarioVersion: 2}
+	db.snapshot.Scenario.Language = "ru"
+	db.snapshot.Scenario.Mode = "scripted"
+	db.snapshot.Agent.Speech = &agents.Speech{Language: "ru", ASR: "asr", TTS: "tts", Voice: "voice", LLM: "llm"}
+	check := func(org, want string) {
+		t.Helper()
+		out, err := svc.PrepareLaunch(t.Context(), "", org, q)
+		if want == "" {
+			if err != nil || out.Agent.Speech.LLM != "llm" {
+				t.Fatal(out, err)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), want) || out.Agent.Speech != nil {
+			t.Fatal(out, err)
+		}
+	}
+	check("viewer", "")
+	db.snapshot.Scenario.Mode = "hybrid"
+	check("operator", "Плановые работы")
+	db.snapshot.Scenario.Language = "en"
+	check("operator", "Язык")
+	q.AgentVersion = 0
+	check("operator", application.ErrInvalid.Error())
+	q.TestOnly = true
+	check("viewer", identity.ErrForbidden.Error())
 }

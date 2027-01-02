@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LaunchCheck from '../components/cabinet/LaunchCheck.vue'
 import ScenarioLinks from '../components/cabinet/ScenarioLinks.vue'
 import ArchiveActions from '../components/cabinet/ArchiveActions.vue'
 import DraftStatus from '../components/cabinet/DraftStatus.vue'
@@ -264,6 +265,7 @@ function submit() {
         :editable="editable"
         :disabled="dirty || saving || conflict !== undefined"
       />
+      <LaunchCheck v-if="agent && agent.status !== 'archived'" :org="id" :agent-id="page" />
       <AgentPublication
         v-if="agent"
         :org="id"
