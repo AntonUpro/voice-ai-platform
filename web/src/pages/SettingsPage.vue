@@ -117,7 +117,7 @@ function remove() {
       </div>
     </template>
     <template v-if="role === 'owner'">
-      <UiForm v-if="admins.length" submit-label="Предложить передачу" @submit="propose">
+      <UiForm v-if="admins.length" class="compact-form" submit-label="Предложить передачу" @submit="propose">
         <p>
           У администратора будет 24 часа на ответ. Новое предложение отменяет предыдущее. После
           принятия вы станете администратором.

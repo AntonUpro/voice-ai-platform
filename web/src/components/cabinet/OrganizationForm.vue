@@ -26,17 +26,20 @@ function submit() {
 </script>
 <template>
   <UiForm
+    class="paired-form"
     :submit-label="organization ? 'Сохранить настройки' : 'Создать организацию'"
     @submit="submit"
   >
-    <UiField
-      v-model="name"
-      label="Название организации"
-      name="organization"
-      required
-      pattern=".*\S.*"
-    />
-    <UiField v-model="timezone" label="Часовой пояс" name="timezone" list="zones" required />
+    <div class="field-pair">
+      <UiField
+        v-model="name"
+        label="Название организации"
+        name="organization"
+        required
+        pattern=".*\S.*"
+      />
+      <UiField v-model="timezone" label="Часовой пояс" name="timezone" list="zones" required />
+    </div>
     <datalist id="zones">
       <option v-for="zone in zones" :key="zone" :value="zone" />
     </datalist>

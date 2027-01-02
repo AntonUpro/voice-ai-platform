@@ -205,21 +205,23 @@ function submit() {
       >
       <UiForm
         v-if="editable"
-        class="panel"
+        class="panel paired-form"
         submit-label="Сохранить черновик"
         :busy="saving"
         :disabled="conflict !== undefined"
         @submit="submit"
       >
-        <UiField
-          v-model="title"
-          name="title"
-          maxlength="256"
-          label="Название в кабинете"
-          required
-          pattern=".*\S.*"
-        />
-        <UiField v-model="name" name="name" maxlength="256" label="Имя агента в разговоре" />
+        <div class="field-pair">
+          <UiField
+            v-model="title"
+            name="title"
+            maxlength="256"
+            label="Название в кабинете"
+            required
+            pattern=".*\S.*"
+          />
+          <UiField v-model="name" name="name" maxlength="256" label="Имя агента в разговоре" />
+        </div>
         <label
           >Описание<textarea
             v-model="description"

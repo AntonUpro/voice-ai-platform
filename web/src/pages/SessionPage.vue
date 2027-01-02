@@ -357,7 +357,7 @@ onUnmounted(() => {
   font-size: 13px;
 }
 .workspace .panel {
-  padding: clamp(14px, 2.5vw, 28px);
+  padding: clamp(14px, 2.5vw, 24px);
   margin: 18px 0;
   border: 1px solid #ffffff17;
   border-radius: 14px;
@@ -379,8 +379,24 @@ onUnmounted(() => {
   font-weight: 700;
 }
 .workspace form {
-  max-width: 560px;
   grid-template-columns: minmax(0, 1fr);
+}
+.workspace .compact-form,
+.workspace .danger form {
+  grid-template-columns: minmax(0, 560px);
+}
+.workspace .paired-form {
+  container-type: inline-size;
+}
+.workspace form .field-pair {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 720px) {
+  .workspace form .field-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .workspace select {
   display: block;

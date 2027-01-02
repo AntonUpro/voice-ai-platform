@@ -113,8 +113,8 @@ nav [aria-current='page'] {
 }
 main {
   margin: 0 auto;
-  width: min(100%, 1100px);
-  padding: clamp(24px, 4vw, 60px);
+  width: min(100%, 1600px);
+  padding: clamp(24px, 4vw, 60px) 32px;
 }
 @media (max-width: 800px) {
   .cabinet {

@@ -56,7 +56,7 @@ function remove(member: Member) {
 <template>
   <h1>Сотрудники</h1>
   <UiTable
-    class="panel"
+    class="panel members"
     label="Участники"
     :columns="['Участник', 'Роль', 'Действия']"
     :rows="rows"
@@ -81,11 +81,13 @@ function remove(member: Member) {
         <template v-else>{{ roles[row.role] }}</template>
       </td>
       <td>
-        <UiButton v-if="choices.includes(row.role)" @click="removing = row">Исключить</UiButton>
+        <UiButton v-if="choices.includes(row.role)" class="remove" @click="removing = row">
+          Исключить
+        </UiButton>
       </td>
     </template>
   </UiTable>
-  <section class="panel">
+  <section class="panel invitation">
     <h2>Пригласить сотрудника</h2>
     <UiForm submit-label="Пригласить" @submit="invite">
       <UiField v-model="email" label="Email" type="email" name="email" required />
@@ -135,13 +137,60 @@ function remove(member: Member) {
   >
 </template>
 <style scoped>
-@media (min-width: 601px) {
-  td:nth-child(2) {
-    width: 40%;
+.members,
+.invitation {
+  container-type: inline-size;
+}
+.remove {
+  color: #ffaca8;
+  border-color: #ef817c66;
+}
+.invitation label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.invitation select {
+  font-weight: 400;
+}
+@container (min-width: 720px) {
+  .invitation form {
+    grid-template-columns: minmax(0, 1fr) 240px auto;
+    align-items: end;
   }
-  td:last-child {
-    width: 1%;
+  .invitation :deep(input),
+  .invitation select {
+    height: 44px;
+    margin-bottom: 0;
+  }
+}
+@media (min-width: 601px) {
+  .members :deep(table) {
+    table-layout: fixed;
+  }
+  .members :deep(th),
+  .members td {
+    padding-block: 8px;
+  }
+  .members :deep(th:nth-child(2)) {
+    width: 180px;
+  }
+  .members :deep(th:last-child),
+  .members td:last-child {
+    width: 120px;
     white-space: nowrap;
+    text-align: right;
+  }
+  .members select {
+    margin: 0;
+  }
+  @container (min-width: 720px) {
+    .members :deep(th:nth-child(2)) {
+      width: 240px;
+    }
+    .members :deep(th:last-child),
+    .members td:last-child {
+      width: 150px;
+    }
   }
 }
 @media (max-width: 600px) {

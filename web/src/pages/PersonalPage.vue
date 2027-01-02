@@ -45,7 +45,7 @@ function leave(org: Organization) {
   <template v-if="route.name === 'profile'">
     <h1>Профиль</h1>
     <UiForm
-      class="panel"
+      class="panel compact-form"
       submit-label="Сохранить имя"
       @submit="
         run(() => identity.identityServiceUpdateProfile({ name: name.trim() }), 'Имя сохранено')

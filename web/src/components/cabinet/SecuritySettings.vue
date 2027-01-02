@@ -49,7 +49,7 @@ function deleteAccount() {
 </script>
 
 <template>
-  <UiForm class="panel" submit-label="Изменить пароль" @submit="changePassword">
+  <UiForm class="panel compact-form" submit-label="Изменить пароль" @submit="changePassword">
     <h2>Смена пароля</h2>
     <UiField
       v-model="currentPassword"
