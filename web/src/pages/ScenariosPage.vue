@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScenarioLinks from '../components/cabinet/ScenarioLinks.vue'
 import ArchiveActions from '../components/cabinet/ArchiveActions.vue'
 import DraftStatus from '../components/cabinet/DraftStatus.vue'
 import { copyTitle, useDraft } from '../components/cabinet/useDraft'
@@ -481,6 +482,14 @@ function comparison(scenario?: V1Scenario): Record<string, unknown> {
           </template>
         </template>
       </section>
+      <ScenarioLinks
+        v-if="scenario.status !== 'archived'"
+        :key="revision"
+        :org="id"
+        :scenario-id="page"
+        :editable="editable"
+        :disabled="dirty || saving || conflict !== undefined"
+      />
       <ScenarioPublication
         v-if="current"
         :org="id"

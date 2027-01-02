@@ -70,7 +70,7 @@ func behaviorMessage(b domain.Behavior) *pb.AgentBehavior {
 }
 
 func agent(a app.Agent) *pb.Agent {
-	out := &pb.Agent{Id: a.ID, Title: a.Title, Description: a.Description, Name: a.Name, Speech: speechMessage(a.Speech), Behavior: behaviorMessage(a.Behavior), Status: "draft"}
+	out := &pb.Agent{Id: a.ID, ScenarioCount: a.ScenarioCount, Title: a.Title, Description: a.Description, Name: a.Name, Speech: speechMessage(a.Speech), Behavior: behaviorMessage(a.Behavior), Status: "draft"}
 	if a.Revision > 0 {
 		out.Revision = a.Revision
 		out.UpdatedAt = timestamppb.New(a.UpdatedAt)

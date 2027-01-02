@@ -112,8 +112,19 @@ func (c Catalog) SynthesisModel(s Speech) (Model, bool) {
 }
 
 func (c Catalog) Accepts(s Speech) bool {
-	if _, ok := c.SynthesisModel(s); !ok {
-		return false
+	return c.Incompatibility(&s, s.Language, true) == ""
+}
+
+// Incompatibility checks the selected providers without choosing replacements.
+func (c Catalog) Incompatibility(s *Speech, language string, requireLLM bool) string {
+	if s == nil {
+		return "Сначала настройте речь агента"
+	}
+	if s.Language != language {
+		return "Язык агента не совпадает с языком сценария (" + language + ")"
+	}
+	if _, ok := c.SynthesisModel(*s); !ok {
+		return "Проверьте доступность модели синтеза, голоса и параметров речи"
 	}
 	var asr, llm bool
 	for _, m := range c {
@@ -127,5 +138,11 @@ func (c Catalog) Accepts(s Speech) bool {
 			llm = llm || m.ID == s.LLM
 		}
 	}
-	return asr && llm
+	if !asr {
+		return "Модель распознавания недоступна или не поддерживает язык сценария"
+	}
+	if requireLLM && !llm {
+		return "Для Hybrid нужна доступная языковая модель с поддержкой языка сценария"
+	}
+	return ""
 }

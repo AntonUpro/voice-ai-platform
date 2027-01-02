@@ -217,12 +217,12 @@ async function checkScenarios(anna, boris, admin, viewer) {
     // Operators have no access to the organization directory.
     assert.deepEqual(await read(viewer, item), { ...copy, updatedBy: '' })
     assert.equal((await preview(viewer, item, {}, 1)).status(), 200)
-    const firstAgent = async (org) =>
-      (await (await admin.request.get(api(org) + '/agents')).json()).agents[0].id
+    const agentsIn = async (org) =>
+      (await (await admin.request.get(api(org) + '/agents')).json()).agents
     const values = { amount: '5', agent_name: 'Подмена' }
-    const foreign = await firstAgent(boris.id)
+    const foreign = (await agentsIn(boris.id))[0].id
     assert.equal((await preview(admin, original, values, 3, foreign)).status(), 404)
-    const own = await firstAgent(anna.id)
+    const own = (await agentsIn(anna.id)).find((a) => a.name === 'Анна').id
     const selected = await (await preview(admin, original, values, 3, own)).json()
     assert.equal(selected.replies.question, 'Анна, Anna. Подтверждаете заказ?')
     const tab = await admin.context().newPage()
@@ -236,7 +236,7 @@ async function checkScenarios(anna, boris, admin, viewer) {
     await see(tab, '21 рубль 2 копейки 2028-02-29')
     assert.equal(await field(tab, 'test-0').inputValue(), '21.02')
     await tab.close()
-    assert.equal((await (await viewer.request.get(other)).json()).scenarios[0].id, copy.id)
+    assert.ok((await (await viewer.request.get(other)).json()).scenarios.some((s) => s.id === copy.id))
     const custom = await boris.page.request.post(other, {
       headers,
       data: { templateId: 'custom', title: 'Проверка оператором' },
@@ -610,6 +610,7 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
   const { agent } = await created.json()
   const saved = await (await anna.page.request.get(agents + '/' + agent.id)).json()
   assert.deepEqual(saved.agent, {
+    scenarioCount: 0,
     published: null,
     updatedBy: 'Boris',
     updatedAt: agent.updatedAt,
@@ -1051,6 +1052,121 @@ async function checkAgents(browser, anna, boris, admin, viewer) {
     assert.equal(await button(reader, 'Сохранить черновик').count(), 0)
     console.log('Agents, audit, concurrent saves, organization and role isolation passed')
   }
+}
+
+async function checkLinks(anna, boris, admin, viewer) {
+  const headers = { Origin: origin }
+  const base = api(anna.id)
+  const url = base + '/scenario-links'
+  const post = (page, path, data) => page.request.post(path, { headers, data })
+  const create = async (kind, data, org = anna.id) => {
+    const response = await post(admin, api(org) + '/' + kind + 's', data)
+    assert.equal(response.status(), 200)
+    return (await response.json())[kind].id
+  }
+  const speech = {
+    language: 'ru',
+    voice: 'aidar',
+    asr: 'whisper-small',
+    tts: 'silero-v5-6-ru',
+    llm: 'rusmind-4.7',
+  }
+  const a = await create('agent', { title: 'Связи А', speech })
+  const b = await create('agent', { title: 'Связи Б', speech })
+  const empty = await create('agent', { title: 'Без речи' })
+  const x = await create('scenario', {
+    title: 'Общий сценарий',
+    templateId: 'order-confirmation',
+  })
+  const y = await create('scenario', {
+    title: 'Второй сценарий',
+    templateId: 'custom',
+  })
+  const foreign = await create('agent', { title: 'Чужой агент', speech }, boris.id)
+  const other = await create(
+    'scenario',
+    { title: 'Чужой сценарий', templateId: 'custom' },
+    boris.id,
+  )
+  const change = async (
+    page,
+    agentId,
+    scenarioId,
+    action = 'connect',
+    status = 200,
+    path = url,
+  ) => {
+    const r = await post(page, path, { agentId, scenarioId, action })
+    assert.equal(r.status(), status)
+  }
+  const denied = () =>
+    change(viewer, foreign, other, 'connect', 403, api(boris.id) + '/scenario-links')
+  await denied()
+  await change(admin, foreign, x, 'connect', 404)
+  await change(admin, a, other, 'connect', 404)
+  assert.equal((await admin.request.get(url + '?agentId=' + foreign)).status(), 404)
+  const tab = await admin.context().newPage()
+  const panel = tab.getByRole('region', { name: 'Связи' })
+  const open = async (path) => tab.goto('/app/organizations/' + anna.id + path)
+  await open('/scenarios/' + x)
+  await panel.getByLabel('Выберите агента').selectOption(empty)
+  await see(panel, 'Сначала настройте речь агента')
+  assert.ok(await button(panel, 'Подключить').isDisabled())
+  await change(admin, empty, x, 'connect', 400)
+  await panel.getByLabel('Выберите агента').selectOption(a)
+  await button(panel, 'Подключить').click()
+  await see(panel, 'Связи А')
+  await button(panel, 'Сделать по умолчанию').click()
+  await see(panel, 'По умолчанию')
+  await button(panel, 'Снять выбор').click()
+  await button(panel, 'Сделать по умолчанию').waitFor()
+  await change(admin, a, x)
+  await change(anna.page, b, x)
+  await open('/agents/' + a)
+  await see(panel, 'Общий сценарий')
+  await panel.getByLabel('Выберите сценарий').selectOption(y)
+  await button(panel, 'Подключить').click()
+  await see(panel, 'Подключённые сценарии · 2')
+  const read = async (path) => (await admin.request.get(base + path)).json()
+  const counts = async (expectedA, expectedX) => {
+    const { agents } = await read('/agents')
+    const { scenarios } = await read('/scenarios')
+    assert.equal(agents.find((v) => v.id === a).scenarioCount, expectedA)
+    assert.equal(agents.find((v) => v.id === b).scenarioCount, 1)
+    assert.equal(scenarios.find((v) => v.id === x).agentCount, expectedX)
+    assert.equal(scenarios.find((v) => v.id === y).agentCount, 1)
+  }
+  await counts(2, 2)
+  await Promise.all([change(admin, a, x, 'set_default'), change(anna.page, a, y, 'set_default')])
+  const links = async () =>
+    (await read('/scenario-links?agentId=' + a)).links.filter((l) => l.connected)
+  assert.equal((await links()).filter((l) => l.isDefault).length, 1)
+  await change(admin, a, x, 'set_default')
+  await tab.reload()
+  await see(panel, 'По умолчанию')
+  await button(panel.locator('.row').filter({ hasText: 'Общий сценарий' }), 'Отключить').click()
+  await see(panel, 'Подключённые сценарии · 1')
+  await counts(1, 1)
+  assert.ok((await links()).every((l) => !l.isDefault))
+  const { agent } = await read('/agents/' + a)
+  const { scenario } = await read('/scenarios/' + x)
+  assert.equal(agent.revision, 1)
+  assert.equal(scenario.revision, 1)
+  assert.equal(agent.scenarioCount, 1)
+  assert.equal(scenario.agentCount, 1)
+  const events = (await read('/audit')).events.filter(
+    (e) => e.objectId === a && e.linkedScenarioId === x,
+  )
+  for (const action of ['connect_scenario', 'clear_default_scenario', 'disconnect_scenario']) {
+    assert.equal(events.filter((e) => e.action === action).length, 1)
+  }
+  assert.ok(events.some((e) => e.action === 'set_default_scenario'))
+  assert.ok(
+    events.every((e) => e.success && e.actorId && e.occurredAt && e.organizationId === anna.id),
+  )
+  await tab.close()
+  console.log('Scenario links, counters, concurrent default and audit passed')
+  return denied
 }
 
 async function checkArchive(tab, url, kind, foreign) {
@@ -1540,12 +1656,14 @@ try {
   const checkOperatorScenarios = await checkScenarios(anna, boris, admin, viewer)
   const checkOperatorAgents = await checkAgents(browser, anna, boris, admin, viewer)
   const checkOperatorPublication = await checkScenarioPublication(anna, boris, admin, viewer)
+  const checkOperatorLinks = await checkLinks(anna, boris, admin, viewer)
   await boris.page.reload()
   await boris.page.getByLabel('Роль · ' + anna.email).selectOption('operator')
   await see(boris.page, 'Роль изменена')
   await checkOperatorScenarios()
   await checkOperatorAgents()
   await checkOperatorPublication()
+  await checkOperatorLinks()
   await checkDrafts(anna, admin)
 
   await boris.page.reload()

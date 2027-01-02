@@ -19,9 +19,9 @@ type Repository struct {
 
 func (r Repository) Check(ctx context.Context) error {
 	var ready bool
-	err := r.Sessions.DB.QueryRow(ctx, `SELECT EXISTS (SELECT FROM pg_attribute WHERE attrelid='scenarios'::regclass AND attname='archived' AND NOT attisdropped) AND row_security_active('scenarios') AND row_security_active('scenario_drafts') AND row_security_active('scenario_versions') AND (SELECT count(*) FROM pg_attribute WHERE attrelid='scenario_drafts'::regclass AND attname IN ('variables','source','editor'))=3`).Scan(&ready)
+	err := r.Sessions.DB.QueryRow(ctx, `SELECT EXISTS (SELECT FROM pg_attribute WHERE attrelid='scenarios'::regclass AND attname='archived' AND NOT attisdropped) AND row_security_active('scenario_links') AND row_security_active('scenarios') AND row_security_active('scenario_drafts') AND row_security_active('scenario_versions') AND (SELECT count(*) FROM pg_attribute WHERE attrelid='scenario_drafts'::regclass AND attname IN ('variables','source','editor'))=3`).Scan(&ready)
 	if err != nil || !ready {
-		return errors.New("scenarios require migration 025 and active row security")
+		return errors.New("scenarios require migration 026 and active row security")
 	}
 	return nil
 }
@@ -52,6 +52,9 @@ func (d drafts) CreateWithAudit(ctx context.Context, a app.Draft) (app.Draft, er
 
 const mode = `coalesce(graph->>'mode','scripted')`
 
+const agentCount = `(SELECT count(*) FROM scenario_links l JOIN agents a ON (a.organization_id,a.id)=(l.organization_id,l.agent_id)
+ WHERE (l.organization_id,l.scenario_id)=(s.organization_id,s.id) AND NOT a.archived)`
+
 const selectScenarios = ` FROM scenarios s JOIN scenario_drafts d
  ON (s.organization_id,s.id)=(d.organization_id,d.scenario_id)
  WHERE s.organization_id=$1`
@@ -64,7 +67,7 @@ func (d drafts) List(ctx context.Context, archived bool) ([]app.Summary, error) 
  EXISTS (SELECT FROM scenario_versions v
  WHERE (v.organization_id,v.scenario_id,v.number)=(s.organization_id,s.id,s.published_number)
  AND (d.source IS NOT NULL OR d.graph IS DISTINCT FROM v.configuration->'Graph'
- OR d.variables IS DISTINCT FROM v.configuration->'Variables'))`+selectScenarios+" AND s.archived=$2 ORDER BY s.title,s.id", d.org, archived)
+ OR d.variables IS DISTINCT FROM v.configuration->'Variables')),`+agentCount+selectScenarios+" AND s.archived=$2 ORDER BY s.title,s.id", d.org, archived)
 	if err != nil {
 		return nil, err
 	}
@@ -73,8 +76,8 @@ func (d drafts) List(ctx context.Context, archived bool) ([]app.Summary, error) 
 
 func (d drafts) Get(ctx context.Context, id string) (app.Draft, error) {
 	var a app.Draft
-	err := d.tx.QueryRow(ctx, `SELECT s.id::text,s.title,s.template_id,d.revision,d.updated_at,coalesce((SELECT name FROM organization_members() WHERE user_id=d.updated_by),''),d.graph,d.editor,d.source,d.variables,coalesce(d.graph->>'mode','scripted'),`+publishedVersion+",s.archived"+selectScenarios+" AND s.id=$2", d.org, id).
-		Scan(&a.ID, &a.Title, &a.TemplateID, &a.Revision, &a.UpdatedAt, &a.UpdatedBy, &a.Graph, &a.Editor, &a.Source, &a.Variables, &a.Mode, &a.Version, &a.Published, &a.Archived)
+	err := d.tx.QueryRow(ctx, `SELECT s.id::text,s.title,s.template_id,d.revision,d.updated_at,coalesce((SELECT name FROM organization_members() WHERE user_id=d.updated_by),''),d.graph,d.editor,d.source,d.variables,coalesce(d.graph->>'mode','scripted'),`+publishedVersion+",s.archived,"+agentCount+selectScenarios+" AND s.id=$2", d.org, id).
+		Scan(&a.ID, &a.Title, &a.TemplateID, &a.Revision, &a.UpdatedAt, &a.UpdatedBy, &a.Graph, &a.Editor, &a.Source, &a.Variables, &a.Mode, &a.Version, &a.Published, &a.Archived, &a.AgentCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, app.ErrNotFound
 	}

@@ -1619,6 +1619,85 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/scenario-links": {
+      "get": {
+        "operationId": "ScenarioService_ListScenarioLinks",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListScenarioLinksResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "agentId",
+            "description": "Specify exactly one side to list connected and available counterparts.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "scenarioId",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      },
+      "post": {
+        "operationId": "ScenarioService_ChangeScenarioLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ChangeScenarioLinkResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ScenarioServiceChangeScenarioLinkBody"
+            }
+          }
+        ],
+        "tags": [
+          "ScenarioService"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/scenarios": {
       "get": {
         "operationId": "ScenarioService_ListScenarios",
@@ -2334,6 +2413,21 @@
         }
       }
     },
+    "ScenarioServiceChangeScenarioLinkBody": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "scenarioId": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string",
+          "description": "connect, disconnect, set_default or clear_default."
+        }
+      }
+    },
     "ScenarioServiceCreateScenarioBody": {
       "type": "object",
       "properties": {
@@ -2537,6 +2631,10 @@
         },
         "hasUnpublishedChanges": {
           "type": "boolean"
+        },
+        "scenarioCount": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -2687,6 +2785,9 @@
         "objectVersion": {
           "type": "integer",
           "format": "int32"
+        },
+        "linkedScenarioId": {
+          "type": "string"
         }
       }
     },
@@ -2705,6 +2806,9 @@
       }
     },
     "v1ChangePasswordResponse": {
+      "type": "object"
+    },
+    "v1ChangeScenarioLinkResponse": {
       "type": "object"
     },
     "v1CreateAgentResponse": {
@@ -2960,6 +3064,18 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1Organization"
+          }
+        }
+      }
+    },
+    "v1ListScenarioLinksResponse": {
+      "type": "object",
+      "properties": {
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ScenarioLink"
           }
         }
       }
@@ -3358,6 +3474,32 @@
           "type": "string"
         },
         "message": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ScenarioLink": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "scenarioId": {
+          "type": "string"
+        },
+        "agentTitle": {
+          "type": "string"
+        },
+        "scenarioTitle": {
+          "type": "string"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "incompatibility": {
           "type": "string"
         }
       }

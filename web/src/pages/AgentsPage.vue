@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScenarioLinks from '../components/cabinet/ScenarioLinks.vue'
 import ArchiveActions from '../components/cabinet/ArchiveActions.vue'
 import DraftStatus from '../components/cabinet/DraftStatus.vue'
 import { copyTitle, useDraft } from '../components/cabinet/useDraft'
@@ -180,6 +181,7 @@ function submit() {
               ?.voices?.find((v) => v.id === item.speech?.voice)?.name ?? item.speech.voice
           }}
         </p>
+        <p v-if="role !== 'viewer'">Сценариев · {{ item.scenarioCount ?? 0 }}</p>
         <small v-if="item.description">{{ item.description }}</small>
       </RouterLink>
     </div>
@@ -254,6 +256,14 @@ function submit() {
         />
         <AgentBehavior :model-value="agent?.behavior ?? {}" readonly />
       </section>
+      <ScenarioLinks
+        v-if="agent && role !== 'viewer' && agent.status !== 'archived'"
+        :key="last?.revision"
+        :org="id"
+        :agent-id="page"
+        :editable="editable"
+        :disabled="dirty || saving || conflict !== undefined"
+      />
       <AgentPublication
         v-if="agent"
         :org="id"

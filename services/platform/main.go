@@ -148,7 +148,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	grpcServer := grpc.NewServer()
-	platformv1.RegisterScenarioServiceServer(grpcServer, &scenariogrpc.Server{Service: scenarios.Service{Repository: scenarioRepo}})
+	platformv1.RegisterScenarioServiceServer(grpcServer, &scenariogrpc.Server{Service: scenarios.Service{Repository: scenarioRepo, Models: models}})
 	platformv1.RegisterAgentServiceServer(grpcServer, &agentgrpc.Server{Service: agents.Service{Repository: agentRepo, Models: models, Synthesizer: silero.Client{URL: env("SPEECH_URL", "http://127.0.0.1:18089")}}})
 	platformv1.RegisterIdentityServiceServer(grpcServer, &identitygrpc.Server{Registration: registration, Sessions: sessions, Passwords: passwords, Staff: staff})
 	platformv1.RegisterSystemServiceServer(grpcServer, &systemServer{db: db})

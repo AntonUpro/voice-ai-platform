@@ -26,10 +26,11 @@ type Agent struct {
 	Revision                     int32
 	Speech                       *agents.Speech
 	agents.Behavior
-	UpdatedAt time.Time
-	UpdatedBy string
-	Published *Version
-	Archived  bool
+	UpdatedAt     time.Time
+	UpdatedBy     string
+	Published     *Version
+	Archived      bool
+	ScenarioCount int32
 }
 
 type Repository interface {

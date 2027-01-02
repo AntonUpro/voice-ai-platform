@@ -8,6 +8,15 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/AntonUpro/voice-ai-platform/proto/gen/go/platform/v1;platformv1";
 
 service ScenarioService {
+  rpc ListScenarioLinks(ListScenarioLinksRequest) returns (ListScenarioLinksResponse) {
+    option (google.api.http) = {get: "/api/v1/organizations/{organization_id}/scenario-links"};
+  }
+  rpc ChangeScenarioLink(ChangeScenarioLinkRequest) returns (ChangeScenarioLinkResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/organizations/{organization_id}/scenario-links"
+      body: "*"
+    };
+  }
   rpc ListScenarios(ListScenariosRequest) returns (ListScenariosResponse) {
     option (google.api.http) = {get: "/api/v1/organizations/{organization_id}/scenarios"};
   }
@@ -320,3 +329,34 @@ message DeleteScenarioRequest {
 }
 
 message DeleteScenarioResponse {}
+
+message ListScenarioLinksRequest {
+  string organization_id = 1;
+  // Specify exactly one side to list connected and available counterparts.
+  string agent_id = 2;
+  string scenario_id = 3;
+}
+
+message ListScenarioLinksResponse {
+  repeated ScenarioLink links = 1;
+}
+
+message ScenarioLink {
+  string agent_id = 1;
+  string scenario_id = 2;
+  string agent_title = 3;
+  string scenario_title = 4;
+  bool connected = 5;
+  bool is_default = 6;
+  string incompatibility = 7;
+}
+
+message ChangeScenarioLinkRequest {
+  string organization_id = 1;
+  string agent_id = 2;
+  string scenario_id = 3;
+  // connect, disconnect, set_default or clear_default.
+  string action = 4;
+}
+
+message ChangeScenarioLinkResponse {}

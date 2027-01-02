@@ -11,6 +11,7 @@ import (
 
 	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
 	"github.com/AntonUpro/voice-ai-platform/internal/organization"
+	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	roles "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/domain"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/domain"
@@ -27,9 +28,10 @@ type Summary struct {
 	ID, Title, TemplateID, Mode string
 	Revision                    int32
 	// Version is the published number, zero before the first publication.
-	Version  int32
-	Archived bool
-	Changed  bool
+	Version    int32
+	Archived   bool
+	Changed    bool
+	AgentCount int32
 }
 
 // Draft keeps the graph as stored. Source is set while the editor text is not a
@@ -79,6 +81,7 @@ type Repository interface {
 }
 
 type Drafts interface {
+	Links
 	SetArchivedWithAudit(context.Context, string, bool) error
 	DeleteWithAudit(context.Context, string) error
 	List(context.Context, bool) ([]Summary, error)
@@ -91,7 +94,10 @@ type Drafts interface {
 	PublishWithAudit(context.Context, Draft, Configuration, string) (Draft, error)
 }
 
-type Service struct{ Repository Repository }
+type Service struct {
+	Repository Repository
+	Models     agents.Catalog
+}
 
 func validTitle(title string) bool {
 	return title != "" && !strings.ContainsRune(title, 0) && utf8.RuneCountInString(title) <= 256
@@ -177,6 +183,7 @@ func (s Service) Duplicate(ctx context.Context, token, org, id, title string, sn
 				return err
 			}
 		}
+		copy.AgentCount = 0
 		copy.ID, copy.Title = "", title
 		copy.Version, copy.Published, copy.Archived, copy.Changed = 0, nil, false, false
 		out, err = d.CreateWithAudit(ctx, copy)

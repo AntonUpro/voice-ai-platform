@@ -3562,15 +3562,16 @@ type AuditEvent struct {
 	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	OrganizationId string                 `protobuf:"bytes,2,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
 	// Empty for a deleted account or a system action.
-	ActorId       string                 `protobuf:"bytes,3,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
-	Action        string                 `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
-	ObjectType    string                 `protobuf:"bytes,5,opt,name=object_type,json=objectType,proto3" json:"object_type,omitempty"`
-	ObjectId      string                 `protobuf:"bytes,6,opt,name=object_id,json=objectId,proto3" json:"object_id,omitempty"`
-	OccurredAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
-	Success       bool                   `protobuf:"varint,8,opt,name=success,proto3" json:"success,omitempty"`
-	ObjectVersion *int32                 `protobuf:"varint,9,opt,name=object_version,json=objectVersion,proto3,oneof" json:"object_version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ActorId          string                 `protobuf:"bytes,3,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	Action           string                 `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
+	ObjectType       string                 `protobuf:"bytes,5,opt,name=object_type,json=objectType,proto3" json:"object_type,omitempty"`
+	ObjectId         string                 `protobuf:"bytes,6,opt,name=object_id,json=objectId,proto3" json:"object_id,omitempty"`
+	OccurredAt       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	Success          bool                   `protobuf:"varint,8,opt,name=success,proto3" json:"success,omitempty"`
+	ObjectVersion    *int32                 `protobuf:"varint,9,opt,name=object_version,json=objectVersion,proto3,oneof" json:"object_version,omitempty"`
+	LinkedScenarioId *string                `protobuf:"bytes,10,opt,name=linked_scenario_id,json=linkedScenarioId,proto3,oneof" json:"linked_scenario_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AuditEvent) Reset() {
@@ -3664,6 +3665,13 @@ func (x *AuditEvent) GetObjectVersion() int32 {
 		return *x.ObjectVersion
 	}
 	return 0
+}
+
+func (x *AuditEvent) GetLinkedScenarioId() string {
+	if x != nil && x.LinkedScenarioId != nil {
+		return *x.LinkedScenarioId
+	}
+	return ""
 }
 
 var File_platform_v1_identity_proto protoreflect.FileDescriptor
@@ -3855,7 +3863,7 @@ const file_platform_v1_identity_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tR\tpageToken\"r\n" +
 	"\x17ListAuditEventsResponse\x12/\n" +
 	"\x06events\x18\x01 \x03(\v2\x17.platform.v1.AuditEventR\x06events\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xcc\x02\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x96\x03\n" +
 	"\n" +
 	"AuditEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
@@ -3868,8 +3876,11 @@ const file_platform_v1_identity_proto_rawDesc = "" +
 	"\voccurred_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"occurredAt\x12\x18\n" +
 	"\asuccess\x18\b \x01(\bR\asuccess\x12*\n" +
-	"\x0eobject_version\x18\t \x01(\x05H\x00R\robjectVersion\x88\x01\x01B\x11\n" +
-	"\x0f_object_version2\xea*\n" +
+	"\x0eobject_version\x18\t \x01(\x05H\x00R\robjectVersion\x88\x01\x01\x121\n" +
+	"\x12linked_scenario_id\x18\n" +
+	" \x01(\tH\x01R\x10linkedScenarioId\x88\x01\x01B\x11\n" +
+	"\x0f_object_versionB\x15\n" +
+	"\x13_linked_scenario_id2\xea*\n" +
 	"\x0fIdentityService\x12\x93\x01\n" +
 	"\x0fListAuditEvents\x12#.platform.v1.ListAuditEventsRequest\x1a$.platform.v1.ListAuditEventsResponse\"5\x82\xd3\xe4\x93\x02/\x12-/api/v1/organizations/{organization_id}/audit\x12\x82\x01\n" +
 	"\rDeleteAccount\x12!.platform.v1.DeleteAccountRequest\x1a\".platform.v1.DeleteAccountResponse\"*\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/api/v1/identity/delete-account\x12\x87\x01\n" +

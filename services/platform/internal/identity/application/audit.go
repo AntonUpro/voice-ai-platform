@@ -19,6 +19,7 @@ type AuditEvent struct {
 	OccurredAt                                                time.Time
 	Success                                                   bool
 	ObjectVersion                                             *int32
+	LinkedScenarioID                                          *string
 }
 
 type AuditPage struct {

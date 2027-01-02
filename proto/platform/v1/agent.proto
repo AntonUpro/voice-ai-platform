@@ -86,6 +86,7 @@ message Agent {
   string updated_by = 10;
   AgentVersion published = 11;
   optional bool has_unpublished_changes = 12;
+  int32 scenario_count = 13;
 }
 
 message AgentVersion {

@@ -38,6 +38,7 @@ type Agent struct {
 	UpdatedBy             string        `protobuf:"bytes,10,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
 	Published             *AgentVersion `protobuf:"bytes,11,opt,name=published,proto3" json:"published,omitempty"`
 	HasUnpublishedChanges *bool         `protobuf:"varint,12,opt,name=has_unpublished_changes,json=hasUnpublishedChanges,proto3,oneof" json:"has_unpublished_changes,omitempty"`
+	ScenarioCount         int32         `protobuf:"varint,13,opt,name=scenario_count,json=scenarioCount,proto3" json:"scenario_count,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -154,6 +155,13 @@ func (x *Agent) GetHasUnpublishedChanges() bool {
 		return *x.HasUnpublishedChanges
 	}
 	return false
+}
+
+func (x *Agent) GetScenarioCount() int32 {
+	if x != nil {
+		return x.ScenarioCount
+	}
+	return 0
 }
 
 type AgentVersion struct {
@@ -1923,7 +1931,7 @@ var File_platform_v1_agent_proto protoreflect.FileDescriptor
 
 const file_platform_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x17platform/v1/agent.proto\x12\vplatform.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xed\x03\n" +
+	"\x17platform/v1/agent.proto\x12\vplatform.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x94\x04\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -1939,7 +1947,8 @@ const file_platform_v1_agent_proto_rawDesc = "" +
 	"updated_by\x18\n" +
 	" \x01(\tR\tupdatedBy\x127\n" +
 	"\tpublished\x18\v \x01(\v2\x19.platform.v1.AgentVersionR\tpublished\x12;\n" +
-	"\x17has_unpublished_changes\x18\f \x01(\bH\x00R\x15hasUnpublishedChanges\x88\x01\x01B\x1a\n" +
+	"\x17has_unpublished_changes\x18\f \x01(\bH\x00R\x15hasUnpublishedChanges\x88\x01\x01\x12%\n" +
+	"\x0escenario_count\x18\r \x01(\x05R\rscenarioCountB\x1a\n" +
 	"\x18_has_unpublished_changes\"\x95\x02\n" +
 	"\fAgentVersion\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x12\n" +

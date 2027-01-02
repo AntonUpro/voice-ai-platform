@@ -110,7 +110,7 @@ func BenchmarkPostgres(b *testing.B) {
 		repo := postgres.Sessions{DB: db}
 		sessions := identity.Sessions{Repository: repo, Now: time.Now}
 		staff := identity.Staff{Sessions: &sessions, Queue: mail.New(nil, nil, time.Minute, time.Now), Origin: "https://example.invalid", DailyLimit: 100000}
-		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "ArchiveAgent", "DeleteAgent", "PublishAgent", "GetAgentVersion", "RestoreAgentVersion", "Catalog", "VoiceSample", "PreviewVoice"} {
+		for _, op := range []string{"Create", "List", "Get", "Update", "Members", "Invite", "Audit", "ListScenarioLinks", "ChangeScenarioLink", "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "ListAgents", "GetAgent", "CreateAgent", "UpdateAgent", "ArchiveAgent", "DeleteAgent", "PublishAgent", "GetAgentVersion", "RestoreAgentVersion", "Catalog", "VoiceSample", "PreviewVoice"} {
 			b.Run(op, func(b *testing.B) {
 				measure(b, &queries, func() operation {
 					token := signedInUser(b, ctx, db, repo)
@@ -135,6 +135,41 @@ func BenchmarkPostgres(b *testing.B) {
 						return scenarioOperation(b, svc, token, o.ID, op)
 					}
 					agentService := agents.Service{Synthesizer: benchmarkSynthesizer{}, Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}
+					if op == "ListScenarioLinks" || op == "ChangeScenarioLink" {
+						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}, Models: models}
+						a, err := agentService.Save(ctx, token, o.ID, agents.Agent{Title: "Shop", Speech: &agentdomain.Speech{Language: "ru", Voice: "aidar", TTS: "silero-v5-6-ru", ASR: "whisper-small", LLM: "rusmind-4.7"}})
+						if err != nil {
+							b.Fatal(err)
+						}
+						var draft scenarios.Draft
+						count := 1
+						if op == "ListScenarioLinks" {
+							count = 100
+						}
+						for range count {
+							draft, err = svc.Create(ctx, token, o.ID, "order-confirmation", "Shop", "")
+							if err != nil {
+								b.Fatal(err)
+							}
+						}
+						action := "connect"
+						return func() error {
+							if op == "ListScenarioLinks" {
+								links, err := svc.ListLinks(ctx, token, o.ID, a.ID, "")
+								if err == nil && len(links) != count {
+									b.Fatal("missing link options")
+								}
+								return err
+							}
+							err := svc.ChangeLink(ctx, token, o.ID, a.ID, draft.ID, action)
+							if action == "connect" {
+								action = "disconnect"
+							} else {
+								action = "connect"
+							}
+							return err
+						}
+					}
 					if op == "ArchiveAgent" || op == "DeleteAgent" || op == "PublishAgent" || op == "GetAgentVersion" || op == "RestoreAgentVersion" {
 						// Include a warmup and allow any worker to take all iterations.
 						// Prepare each draft and any required publication outside the timed section.

@@ -29,7 +29,10 @@ func token(ctx context.Context) string {
 }
 
 func rpcError(err error) error {
+	var reason app.Incompatibility
 	switch {
+	case errors.As(err, &reason):
+		return status.Error(codes.FailedPrecondition, reason.Error())
 	case errors.Is(err, identity.ErrUnauthorized):
 		return status.Error(codes.Unauthenticated, "authentication required")
 	case errors.Is(err, identity.ErrForbidden):
@@ -55,7 +58,7 @@ func summary(a app.Summary) *pb.Scenario {
 	if a.Archived {
 		status = "archived"
 	}
-	return &pb.Scenario{Id: a.ID, Title: a.Title, TemplateId: a.TemplateID, Mode: a.Mode, Revision: a.Revision, Version: a.Version, Status: status}
+	return &pb.Scenario{Id: a.ID, AgentCount: a.AgentCount, Title: a.Title, TemplateId: a.TemplateID, Mode: a.Mode, Revision: a.Revision, Version: a.Version, Status: status}
 }
 
 func variableMessages(variables []dialogue.Variable) *pb.ScenarioVariables {
@@ -259,4 +262,23 @@ func (s *Server) DeleteScenario(ctx context.Context, r *pb.DeleteScenarioRequest
 		return nil, rpcError(err)
 	}
 	return &pb.DeleteScenarioResponse{}, nil
+}
+
+func (s *Server) ListScenarioLinks(ctx context.Context, r *pb.ListScenarioLinksRequest) (*pb.ListScenarioLinksResponse, error) {
+	links, err := s.Service.ListLinks(ctx, token(ctx), r.OrganizationId, r.AgentId, r.ScenarioId)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	out := &pb.ListScenarioLinksResponse{}
+	for _, l := range links {
+		out.Links = append(out.Links, &pb.ScenarioLink{AgentId: l.AgentID, ScenarioId: l.ScenarioID, AgentTitle: l.AgentTitle, ScenarioTitle: l.ScenarioTitle, Connected: l.Connected, IsDefault: l.Default, Incompatibility: l.Incompatibility})
+	}
+	return out, nil
+}
+
+func (s *Server) ChangeScenarioLink(ctx context.Context, r *pb.ChangeScenarioLinkRequest) (*pb.ChangeScenarioLinkResponse, error) {
+	if err := s.Service.ChangeLink(ctx, token(ctx), r.OrganizationId, r.AgentId, r.ScenarioId, r.Action); err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.ChangeScenarioLinkResponse{}, nil
 }

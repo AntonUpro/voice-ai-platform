@@ -74,3 +74,46 @@ BEGIN
         RAISE EXCEPTION 'scenario visible outside organization scope';
     END IF;
 END $$;
+
+-- Under voice_app, both references must include the organization.
+BEGIN;
+SET LOCAL app.organization_id = '11111111-1111-4111-8111-111111111111';
+INSERT INTO scenario_links
+SELECT s.organization_id,a.id,s.id,true FROM scenarios s JOIN agents a USING (organization_id);
+DO $$
+DECLARE
+    link scenario_links;
+    other_id uuid;
+    other_org uuid := '22222222-2222-4222-8222-222222222222';
+    local_agent uuid;
+    local_scenario uuid;
+BEGIN
+    SELECT * INTO STRICT link FROM scenario_links;
+    INSERT INTO scenarios(organization_id,title,template_id)
+    VALUES (link.organization_id,'Other','custom') RETURNING id INTO other_id;
+    BEGIN
+        INSERT INTO scenario_links VALUES (link.organization_id,link.agent_id,other_id,true);
+        RAISE EXCEPTION 'second default accepted';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+    PERFORM set_config('app.organization_id','22222222-2222-4222-8222-222222222222',true);
+    IF EXISTS (SELECT FROM scenario_links) THEN RAISE EXCEPTION 'foreign link visible'; END IF;
+    BEGIN
+        INSERT INTO scenario_links VALUES (link.organization_id,link.agent_id,other_id,false);
+        RAISE EXCEPTION 'foreign link accepted';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    INSERT INTO agents(organization_id,title) VALUES (other_org,'Local') RETURNING id INTO local_agent;
+    INSERT INTO scenarios(organization_id,title,template_id) VALUES (other_org,'Local','custom') RETURNING id INTO local_scenario;
+    BEGIN
+        INSERT INTO scenario_links VALUES (other_org,local_agent,link.scenario_id,false);
+        RAISE EXCEPTION 'foreign scenario accepted';
+    EXCEPTION WHEN foreign_key_violation THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO scenario_links VALUES (other_org,link.agent_id,local_scenario,false);
+        RAISE EXCEPTION 'foreign agent accepted';
+    EXCEPTION WHEN foreign_key_violation THEN NULL;
+    END;
+END $$;
+ROLLBACK;

@@ -43,7 +43,9 @@ type drafts struct {
 
 const selectAgents = `SELECT a.id::text,a.title,d.name,a.description,d.revision,d.speech,
  d.allow_interruption,d.response_timeout_seconds,d.max_duration_minutes,d.classification_context,d.updated_at,coalesce(author.name,''),
- v.configuration || jsonb_build_object('Number',v.number,'Comment',v.comment,'PublishedAt',v.published_at,'Author',v.author_name),a.archived
+ v.configuration || jsonb_build_object('Number',v.number,'Comment',v.comment,'PublishedAt',v.published_at,'Author',v.author_name),a.archived,
+ (SELECT count(*) FROM scenario_links l JOIN scenarios s ON (s.organization_id,s.id)=(l.organization_id,l.scenario_id)
+ WHERE (l.organization_id,l.agent_id)=(a.organization_id,a.id) AND NOT s.archived)
  FROM agents a JOIN agent_drafts d ON (d.organization_id,d.agent_id)=(a.organization_id,a.id)
  LEFT JOIN organization_members() author ON author.user_id=d.updated_by
  LEFT JOIN agent_versions v ON (v.organization_id,v.agent_id,v.number)=(a.organization_id,a.id,a.published_number)
@@ -60,7 +62,7 @@ func (d drafts) List(ctx context.Context, archived bool) ([]app.Agent, error) {
 func (d drafts) Get(ctx context.Context, id string) (app.Agent, error) {
 	var a app.Agent
 	err := d.tx.QueryRow(ctx, selectAgents+" AND a.id=$2", d.org, id).Scan(&a.ID, &a.Title, &a.Name, &a.Description, &a.Revision, &a.Speech,
-		&a.AllowInterruption, &a.ResponseTimeoutSeconds, &a.MaxDurationMinutes, &a.ClassificationContext, &a.UpdatedAt, &a.UpdatedBy, &a.Published, &a.Archived)
+		&a.AllowInterruption, &a.ResponseTimeoutSeconds, &a.MaxDurationMinutes, &a.ClassificationContext, &a.UpdatedAt, &a.UpdatedBy, &a.Published, &a.Archived, &a.ScenarioCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, app.ErrNotFound
 	}

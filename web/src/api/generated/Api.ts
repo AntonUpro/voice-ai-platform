@@ -79,6 +79,13 @@ export interface IdentityServiceUpdateOrganizationBody {
   timezone?: string;
 }
 
+export interface ScenarioServiceChangeScenarioLinkBody {
+  agentId?: string;
+  scenarioId?: string;
+  /** connect, disconnect, set_default or clear_default. */
+  action?: string;
+}
+
 export interface ScenarioServiceCreateScenarioBody {
   templateId?: string;
   title?: string;
@@ -178,6 +185,8 @@ export interface V1Agent {
   updatedBy?: string;
   published?: V1AgentVersion;
   hasUnpublishedChanges?: boolean;
+  /** @format int32 */
+  scenarioCount?: number;
 }
 
 /** Omitted fields keep their values on update and use platform defaults on creation. */
@@ -247,6 +256,7 @@ export interface V1AuditEvent {
   success?: boolean;
   /** @format int32 */
   objectVersion?: number;
+  linkedScenarioId?: string;
 }
 
 export type V1ChangeMemberRoleResponse = object;
@@ -257,6 +267,8 @@ export interface V1ChangePasswordRequest {
 }
 
 export type V1ChangePasswordResponse = object;
+
+export type V1ChangeScenarioLinkResponse = object;
 
 export interface V1CreateAgentResponse {
   agent?: V1Agent;
@@ -371,6 +383,10 @@ export interface V1ListMembersResponse {
 
 export interface V1ListOrganizationsResponse {
   organizations?: V1Organization[];
+}
+
+export interface V1ListScenarioLinksResponse {
+  links?: V1ScenarioLink[];
 }
 
 export interface V1ListScenariosResponse {
@@ -558,6 +574,16 @@ export interface V1ScenarioDiagnostic {
   step?: string;
   field?: string;
   message?: string;
+}
+
+export interface V1ScenarioLink {
+  agentId?: string;
+  scenarioId?: string;
+  agentTitle?: string;
+  scenarioTitle?: string;
+  connected?: boolean;
+  isDefault?: boolean;
+  incompatibility?: string;
 }
 
 export interface V1ScenarioResult {
@@ -1842,6 +1868,51 @@ export class Api<
       this.request<V1RestoreOrganizationResponse, RpcStatus>({
         path: `/api/v1/organizations/${organizationId}/restore`,
         method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceListScenarioLinks
+     * @request GET:/api/v1/organizations/{organizationId}/scenario-links
+     */
+    scenarioServiceListScenarioLinks: (
+      organizationId: string,
+      query?: {
+        /** Specify exactly one side to list connected and available counterparts. */
+        agentId?: string;
+        scenarioId?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ListScenarioLinksResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenario-links`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ScenarioService
+     * @name ScenarioServiceChangeScenarioLink
+     * @request POST:/api/v1/organizations/{organizationId}/scenario-links
+     */
+    scenarioServiceChangeScenarioLink: (
+      organizationId: string,
+      body: ScenarioServiceChangeScenarioLinkBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<V1ChangeScenarioLinkResponse, RpcStatus>({
+        path: `/api/v1/organizations/${organizationId}/scenario-links`,
+        method: "POST",
+        body: body,
+        type: ContentType.Json,
         format: "json",
         ...params,
       }),

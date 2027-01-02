@@ -6,6 +6,10 @@ defineProps<{ audit: V1ListAuditEventsResponse; page: number }>()
 defineEmits<{ change: [token?: string] }>()
 
 const actions: Record<string, string> = {
+  connect_scenario: 'Подключение сценария',
+  disconnect_scenario: 'Отключение сценария',
+  set_default_scenario: 'Выбор сценария по умолчанию',
+  clear_default_scenario: 'Снятие выбора сценария по умолчанию',
   create_scenario: 'Создание сценария',
   archive_agent: 'Архивирование агента',
   unarchive_agent: 'Возврат агента из архива',
@@ -67,7 +71,10 @@ const objects: Record<string, string> = {
         <small>{{ event.actorId ? 'Автор · ' + event.actorId : 'Автор не указан' }}</small>
         <small
           >{{ objects[event.objectType ?? ''] ?? event.objectType }} · {{ event.objectId
-          }}<template v-if="event.objectVersion"> · v{{ event.objectVersion }}</template></small
+          }}<template v-if="event.objectVersion"> · v{{ event.objectVersion }}</template>
+          <template v-if="event.linkedScenarioId">
+            · Сценарий · {{ event.linkedScenarioId }}</template
+          ></small
         >
       </div>
     </article>

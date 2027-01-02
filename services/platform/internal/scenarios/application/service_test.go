@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/AntonUpro/voice-ai-platform/internal/dialogue"
+	agents "github.com/AntonUpro/voice-ai-platform/services/platform/internal/agents/domain"
 	identity "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/application"
 	roles "github.com/AntonUpro/voice-ai-platform/services/platform/internal/identity/domain"
 	"github.com/AntonUpro/voice-ai-platform/services/platform/internal/scenarios/application"
@@ -17,6 +18,8 @@ import (
 
 // store keeps drafts per organization, so another organization sees none of them.
 type store struct {
+	pairs  []application.Link
+	action string
 	drafts map[string]map[string]application.Draft
 	// versions are keyed by scenario, which is unique across organizations here.
 	versions    map[string][]application.Version
@@ -612,5 +615,56 @@ func TestArchivePreservesUnpublishedSourceAndBlocksPreview(t *testing.T) {
 	got, err := s.Get(ctx, "", "org", draft.ID)
 	if err != nil || got.Archived || got.Version != 1 || got.Revision != edited.Revision || got.Source == nil || *got.Source != "{" || !got.HasUnpublishedChanges() {
 		t.Fatal("lost unpublished source", err)
+	}
+}
+
+func (v view) Pairs(context.Context, string, string) ([]application.Link, error) {
+	return v.store.pairs, nil
+}
+func (v view) ChangeLinkWithAudit(_ context.Context, _ application.Link, action string) error {
+	v.store.action = action
+	return nil
+}
+
+func TestLinkCompatibilityBeforeAndDuringConnect(t *testing.T) {
+	const agent = "11111111-1111-4111-8111-111111111111"
+	const scenario = "22222222-2222-4222-8222-222222222222"
+	speech := &agents.Speech{Language: "ru", ASR: "asr", TTS: "tts", Voice: "voice", LLM: "private"}
+	db := &store{pairs: []application.Link{{AgentID: agent, ScenarioID: scenario, Speech: speech, Mode: "hybrid"}}}
+	svc := db.Service()
+	svc.Models = agents.Catalog{
+		{ID: "asr", Kind: agents.ASR, Language: "ru"},
+		{ID: "tts", Kind: agents.TTS, Language: "ru", Voices: []agents.Voice{{ID: "voice"}}},
+		{ID: "private", Kind: agents.LLM, Language: "ru", Organizations: []string{"other"}},
+	}
+	check := func(want string) {
+		t.Helper()
+		db.action = ""
+		links, err := svc.ListLinks(t.Context(), "", "org", agent, "")
+		if err != nil || len(links) != 1 || !strings.Contains(links[0].Incompatibility, want) {
+			t.Fatal(links, err)
+		}
+		err = svc.ChangeLink(t.Context(), "", "org", agent, scenario, "connect")
+		if want == "" {
+			if err != nil || db.action != "connect" || links[0].Incompatibility != "" {
+				t.Fatal(links, err)
+			}
+		} else if err != application.Incompatibility(links[0].Incompatibility) || db.action != "" {
+			t.Fatal("unexpected write or mismatch", err)
+		}
+	}
+	check("Hybrid")
+	db.pairs[0].Mode = "scripted"
+	check("")
+	speech.Language = "en"
+	check("Язык")
+	speech.Language = "ru"
+	speech.ASR = "missing"
+	check("распознавания")
+	speech.Voice = "missing"
+	check("синтеза")
+	db.pairs[0].Connected = true
+	if err := svc.ChangeLink(t.Context(), "", "org", agent, scenario, "disconnect"); err != nil || db.action != "disconnect" {
+		t.Fatal("cannot disconnect incompatible pair", err)
 	}
 }
