@@ -58,18 +58,24 @@ type SimulationSnapshot struct {
 	Model, Instructions string
 }
 
+const SimulationIdleTimeout = 30 * time.Minute
+
 type Simulation struct {
-	Snapshot SimulationSnapshot
-	Progress Progress
+	UpdatedAt time.Time
+	Snapshot  SimulationSnapshot
+	Progress  Progress
 }
 
 // Progress embeds the original position so sessions created before event IDs
 // were introduced still resume from the same node.
 type Progress struct {
 	dialogue.Position
-	Number       uint32
-	Finished     bool
-	Events       map[string]Receipt
+	Number   uint32
+	Finished bool
+	Events   map[string]Receipt
+	// Before the first event and for legacy clients there is no receipt.
+	LastText     string `json:",omitempty"`
+	LastIntent   string `json:",omitempty"`
 	Pending, Key string
 	Deadline     time.Time
 	Trace        []SimulationTrace
@@ -135,10 +141,10 @@ type Receipt struct {
 
 // Simulations are visible only to their initiator in the current organization.
 type Simulations interface {
-	CreateSimulation(context.Context, SimulationSnapshot, Progress) (string, error)
+	CreateSimulation(context.Context, Simulation, int) (string, error)
 	// LockSimulation serializes events of one test until the transaction ends.
 	LockSimulation(context.Context, string) (Simulation, error)
-	SaveSimulation(context.Context, string, Progress) error
+	SaveSimulation(context.Context, string, Progress, time.Time) error
 	RecordClassification(context.Context, string, int) error
 	DeleteSimulation(context.Context, string) error
 }
@@ -172,7 +178,7 @@ func (s Service) StartSimulation(ctx context.Context, token, org string, q Selec
 			return out, nil, ErrInvalid
 		}
 	}
-	err := s.Repository.WithOrganization(ctx, token, org, false, func(role roles.Role, d Drafts) error {
+	err := s.Repository.WithOrganization(ctx, token, org, true, func(role roles.Role, d Drafts) error {
 		launch, err := s.prepare(ctx, org, role, d, q)
 		if err != nil {
 			return err
@@ -210,8 +216,8 @@ func (s Service) StartSimulation(ctx context.Context, token, org string, q Selec
 			return nil
 		}
 		step := scenario.Start()
-		progress := Progress{Position: step.Position()}
 		out = state(step)
+		progress := Progress{Position: step.Position(), LastText: out.Text, LastIntent: out.Intent}
 		if viewDebug {
 			progress.Trace = []SimulationTrace{{
 				Step: step.NodeID(), Outcome: string(step.Outcome), Source: sourceStart,
@@ -221,7 +227,11 @@ func (s Service) StartSimulation(ctx context.Context, token, org string, q Selec
 			out.Debug = debugState(snapshot, progress)
 		}
 		if !step.Done() {
-			out.ID, err = d.CreateSimulation(ctx, snapshot, progress)
+			limit := s.SimulationLimit
+			if limit <= 0 {
+				limit = 5
+			}
+			out.ID, err = d.CreateSimulation(ctx, Simulation{Snapshot: snapshot, Progress: progress, UpdatedAt: s.now()}, limit)
 		}
 		return err
 	})
@@ -250,36 +260,29 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 		wait := false
 		viewDebug := false
 		err := s.Repository.WithOrganization(ctx, token, org, false, func(role roles.Role, d Drafts) error {
-			if !role.Allows(roles.SimulateText) {
-				return identity.ErrForbidden
-			}
-			if !organization.ValidID(id) {
-				return ErrNotFound
-			}
-			current, err := d.LockSimulation(ctx, id)
+			current, err := s.lockSimulation(ctx, role, d, id)
 			if err != nil {
 				return err
 			}
 			snap, p := current.Snapshot, current.Progress
 			viewDebug = role.Allows(roles.ViewDrafts)
-			if !viewDebug && (snap.Drafts || !snap.Synthetic) {
-				return identity.ErrForbidden
+			conflict := func() error {
+				out = current.latest(id)
+				return ErrEventConflict
 			}
 			if receipt, ok := p.Events[e.ID]; ok {
 				if receipt.Key != key {
-					return ErrEventConflict
+					return conflict()
 				}
 				out = receipt.State
 				return nil
 			}
-			if p.Finished {
-				return ErrNotFound
-			}
+
 			if e.ID == "" && (snap.Model != "" || p.Events != nil || e.Position != 0) {
 				return ErrInvalid
 			}
-			if e.ID != "" && p.Number != e.Position {
-				return ErrEventConflict
+			if p.Finished || (e.ID != "" && p.Number != e.Position) {
+				return conflict()
 			}
 			scenario, problem := snap.prepare()
 			if problem != nil {
@@ -305,9 +308,9 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 					p.Key = key
 					p.Deadline = s.now().Add(time.Minute)
 					request = &classification{model: snap.Model, instructions: snap.Instructions, question: step.Question()}
-					return d.SaveSimulation(ctx, id, p)
+					return d.SaveSimulation(ctx, id, p, s.now())
 				case p.Pending != e.ID || p.Key != key:
-					return ErrEventConflict
+					return conflict()
 				case answer == nil && s.now().Before(p.Deadline):
 					wait = true
 					return nil
@@ -328,19 +331,23 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 				}
 				p.Pending, p.Key, p.Deadline = "", "", time.Time{}
 			} else if p.Pending != "" {
-				return ErrEventConflict
+				return conflict()
 			}
+			now := s.now()
 			out, err = p.advance(ctx, d, id, e, key, step, snap, simulationDecision{
 				intent: intent, display: display, source: source, failed: failed,
-				duration: elapsed(s.now().Sub(started)),
+				duration: elapsed(now.Sub(started)), at: now,
 			}, viewDebug)
 			return err
 		})
-		if err != nil {
-			return SimulationState{}, err
-		}
 		if !viewDebug {
 			out.Debug = nil
+		}
+		if errors.Is(err, ErrEventConflict) {
+			return out, err
+		}
+		if err != nil {
+			return SimulationState{}, err
 		}
 		switch {
 		case request != nil:
@@ -365,6 +372,7 @@ func (s Service) SendSimulationEvent(ctx context.Context, token, org, id string,
 }
 
 type simulationDecision struct {
+	at              time.Time
 	intent          dialogue.Intent
 	display, source string
 	failed          bool
@@ -424,8 +432,11 @@ func (p Progress) advance(ctx context.Context, d Simulations, id string, e Simul
 			p.Events = make(map[string]Receipt)
 		}
 		p.Events[e.ID] = Receipt{Key: key, State: out}
+		p.LastText, p.LastIntent = "", ""
+	} else {
+		p.LastText, p.LastIntent = out.Text, out.Intent
 	}
-	return out, d.SaveSimulation(ctx, id, p)
+	return out, d.SaveSimulation(ctx, id, p, decision.at)
 }
 
 type classification struct {
@@ -451,14 +462,53 @@ func (c *classification) run(ctx context.Context, s Service, text string) {
 	}
 }
 
+func (s Service) lockSimulation(ctx context.Context, role roles.Role, d Simulations, id string) (Simulation, error) {
+	if !role.Allows(roles.SimulateText) {
+		return Simulation{}, identity.ErrForbidden
+	}
+	if !organization.ValidID(id) {
+		return Simulation{}, ErrNotFound
+	}
+	current, err := d.LockSimulation(ctx, id)
+	if err != nil {
+		return Simulation{}, err
+	}
+	if !s.now().Before(current.UpdatedAt.Add(SimulationIdleTimeout)) {
+		return Simulation{}, ErrNotFound
+	}
+	snap := current.Snapshot
+	if !role.Allows(roles.ViewDrafts) && (snap.Drafts || !snap.Synthetic) {
+		return Simulation{}, identity.ErrForbidden
+	}
+	return current, nil
+}
+
+// A pending first classification has no receipt yet.
+func (s Simulation) latest(id string) SimulationState {
+	for _, r := range s.Progress.Events {
+		if r.State.Position == s.Progress.Number {
+			return r.State
+		}
+	}
+	out := SimulationState{Text: s.Progress.LastText, Intent: s.Progress.LastIntent}
+	// Older rows did not retain the opening line.
+	if s.Progress.Number == 0 && out.Text == "" {
+		if scenario, problem := s.Snapshot.prepare(); problem == nil {
+			out = state(scenario.Start())
+		}
+	}
+	out.ID, out.Position = id, s.Progress.Number
+	if len(s.Progress.Trace) > 0 {
+		out.Debug = debugState(s.Snapshot, s.Progress)
+	}
+	return out
+}
+
 // StopSimulation removes the state. Only the initiator can find it.
 func (s Service) StopSimulation(ctx context.Context, token, org, id string) error {
 	return s.Repository.WithOrganization(ctx, token, org, false, func(role roles.Role, d Drafts) error {
-		if !role.Allows(roles.SimulateText) {
-			return identity.ErrForbidden
-		}
-		if !organization.ValidID(id) {
-			return ErrNotFound
+		if _, err := s.lockSimulation(ctx, role, d, id); err != nil {
+			return err
 		}
 		return d.DeleteSimulation(ctx, id)
 	})

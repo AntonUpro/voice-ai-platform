@@ -98,9 +98,10 @@ type Drafts interface {
 }
 
 type Service struct {
-	Classify   func(context.Context, string, string, dialogue.Question, string) (dialogue.Intent, int, error)
-	Repository Repository
-	Models     agents.Catalog
+	SimulationLimit int
+	Classify        func(context.Context, string, string, dialogue.Question, string) (dialogue.Intent, int, error)
+	Repository      Repository
+	Models          agents.Catalog
 	// Now is optional so tests can control deadlines and durations.
 	Now func() time.Time
 }

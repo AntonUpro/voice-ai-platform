@@ -174,6 +174,11 @@ func run(logger *slog.Logger) error {
 	healthpb.RegisterHealthServer(grpcServer, healthServer)
 	reflection.Register(grpcServer)
 
+	simulationDone := make(chan struct{})
+	go func() {
+		defer close(simulationDone)
+		scenarios.Cleanup{Repository: scenarioRepo, Now: time.Now}.Run(ctx, logger)
+	}()
 	cleanupDone := make(chan struct{})
 	go func() {
 		defer close(cleanupDone)
@@ -188,6 +193,7 @@ func run(logger *slog.Logger) error {
 		stop()
 		<-mailDone
 		<-cleanupDone
+		<-simulationDone
 	}()
 
 	go func() {

@@ -131,7 +131,8 @@ func BenchmarkPostgres(b *testing.B) {
 					}
 					switch op {
 					case "ListScenarios", "GetScenario", "CreateScenario", "UpdateScenario", "PreviewScenario", "DuplicateScenario", "SaveScenarioSource", "ArchiveScenario", "DeleteScenario", "PublishScenario", "GetScenarioVersion", "RestoreScenarioVersion", "StartSimulation", "SendSimulationEvent":
-						svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
+						// Each iteration starts or consumes a fresh simulation.
+						svc := scenarios.Service{SimulationLimit: b.N + 2, Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
 						return scenarioOperation(b, svc, token, o.ID, op)
 					}
 					agentService := agents.Service{Synthesizer: benchmarkSynthesizer{}, Models: models, Repository: agentpg.Repository{Sessions: repo, Now: time.Now}}

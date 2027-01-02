@@ -1352,6 +1352,20 @@ async function checkSimulation(anna, boris, admin, viewer) {
   await button(chat, 'Остановить').click()
   await outcome('Проверка остановлена')
 
+  // A second client advances the same test before the tab sends its answer.
+  const starting = tab.waitForResponse((r) => r.url().endsWith('/simulations') && r.request().method() === 'POST')
+  await button(chat, 'Начать заново').click()
+  const active = (await (await starting).json()).simulation
+  const advanced = await post(admin, base + '/simulations/' + active.id + '/events', {
+    kind: 'repeat', eventId: 'other-tab', expectedPosition: 0,
+  })
+  assert.equal(advanced.status(), 200)
+  await answer('нет')
+  await see(chat, 'Уточните, пожалуйста, да или нет?')
+  await chat.getByRole('alert').filter({ hasText: 'Шаг изменился' }).waitFor()
+  await answer('да')
+  await outcome('Итог: Согласие абонента (customer_agreed)')
+
   await open(custom.id)
   await button(chat, 'Начать проверку').click()
   await chat.getByRole('alert').filter({ hasText: 'order_number · Заполните обязательное поле' }).waitFor()
@@ -1508,7 +1522,12 @@ async function checkSimulation(anna, boris, admin, viewer) {
     const state = (await response.json()).simulation
     assert.equal(state.debug, null)
   }
-  assert.equal((await viewerEvent(viewer, 'viewer-conflict')).status(), 409)
+  const conflict = await viewerEvent(viewer, 'viewer-conflict')
+  assert.equal(conflict.status(), 409)
+  const [current] = (await conflict.json()).details
+  assert.equal(current['@type'], 'type.googleapis.com/platform.v1.Simulation')
+  assert.equal(current.position, 1)
+  assert.equal(current.debug, null)
   const reader = await viewer.context().newPage()
   await reader.goto('/app/organizations/' + boris.id + '/scenarios')
   await reader.getByRole('link', { name: 'Чужой чат' }).click()
@@ -1520,7 +1539,20 @@ async function checkSimulation(anna, boris, admin, viewer) {
   assert.equal(await reader.locator('.chat').getByRole('region', { name: 'Отладка' }).count(), 0)
   await reader.close()
   console.log('Scripted chat: agreement, refusal, unclear answer, silence, repeat, stop and access passed')
-  return async () => assert.equal((await draftTest()).status(), 200)
+  return async () => {
+    const response = await draftTest()
+    assert.equal(response.status(), 200)
+    const draft = (await response.json()).simulation
+    const own = await post(anna.page, base + '/simulations', { scenarioId: order.id, testOnly: true })
+    assert.equal(own.status(), 200)
+    const personal = (await own.json()).simulation
+    return async (status) => {
+      const path = status === 401 ? base + '/simulations/' + personal.id : api(boris.id) + '/simulations/' + draft.id
+      const result = await post(viewer, path + '/events', { kind: 'repeat', eventId: 'revoked' })
+      assert.equal(result.status(), status)
+      assert.equal((await viewer.request.delete(path, { headers })).status(), status)
+    }
+  }
 }
 
 async function checkArchive(tab, url, kind, foreign) {
@@ -2019,8 +2051,12 @@ try {
   await checkOperatorAgents()
   await checkOperatorPublication()
   await checkOperatorLinks()
-  await checkOperatorSimulation()
+  const checkRevocation = await checkOperatorSimulation()
   await checkDrafts(anna, admin)
+  await boris.page.reload()
+  await boris.page.getByLabel('Роль · ' + anna.email).selectOption('viewer')
+  await see(boris.page, 'Роль изменена')
+  await checkRevocation(403)
 
   await boris.page.reload()
   await boris.page.getByLabel('Роль · ' + anna.email).selectOption('admin')
@@ -2032,6 +2068,7 @@ try {
   await button(boris.page, 'Исключить').click()
   await button(boris.page.getByRole('dialog'), 'Исключить').click()
   await see(boris.page, 'Участник исключён')
+  await checkRevocation(404)
   await update(viewer, 404)
   await update(anna.page, 200)
 
@@ -2052,6 +2089,7 @@ try {
   assert.equal(revoked.status(), 200)
   // Replay the original cookie to check server-side revocation.
   await anna.page.context().addCookies(cookie)
+  await checkRevocation(401)
   assert.equal((await anna.page.request.get(api(anna.id))).status(), 401)
   await update(admin, 200)
   console.log('HTTP 401/403/404, promotion, removal and session revocation passed')

@@ -16,12 +16,12 @@ import (
 )
 
 // Simulations are keyed by organization and initiator like the table.
-func (v view) CreateSimulation(_ context.Context, s application.SimulationSnapshot, p application.Progress) (string, error) {
+func (v view) CreateSimulation(_ context.Context, s application.Simulation, limit int) (string, error) {
 	if v.store.simulations == nil {
 		v.store.simulations = map[string]application.Simulation{}
 	}
 	id := fmt.Sprintf("33333333-3333-4333-8333-%012d", len(v.store.simulations)+1)
-	v.store.simulations[v.org+"/"+id] = application.Simulation{Snapshot: s, Progress: p}
+	v.store.simulations[v.org+"/"+id] = s
 	return id, nil
 }
 
@@ -32,9 +32,10 @@ func (v view) LockSimulation(_ context.Context, id string) (application.Simulati
 	return application.Simulation{}, application.ErrNotFound
 }
 
-func (v view) SaveSimulation(_ context.Context, id string, p application.Progress) error {
+func (v view) SaveSimulation(_ context.Context, id string, p application.Progress, now time.Time) error {
 	s := v.store.simulations[v.org+"/"+id]
 	s.Progress = p
+	s.UpdatedAt = now
 	v.store.simulations[v.org+"/"+id] = s
 	return nil
 }
@@ -96,6 +97,10 @@ func TestSimulationWalksTheGraphFromStoredPositions(t *testing.T) {
 	}
 	if s := send("text", "да"); s.Text != "Удобно завтра?" {
 		t.Fatal(s)
+	}
+	current, err := svc.SendSimulationEvent(t.Context(), "", "org", start.ID, application.SimulationEvent{ID: "stale", Kind: "repeat"})
+	if !errors.Is(err, application.ErrEventConflict) || current.Position != 3 || current.Text != "Удобно завтра?" {
+		t.Fatal(current, err)
 	}
 	end := send("text", "нет")
 	if end.Outcome != "finish" || end.Intent != "no" || end.Result == nil || end.Result.Code != "moved" || end.Text != "Перенесём" {
@@ -419,5 +424,55 @@ func TestHybridChat(t *testing.T) {
 				t.Fatal(end, err, calls)
 			}
 		}
+	}
+}
+
+func TestSimulationLifecycle(t *testing.T) {
+	db, q := simulationStore()
+	svc := db.Service()
+	now := time.Unix(10000, 0)
+	svc.Now = func() time.Time { return now }
+	ctx := t.Context()
+	start := func(value string) application.SimulationState {
+		t.Helper()
+		state, problem, err := svc.StartSimulation(ctx, "", "org", q, map[string]string{"order_number": value})
+		if err != nil || problem != nil {
+			t.Fatal(problem, err)
+		}
+		return state
+	}
+	first := start("123")
+	db.snapshot.Scenario.Graph = json.RawMessage(strings.Replace(deliveryGraph, "заказ", "доставка", 1))
+	if next := start("456"); next.Text != "Алиса: доставка 456?" {
+		t.Fatal(next)
+	}
+	now = now.Add(29 * time.Minute)
+	event := application.SimulationEvent{ID: "repeat", Kind: "repeat"}
+	send := func(e application.SimulationEvent) (application.SimulationState, error) {
+		return svc.SendSimulationEvent(ctx, "", "org", first.ID, e)
+	}
+	initial, err := send(application.SimulationEvent{ID: "future", Position: 1, Kind: "repeat"})
+	if !errors.Is(err, application.ErrEventConflict) || initial.ID != first.ID || initial.Text != first.Text || initial.Position != 0 {
+		t.Fatal(initial, err)
+	}
+	state, err := send(event)
+	if err != nil || state.Text != first.Text {
+		t.Fatal(state, err)
+	}
+	now = now.Add(29 * time.Minute)
+	conflict, err := send(application.SimulationEvent{ID: "other", Kind: "silence"})
+	if !errors.Is(err, application.ErrEventConflict) || conflict.Position != 1 || conflict.Text != state.Text {
+		t.Fatal(conflict, err)
+	}
+	db.simulations["viewer/"+first.ID] = db.simulations["org/"+first.ID]
+	if err := svc.StopSimulation(ctx, "", "viewer", first.ID); !errors.Is(err, identity.ErrForbidden) {
+		t.Fatal(err)
+	}
+	now = now.Add(time.Minute)
+	if _, err := send(event); !errors.Is(err, application.ErrNotFound) {
+		t.Fatal("expired receipt", err)
+	}
+	if err := svc.StopSimulation(ctx, "", "org", first.ID); !errors.Is(err, application.ErrNotFound) {
+		t.Fatal("expired stop", err)
 	}
 }

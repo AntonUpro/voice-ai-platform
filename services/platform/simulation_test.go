@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -26,14 +27,28 @@ func TestPostgresSimulation(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	db, err := pgxpool.New(ctx, url)
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.MaxConns = 1
+	db, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
 	repo := postgres.Sessions{DB: db}
 	sessions := identity.Sessions{Repository: repo, Now: time.Now}
-	svc := scenarios.Service{Repository: scenariopg.Repository{Sessions: repo, Now: time.Now}}
+	now := time.Now().UTC().Truncate(time.Second)
+	clock := func() time.Time { return now }
+	storage := scenariopg.Repository{Sessions: repo, Now: time.Now}
+	svc := scenarios.Service{Repository: storage, Now: clock}
+	second, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+	peer := scenarios.Service{Repository: scenariopg.Repository{Sessions: postgres.Sessions{DB: second}, Now: time.Now}, Now: clock}
 	token, otherToken := signedInUser(t, ctx, db, repo), signedInUser(t, ctx, db, repo)
 	org, err := sessions.CreateOrganization(ctx, token, "Магазин", "")
 	if err != nil {
@@ -111,5 +126,88 @@ func TestPostgresSimulation(t *testing.T) {
 	}
 	if count(org.ID, "simulations") != 0 || count(org.ID, "voice_calls") != 0 || count(org.ID, "organization_events") != events {
 		t.Fatal("a simulation left calls, events or state behind")
+	}
+
+	// Requests on two independent Platform pools race for a non-terminal step.
+	s = start()
+	var replies [2]scenarios.SimulationState
+	for i, instance := range []scenarios.Service{svc, peer} {
+		wg.Go(func() {
+			replies[i], results[i] = instance.SendSimulationEvent(ctx, token, org.ID, s.ID, scenarios.SimulationEvent{ID: []string{"a", "b"}[i], Kind: "repeat"})
+		})
+	}
+	wg.Wait()
+	if (results[0] == nil) == (results[1] == nil) || !errors.Is(errors.Join(results...), scenarios.ErrEventConflict) || replies[0].Position != 1 || !reflect.DeepEqual(replies[0], replies[1]) {
+		t.Fatal("conflict state", results, replies)
+	}
+	winner := "a"
+	if results[1] == nil {
+		winner = "b"
+	}
+	finished, err := peer.SendSimulationEvent(ctx, token, org.ID, s.ID, scenarios.SimulationEvent{ID: "end", Kind: "text", Text: "да", Position: 1})
+	if err != nil || finished.Outcome != "finish" {
+		t.Fatal(finished, err)
+	}
+	replay, err := send(token, org.ID, s.ID, scenarios.SimulationEvent{ID: winner, Kind: "repeat"})
+	if err != nil || !reflect.DeepEqual(replay, replies[0]) {
+		t.Fatal("old receipt", replay, err)
+	}
+	// Finished receipts don't consume a place. Stop releases one immediately.
+	for range 4 {
+		start()
+	}
+	for i, instance := range []scenarios.Service{svc, peer} {
+		wg.Go(func() { replies[i], _, results[i] = instance.StartSimulation(ctx, token, org.ID, q, nil) })
+	}
+	wg.Wait()
+	if (results[0] == nil) == (results[1] == nil) || !errors.As(errors.Join(results...), new(scenarios.Incompatibility)) {
+		t.Fatal("last slot", results)
+	}
+	last := replies[0]
+	if results[0] != nil {
+		last = replies[1]
+	}
+	if err := svc.StopSimulation(ctx, token, org.ID, last.ID); err != nil {
+		t.Fatal(err)
+	}
+	last = start()
+	now = now.Add(30 * time.Minute)
+	if _, err := send(token, org.ID, last.ID, scenarios.SimulationEvent{ID: "late", Kind: "repeat"}); !errors.Is(err, scenarios.ErrNotFound) {
+		t.Fatal("expired state", err)
+	}
+	fresh := start()
+	foreign, err := svc.Create(ctx, otherToken, other.ID, domain.OrderTemplate, "Другие заказы", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherState, problem, err := svc.StartSimulation(ctx, otherToken, other.ID, scenarios.Selection{ScenarioID: foreign.ID, TestOnly: true}, nil)
+	if err != nil || problem != nil {
+		t.Fatal(problem, err)
+	}
+	if count(org.ID, "simulations") != 7 {
+		t.Fatal("expiry must free places before cleanup")
+	}
+	cleanup := scenarios.Cleanup{Repository: storage, Now: clock}
+	for {
+		found, err := cleanup.Process(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !found {
+			break
+		}
+	}
+	if count(org.ID, "simulations") != 1 || count(other.ID, "simulations") != 1 {
+		t.Fatal("cleanup or RLS")
+	}
+	var n int
+	if err := db.QueryRow(ctx, "SELECT count(*) FROM simulations").Scan(&n); err != nil || n != 0 {
+		t.Fatal("scope survived connection reuse", n, err)
+	}
+	if err := svc.StopSimulation(ctx, otherToken, other.ID, otherState.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.StopSimulation(ctx, token, org.ID, fresh.ID); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -39,8 +39,6 @@ func rpcError(err error) error {
 		return status.Error(codes.PermissionDenied, "insufficient permissions")
 	case errors.Is(err, app.ErrState):
 		return status.Error(codes.FailedPrecondition, app.ErrState.Error())
-	case errors.Is(err, app.ErrEventConflict):
-		return status.Error(codes.Aborted, app.ErrEventConflict.Error())
 	case errors.Is(err, app.ErrConflict):
 		return status.Error(codes.Aborted, app.ErrConflict.Error())
 	case errors.Is(err, identity.ErrOrganizationNotFound), errors.Is(err, app.ErrNotFound):
@@ -349,6 +347,13 @@ func (s Server) StartSimulation(ctx context.Context, r *pb.StartSimulationReques
 
 func (s Server) SendSimulationEvent(ctx context.Context, r *pb.SendSimulationEventRequest) (*pb.SendSimulationEventResponse, error) {
 	state, err := s.Service.SendSimulationEvent(ctx, token(ctx), r.OrganizationId, r.SimulationId, app.SimulationEvent{Kind: r.Kind, Text: r.Text, ID: r.EventId, Position: r.ExpectedPosition})
+	if errors.Is(err, app.ErrEventConflict) {
+		conflict, detailErr := status.New(codes.Aborted, app.ErrEventConflict.Error()).WithDetails(simulation(state))
+		if detailErr != nil {
+			return nil, rpcError(detailErr)
+		}
+		return nil, conflict.Err()
+	}
 	if err != nil {
 		return nil, rpcError(err)
 	}

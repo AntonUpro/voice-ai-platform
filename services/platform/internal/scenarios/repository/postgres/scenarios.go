@@ -19,9 +19,9 @@ type Repository struct {
 
 func (r Repository) Check(ctx context.Context) error {
 	var ready bool
-	err := r.Sessions.DB.QueryRow(ctx, `SELECT EXISTS (SELECT FROM pg_attribute WHERE attrelid='scenarios'::regclass AND attname='archived' AND NOT attisdropped) AND row_security_active('scenario_links') AND row_security_active('scenarios') AND row_security_active('scenario_drafts') AND row_security_active('scenario_versions') AND row_security_active('simulations') AND (SELECT count(*) FROM pg_attribute WHERE attrelid='scenario_drafts'::regclass AND attname IN ('variables','source','editor'))=3`).Scan(&ready)
+	err := r.Sessions.DB.QueryRow(ctx, `SELECT EXISTS (SELECT FROM pg_attribute WHERE attrelid='scenarios'::regclass AND attname='archived' AND NOT attisdropped) AND row_security_active('scenario_links') AND row_security_active('scenarios') AND row_security_active('scenario_drafts') AND row_security_active('scenario_versions') AND row_security_active('simulations') AND to_regprocedure('next_expired_simulation(timestamptz)') IS NOT NULL AND (SELECT count(*) FROM pg_attribute WHERE attrelid='scenario_drafts'::regclass AND attname IN ('variables','source','editor'))=3`).Scan(&ready)
 	if err != nil || !ready {
-		return errors.New("scenarios require migration 027 and active row security")
+		return errors.New("scenarios require migration 028 and active row security")
 	}
 	return nil
 }

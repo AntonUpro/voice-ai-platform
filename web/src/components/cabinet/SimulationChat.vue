@@ -110,20 +110,28 @@ async function run(action: () => Promise<void>) {
   try {
     await action()
   } catch (e) {
-    error.value = failure(e)
+    const status = (e as HttpResponse<unknown, RpcStatus>)?.error
+    const current = status?.details?.find((d) => d['@type'] === 'type.googleapis.com/platform.v1.Simulation')
+    if (status?.code === 10 && current && (current.position ?? 0) > position) {
+      show(current as V1Simulation)
+      copied.value = ''
+      error.value = 'Шаг изменился. Показан актуальный ответ агента. Ваш ответ не принят.'
+    } else {
+      error.value = failure(e)
+    }
   } finally {
     busy.value = false
   }
 }
 
-function stopQuietly() {
-  if (id.value) identity.scenarioServiceStopSimulation(props.org, id.value).catch(() => {})
+async function stopQuietly() {
+  if (id.value) await identity.scenarioServiceStopSimulation(props.org, id.value).catch(() => {})
   id.value = ''
 }
 
 const start = () =>
   run(async () => {
-    stopQuietly()
+    await stopQuietly()
     lines.value = []
     answer.value = ''
     modelFailed.value = false
